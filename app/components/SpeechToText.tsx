@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SonioxClient } from "@soniox/speech-to-text-web";
 
 type TranscriptionState = "idle" | "starting" | "recording" | "stopping";
@@ -41,17 +41,47 @@ type SpeakerCaption = {
   language?: string;
 };
 
-// Caption state: Map of speaker -> their caption data
+// Per-speaker caption lookup keyed by speaker ID (stringified number)
+type SpeakerCaptions = Record<string, SpeakerCaption>;
+
+// Caption state: speaker -> their caption data
 type CaptionState = {
-  original: Map<number, SpeakerCaption>;
-  translation: Map<number, SpeakerCaption>;
+  original: SpeakerCaptions;
+  translation: SpeakerCaptions;
 };
+
+// Convert speaker captions to sorted arrays for display
+// Each speaker shows: valid segments + pending text
+function buildCaptionDisplay(captions: SpeakerCaptions, now: number) {
+  return Object.entries(captions)
+    .filter(([, caption]) => {
+      const hasValidSegments = caption.segments.some(
+        (seg) => now - seg.timestamp < SEGMENT_TIMEOUT_MS
+      );
+      return hasValidSegments || caption.pendingText.length > 0;
+    })
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([speakerKey, caption]) => {
+      const validSegments = caption.segments.filter(
+        (seg) => now - seg.timestamp < SEGMENT_TIMEOUT_MS
+      );
+      const segmentText = validSegments.map((s) => s.text).join("");
+      const fullText = segmentText + caption.pendingText;
+
+      return {
+        speaker: Number(speakerKey),
+        text: fullText,
+        language: caption.language,
+        hasPending: caption.pendingText.length > 0,
+      };
+    });
+}
 
 export default function SpeechToText() {
   const [state, setState] = useState<TranscriptionState>("idle");
   const [captions, setCaptions] = useState<CaptionState>({
-    original: new Map(),
-    translation: new Map(),
+    original: {},
+    translation: {},
   });
   const [error, setError] = useState<string | null>(null);
   const [translationEnabled, setTranslationEnabled] = useState(false);
@@ -61,7 +91,7 @@ export default function SpeechToText() {
 
   const handleStart = useCallback(() => {
     setError(null);
-    setCaptions({ original: new Map(), translation: new Map() });
+    setCaptions({ original: {}, translation: {} });
     setState("starting");
 
     const client = new SonioxClient({
@@ -115,12 +145,13 @@ export default function SpeechToText() {
 
         // Update captions state
         setCaptions((prev) => {
-          const newOriginal = new Map(prev.original);
-          const newTranslation = new Map(prev.translation);
+          const newOriginal = { ...prev.original };
+          const newTranslation = { ...prev.translation };
 
           for (const [, update] of updates) {
-            const targetMap = update.isTranslation ? newTranslation : newOriginal;
-            const existing = targetMap.get(update.speaker);
+            const target = update.isTranslation ? newTranslation : newOriginal;
+            const key = String(update.speaker);
+            const existing = target[key];
 
             if (existing) {
               // If there's new finalized text, create a new segment
@@ -137,11 +168,11 @@ export default function SpeechToText() {
                 }
               }
 
-              targetMap.set(update.speaker, {
+              target[key] = {
                 segments: newSegments,
                 pendingText: update.pendingText, // Reset pending each time
                 language: update.language || existing.language,
-              });
+              };
             } else {
               // New speaker
               const segments: CaptionSegment[] = [];
@@ -152,11 +183,11 @@ export default function SpeechToText() {
                   language: update.language,
                 });
               }
-              targetMap.set(update.speaker, {
+              target[key] = {
                 segments,
                 pendingText: update.pendingText,
                 language: update.language,
-              });
+              };
             }
           }
 
@@ -196,23 +227,36 @@ export default function SpeechToText() {
     };
   }, []);
 
-  // Timer for caption timeout - cleans up expired segments
+  // Schedule precise cleanup when the earliest segment expires
   useEffect(() => {
-    if (state !== "recording") return;
+    // Find the earliest segment timestamp across all captions
+    let earliest: number | null = null;
+    for (const group of [captions.original, captions.translation]) {
+      for (const caption of Object.values(group)) {
+        for (const seg of caption.segments) {
+          if (earliest === null || seg.timestamp < earliest) {
+            earliest = seg.timestamp;
+          }
+        }
+      }
+    }
+    if (earliest === null) return;
 
-    const interval = setInterval(() => {
+    const expiresAt = earliest + SEGMENT_TIMEOUT_MS;
+    const delay = Math.max(0, expiresAt - Date.now());
+
+    const timer = setTimeout(() => {
       const currentTime = Date.now();
       setNow(currentTime);
 
       // Clean up expired segments
       setCaptions((prev) => {
         let changed = false;
-        const newOriginal = new Map(prev.original);
-        const newTranslation = new Map(prev.translation);
+        const newOriginal = { ...prev.original };
+        const newTranslation = { ...prev.translation };
 
-        const cleanupMap = (map: Map<number, SpeakerCaption>) => {
-          for (const [speaker, caption] of map) {
-            // Filter out expired segments
+        const cleanup = (obj: SpeakerCaptions) => {
+          for (const [speaker, caption] of Object.entries(obj)) {
             const validSegments = caption.segments.filter(
               (seg) => currentTime - seg.timestamp < SEGMENT_TIMEOUT_MS
             );
@@ -220,57 +264,26 @@ export default function SpeechToText() {
             if (validSegments.length !== caption.segments.length) {
               changed = true;
               if (validSegments.length === 0 && !caption.pendingText) {
-                // No content left - remove speaker entirely
-                map.delete(speaker);
+                delete obj[speaker];
               } else {
-                map.set(speaker, { ...caption, segments: validSegments });
+                obj[speaker] = { ...caption, segments: validSegments };
               }
             }
           }
         };
 
-        cleanupMap(newOriginal);
-        cleanupMap(newTranslation);
+        cleanup(newOriginal);
+        cleanup(newTranslation);
 
         return changed ? { original: newOriginal, translation: newTranslation } : prev;
       });
-    }, 500);
+    }, delay);
 
-    return () => clearInterval(interval);
-  }, [state]);
+    return () => clearTimeout(timer);
+  }, [captions]);
 
-  // Convert caption maps to sorted arrays for display
-  // Each speaker shows: valid segments + pending text
-  const buildCaptionDisplay = (captionMap: Map<number, SpeakerCaption>) => {
-    return Array.from(captionMap.entries())
-      .filter(([, caption]) => {
-        // Show if there are valid segments or pending text
-        const hasValidSegments = caption.segments.some(
-          (seg) => now - seg.timestamp < SEGMENT_TIMEOUT_MS
-        );
-        return hasValidSegments || caption.pendingText.length > 0;
-      })
-      .sort(([a], [b]) => a - b)
-      .map(([speaker, caption]) => {
-        // Get valid (non-expired) segments
-        const validSegments = caption.segments.filter(
-          (seg) => now - seg.timestamp < SEGMENT_TIMEOUT_MS
-        );
-        // Combine segment texts + pending
-        const segmentText = validSegments.map((s) => s.text).join("");
-        const fullText = segmentText + caption.pendingText;
-
-        return {
-          speaker,
-          text: fullText,
-          language: caption.language,
-          hasPending: caption.pendingText.length > 0,
-        };
-      });
-  };
-
-  const originalCaptions = buildCaptionDisplay(captions.original);
-  const translationCaptions = buildCaptionDisplay(captions.translation);
+  const originalCaptions = useMemo(() => buildCaptionDisplay(captions.original, now), [captions.original, now]);
+  const translationCaptions = useMemo(() => buildCaptionDisplay(captions.translation, now), [captions.translation, now]);
 
   const handleStop = useCallback(() => {
     if (clientRef.current) {
