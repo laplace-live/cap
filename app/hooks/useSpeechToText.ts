@@ -1,6 +1,6 @@
 'use client'
 
-import { SonioxClient } from '@soniox/speech-to-text-web'
+import type { SonioxClient } from '@soniox/speech-to-text-web'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 // ---------------------------------------------------------------------------
@@ -156,10 +156,12 @@ export function useSpeechToText(): UseSpeechToTextReturn {
 
   // ---- Actions ----
 
-  const handleStart = useCallback(() => {
+  const handleStart = useCallback(async () => {
     setError(null)
     setCaptions({ original: {}, translation: {} })
     setState('starting')
+
+    const { SonioxClient } = await import('@soniox/speech-to-text-web')
 
     const client = new SonioxClient({
       apiKey: process.env.NEXT_PUBLIC_SONIOX_API_KEY || '',
