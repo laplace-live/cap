@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'Soniox Speech-to-Text Demo',
-  description: 'Real-time speech-to-text transcription with speaker diarization and language identification',
+  description: 'Real-time speech-to-text transcription with language identification',
 }
 
 export default function RootLayout({

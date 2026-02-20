@@ -16,25 +16,21 @@ export type CaptionSegment = {
   language?: string
 }
 
-/** Per-speaker caption data */
-export type SpeakerCaption = {
+/** Caption data: segments + pending text */
+export type CaptionData = {
   segments: CaptionSegment[]
   pendingText: string
   language?: string
 }
 
-/** Per-speaker caption lookup keyed by speaker ID (stringified number) */
-export type SpeakerCaptions = Record<string, SpeakerCaption>
-
-/** Caption state: speaker -> their caption data */
+/** Caption state: original + optional translation */
 export type CaptionState = {
-  original: SpeakerCaptions
-  translation: SpeakerCaptions
+  original: CaptionData
+  translation: CaptionData
 }
 
-/** A single caption entry ready for display */
-export type CaptionDisplayEntry = {
-  speaker: number
+/** A caption entry ready for display */
+export type CaptionDisplay = {
   text: string
   language?: string
   hasPending: boolean
@@ -47,8 +43,8 @@ export type CaptionDisplayEntry = {
 /** How long to show each caption segment (in milliseconds) */
 const SEGMENT_TIMEOUT_MS = 4000
 
-/** Maximum segments to show per speaker (prevents too much text) */
-const MAX_SEGMENTS_PER_SPEAKER = 2
+/** Maximum segments to keep (prevents too much text) */
+const MAX_SEGMENTS = 2
 
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -69,59 +65,65 @@ export const LANGUAGES = [
 // Pure helpers
 // ---------------------------------------------------------------------------
 
-/** Convert speaker captions to a sorted display array */
-function buildCaptionDisplay(captions: SpeakerCaptions, now: number): CaptionDisplayEntry[] {
-  return Object.entries(captions)
-    .filter(([, caption]) => {
-      const hasValidSegments = caption.segments.some(seg => now - seg.timestamp < SEGMENT_TIMEOUT_MS)
-      return hasValidSegments || caption.pendingText.length > 0
-    })
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([speakerKey, caption]) => {
-      const validSegments = caption.segments.filter(seg => now - seg.timestamp < SEGMENT_TIMEOUT_MS)
-      const segmentText = validSegments.map(s => s.text).join('')
-      const fullText = segmentText + caption.pendingText
+const EMPTY_CAPTION: CaptionData = { segments: [], pendingText: '' }
 
-      return {
-        speaker: Number(speakerKey),
-        text: fullText,
-        language: caption.language,
-        hasPending: caption.pendingText.length > 0,
-      }
-    })
+/** Convert caption data to display format */
+function buildCaptionDisplay(caption: CaptionData, now: number): CaptionDisplay | null {
+  const validSegments = caption.segments.filter(seg => now - seg.timestamp < SEGMENT_TIMEOUT_MS)
+  const segmentText = validSegments.map(s => s.text).join('')
+  const fullText = segmentText + caption.pendingText
+
+  if (!fullText) return null
+
+  return {
+    text: fullText,
+    language: caption.language,
+    hasPending: caption.pendingText.length > 0,
+  }
 }
 
-/** Find the earliest segment timestamp across all caption groups */
+/** Find the earliest segment timestamp */
 function getEarliestSegmentTimestamp(captions: CaptionState): number | null {
   let earliest: number | null = null
-  for (const group of [captions.original, captions.translation]) {
-    for (const caption of Object.values(group)) {
-      for (const seg of caption.segments) {
-        if (earliest === null || seg.timestamp < earliest) {
-          earliest = seg.timestamp
-        }
+  for (const caption of [captions.original, captions.translation]) {
+    for (const seg of caption.segments) {
+      if (earliest === null || seg.timestamp < earliest) {
+        earliest = seg.timestamp
       }
     }
   }
   return earliest
 }
 
-/** Remove expired segments from a SpeakerCaptions object (mutates in place) */
-function cleanupExpiredSegments(obj: SpeakerCaptions, currentTime: number): boolean {
-  let changed = false
-  for (const [speaker, caption] of Object.entries(obj)) {
-    const validSegments = caption.segments.filter(seg => currentTime - seg.timestamp < SEGMENT_TIMEOUT_MS)
+/** Remove expired segments (returns new object if changed, null otherwise) */
+function cleanupExpiredCaption(caption: CaptionData, currentTime: number): CaptionData | null {
+  const validSegments = caption.segments.filter(seg => currentTime - seg.timestamp < SEGMENT_TIMEOUT_MS)
+  if (validSegments.length !== caption.segments.length) {
+    return { ...caption, segments: validSegments }
+  }
+  return null
+}
 
-    if (validSegments.length !== caption.segments.length) {
-      changed = true
-      if (validSegments.length === 0 && !caption.pendingText) {
-        delete obj[speaker]
-      } else {
-        obj[speaker] = { ...caption, segments: validSegments }
-      }
+/** Merge new token data into existing caption data */
+function updateCaption(
+  existing: CaptionData,
+  finalText: string,
+  pendingText: string,
+  language: string | undefined,
+  timestamp: number,
+): CaptionData {
+  const segments = [...existing.segments]
+  if (finalText) {
+    segments.push({ text: finalText, timestamp, language })
+    while (segments.length > MAX_SEGMENTS) {
+      segments.shift()
     }
   }
-  return changed
+  return {
+    segments,
+    pendingText,
+    language: language || existing.language,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -131,8 +133,8 @@ function cleanupExpiredSegments(obj: SpeakerCaptions, currentTime: number): bool
 export type UseSpeechToTextReturn = {
   state: TranscriptionState
   error: string | null
-  originalCaptions: CaptionDisplayEntry[]
-  translationCaptions: CaptionDisplayEntry[]
+  originalCaption: CaptionDisplay | null
+  translationCaption: CaptionDisplay | null
   translationEnabled: boolean
   setTranslationEnabled: (enabled: boolean) => void
   targetLanguage: string
@@ -145,8 +147,8 @@ export type UseSpeechToTextReturn = {
 export function useSpeechToText(): UseSpeechToTextReturn {
   const [state, setState] = useState<TranscriptionState>('idle')
   const [captions, setCaptions] = useState<CaptionState>({
-    original: {},
-    translation: {},
+    original: { ...EMPTY_CAPTION },
+    translation: { ...EMPTY_CAPTION },
   })
   const [error, setError] = useState<string | null>(null)
   const [translationEnabled, setTranslationEnabled] = useState(false)
@@ -158,7 +160,7 @@ export function useSpeechToText(): UseSpeechToTextReturn {
 
   const handleStart = useCallback(async () => {
     setError(null)
-    setCaptions({ original: {}, translation: {} })
+    setCaptions({ original: { ...EMPTY_CAPTION }, translation: { ...EMPTY_CAPTION } })
     setState('starting')
 
     const { SonioxClient } = await import('@soniox/speech-to-text-web')
@@ -177,17 +179,12 @@ export function useSpeechToText(): UseSpeechToTextReturn {
       onPartialResult: result => {
         const timestamp = Date.now()
 
-        // Group tokens by speaker and translation status
-        const updates = new Map<
-          string,
-          {
-            speaker: number
-            isTranslation: boolean
-            finalText: string
-            pendingText: string
-            language?: string
-          }
-        >()
+        let originalFinal = ''
+        let originalPending = ''
+        let originalLang: string | undefined
+        let translationFinal = ''
+        let translationPending = ''
+        let translationLang: string | undefined
 
         for (const token of result.tokens) {
           const text = token.text.trim()
@@ -195,76 +192,29 @@ export function useSpeechToText(): UseSpeechToTextReturn {
             continue
           }
 
-          const speaker = Number(token.speaker ?? 0)
           const isTranslation = token.translation_status === 'translation'
-          const key = `${speaker}-${isTranslation}`
 
-          let update = updates.get(key)
-          if (!update) {
-            update = {
-              speaker,
-              isTranslation,
-              finalText: '',
-              pendingText: '',
-              language: undefined,
-            }
-            updates.set(key, update)
-          }
-
-          if (token.is_final) {
-            update.finalText += token.text
+          if (isTranslation) {
+            if (token.is_final) translationFinal += token.text
+            else translationPending += token.text
+            if (token.language) translationLang = token.language
           } else {
-            update.pendingText += token.text
-          }
-
-          if (token.language) {
-            update.language = token.language
+            if (token.is_final) originalFinal += token.text
+            else originalPending += token.text
+            if (token.language) originalLang = token.language
           }
         }
 
         setCaptions(prev => {
-          const newOriginal = { ...prev.original }
-          const newTranslation = { ...prev.translation }
+          const newOriginal =
+            originalFinal || originalPending
+              ? updateCaption(prev.original, originalFinal, originalPending, originalLang, timestamp)
+              : prev.original
 
-          for (const [, update] of updates) {
-            const target = update.isTranslation ? newTranslation : newOriginal
-            const k = String(update.speaker)
-            const existing = target[k]
-
-            if (existing) {
-              const newSegments = [...existing.segments]
-              if (update.finalText) {
-                newSegments.push({
-                  text: update.finalText,
-                  timestamp,
-                  language: update.language,
-                })
-                while (newSegments.length > MAX_SEGMENTS_PER_SPEAKER) {
-                  newSegments.shift()
-                }
-              }
-
-              target[k] = {
-                segments: newSegments,
-                pendingText: update.pendingText,
-                language: update.language || existing.language,
-              }
-            } else {
-              const segments: CaptionSegment[] = []
-              if (update.finalText) {
-                segments.push({
-                  text: update.finalText,
-                  timestamp,
-                  language: update.language,
-                })
-              }
-              target[k] = {
-                segments,
-                pendingText: update.pendingText,
-                language: update.language,
-              }
-            }
-          }
+          const newTranslation =
+            translationFinal || translationPending
+              ? updateCaption(prev.translation, translationFinal, translationPending, translationLang, timestamp)
+              : prev.translation
 
           return { original: newOriginal, translation: newTranslation }
         })
@@ -281,7 +231,6 @@ export function useSpeechToText(): UseSpeechToTextReturn {
     client.start({
       model: 'stt-rt-v3',
       languageHints: ['zh', 'ja', 'en'],
-      enableSpeakerDiarization: true,
       enableLanguageIdentification: true,
       enableEndpointDetection: true,
       ...(translationEnabled && {
@@ -309,7 +258,6 @@ export function useSpeechToText(): UseSpeechToTextReturn {
 
   // ---- Effects ----
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (clientRef.current) {
@@ -318,7 +266,6 @@ export function useSpeechToText(): UseSpeechToTextReturn {
     }
   }, [])
 
-  // Schedule precise cleanup when the earliest segment expires
   useEffect(() => {
     const earliest = getEarliestSegmentTimestamp(captions)
     if (earliest === null) return
@@ -331,13 +278,15 @@ export function useSpeechToText(): UseSpeechToTextReturn {
       setNow(currentTime)
 
       setCaptions(prev => {
-        const newOriginal = { ...prev.original }
-        const newTranslation = { ...prev.translation }
+        const newOriginal = cleanupExpiredCaption(prev.original, currentTime)
+        const newTranslation = cleanupExpiredCaption(prev.translation, currentTime)
 
-        const a = cleanupExpiredSegments(newOriginal, currentTime)
-        const b = cleanupExpiredSegments(newTranslation, currentTime)
-
-        return a || b ? { original: newOriginal, translation: newTranslation } : prev
+        return newOriginal || newTranslation
+          ? {
+              original: newOriginal || prev.original,
+              translation: newTranslation || prev.translation,
+            }
+          : prev
       })
     }, delay)
 
@@ -346,14 +295,14 @@ export function useSpeechToText(): UseSpeechToTextReturn {
 
   // ---- Derived data ----
 
-  const originalCaptions = useMemo(() => buildCaptionDisplay(captions.original, now), [captions.original, now])
-  const translationCaptions = useMemo(() => buildCaptionDisplay(captions.translation, now), [captions.translation, now])
+  const originalCaption = useMemo(() => buildCaptionDisplay(captions.original, now), [captions.original, now])
+  const translationCaption = useMemo(() => buildCaptionDisplay(captions.translation, now), [captions.translation, now])
 
   return {
     state,
     error,
-    originalCaptions,
-    translationCaptions,
+    originalCaption,
+    translationCaption,
     translationEnabled,
     setTranslationEnabled,
     targetLanguage,

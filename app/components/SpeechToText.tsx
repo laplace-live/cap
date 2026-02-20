@@ -7,8 +7,8 @@ export default function SpeechToText() {
   const {
     state,
     error,
-    originalCaptions,
-    translationCaptions,
+    originalCaption,
+    translationCaption,
     translationEnabled,
     setTranslationEnabled,
     targetLanguage,
@@ -122,29 +122,19 @@ export default function SpeechToText() {
       <div className='flex flex-col gap-4'>
         <CaptionPanel
           title={translationEnabled ? 'Original' : 'Transcription'}
-          captions={originalCaptions}
+          caption={originalCaption}
           emptyText={state === 'idle' ? "Click 'Start Recording' and speak into your microphone…" : 'Listening…'}
         />
 
         {translationEnabled && (
           <CaptionPanel
             title={`Translation (${targetLangName})`}
-            captions={translationCaptions}
+            caption={translationCaption}
             emptyText={state === 'idle' ? 'Translation will appear here…' : 'Translating…'}
             variant='blue'
           />
         )}
       </div>
-
-      {/* Caption stats */}
-      {(originalCaptions.length > 0 || translationCaptions.length > 0) && (
-        <p className='text-sm text-zinc-500 dark:text-zinc-400'>
-          {originalCaptions.length} speaker
-          {originalCaptions.length !== 1 ? 's' : ''} active
-          {translationEnabled &&
-            ` • ${translationCaptions.length} translation${translationCaptions.length !== 1 ? 's' : ''}`}
-        </p>
-      )}
     </div>
   )
 }
