@@ -5,18 +5,18 @@
     "": {
       "name": "laplace-asr",
       "dependencies": {
-        "@soniox/speech-to-text-web": "^1.4.0",
+        "@soniox/client": "^1.0.0",
         "next": "^16.1.6",
         "react": "^19.2.4",
         "react-dom": "^19.2.4",
       },
       "devDependencies": {
-        "@biomejs/biome": "^2.4.3",
+        "@biomejs/biome": "^2.4.4",
         "@tailwindcss/postcss": "^4.2.0",
         "@types/node": "^20.19.33",
         "@types/react": "^19.2.14",
         "@types/react-dom": "^19.2.3",
-        "eslint": "^9.39.2",
+        "eslint": "^9.39.3",
         "eslint-config-next": "^16.1.6",
         "tailwindcss": "^4.2.0",
         "typescript": "^5.9.3",
@@ -204,7 +204,7 @@
 
     "@rtsao/scc": ["@rtsao/scc@1.1.0", "", {}, "sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g=="],
 
-    "@soniox/speech-to-text-web": ["@soniox/speech-to-text-web@1.4.0", "", {}, "sha512-ZtwL3yQsPEn7Cf3uYYSa6c4PnD19ohv7/wpZweLfJlNvI5NwoCeQEvENxIMFXGEatG65GvisVkPTl/1MV2WswA=="],
+    "@soniox/client": ["@soniox/client@1.0.1", "", {}, "sha512-MM2XzJoL5lKCcTBqNlE470TcvIjmGjLhE2OXrcmZ+SiXB9UZfuSmxgk/2a5Sg9dZU1/byG0EE3sYsmVO8XFa1w=="],
 
     "@swc/helpers": ["@swc/helpers@0.5.15", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g=="],
 

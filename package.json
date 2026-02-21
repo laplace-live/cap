@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@soniox/speech-to-text-web": "^1.4.0",
+    "@soniox/client": "^1.0.1",
     "next": "^16.1.6",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
