@@ -52,7 +52,7 @@ function SpeechToTextContent() {
     <div className='flex w-full flex-col gap-6'>
       {/* Settings - only visible when idle */}
       {state === 'idle' && (
-        <div className='flex flex-col gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4'>
+        <div className='flex flex-col gap-4'>
           <Field orientation='horizontal'>
             <FieldLabel htmlFor='api-key'>API Key</FieldLabel>
             <Input
