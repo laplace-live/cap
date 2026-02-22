@@ -21,7 +21,7 @@ export function CaptionBar({ originalCaption, translationCaption, translationEna
       )}
 
       {translationEnabled && translationCaption && (
-        <div className='inline-flex max-w-5xl items-center gap-3 rounded-lg bg-blue-600/75 px-4'>
+        <div className='inline-flex max-w-5xl items-center gap-3 rounded-lg bg-black/75 px-4'>
           <p className='font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
             {translationCaption.finalizedText}
             {translationCaption.pendingText && <span className='opacity-70'>{translationCaption.pendingText}</span>}

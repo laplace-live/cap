@@ -3,6 +3,8 @@
 import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { useCaptionSettings } from '@/app/hooks/useCaptionSettings'
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -134,8 +136,7 @@ function updateCaption(
 export function useSpeechToText() {
   const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
-  const [translationEnabled, setTranslationEnabled] = useState(false)
-  const [targetLanguage, setTargetLanguage] = useState('en')
+  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage } = useCaptionSettings()
 
   // ---- Auto-reconnect state ----
 
@@ -205,6 +206,16 @@ export function useSpeechToText() {
       })
     },
     onError: err => {
+      const statusCode = (err as { statusCode?: number }).statusCode
+      const isNonRetryable = statusCode === 400 || statusCode === 401 || statusCode === 402
+
+      if (isNonRetryable) {
+        shouldReconnectRef.current = false
+        setReconnecting(false)
+        setError(err.message)
+        return
+      }
+
       if (shouldReconnectRef.current && retryCountRef.current < MAX_RETRIES) {
         const attempt = retryCountRef.current + 1
         const delay = RETRY_BASE_DELAY_MS * 2 ** retryCountRef.current

@@ -7,15 +7,22 @@ import { CaptionBar } from '@/components/CaptionOverlay'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
 import { BG_OPTIONS, useCaptionSettings } from '@/app/hooks/useCaptionSettings'
 import { LANGUAGES, useSpeechToText } from '@/app/hooks/useSpeechToText'
 
+// Async key resolver: the SDK calls this once per recording session,
+// reading the latest user-provided key from the Zustand store.
+// Defined outside the component so the reference is stable and won't
+// cause SonioxProvider to re-initialize on every render.
+const getApiKey = () => Promise.resolve(useCaptionSettings.getState().sonioxApiKey)
+
 export default function SpeechToText() {
   return (
-    <SonioxProvider apiKey={process.env.NEXT_PUBLIC_SONIOX_API_KEY || ''}>
+    <SonioxProvider apiKey={getApiKey}>
       <SpeechToTextContent />
     </SonioxProvider>
   )
@@ -38,36 +45,50 @@ function SpeechToTextContent() {
 
   const mic = useMicrophonePermission({ autoCheck: true })
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
-  const { bgColor, setBgColor } = useCaptionSettings()
+  const { sonioxApiKey, setSonioxApiKey, bgColor, setBgColor } = useCaptionSettings()
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   return (
     <div className='flex w-full flex-col gap-6'>
-      {/* Translation Settings - only visible when idle */}
+      {/* Settings - only visible when idle */}
       {state === 'idle' && (
-        <div className='flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4'>
+        <div className='flex flex-col gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4'>
           <Field orientation='horizontal'>
-            <Switch id='translation-toggle' checked={translationEnabled} onCheckedChange={setTranslationEnabled} />
-            <FieldLabel htmlFor='translation-toggle'>Enable Translation</FieldLabel>
+            <FieldLabel htmlFor='api-key'>API Key</FieldLabel>
+            <Input
+              id='api-key'
+              type='password'
+              placeholder='Enter your Soniox API key'
+              value={sonioxApiKey}
+              onChange={e => setSonioxApiKey(e.target.value)}
+              className='max-w-sm font-mono'
+            />
           </Field>
 
-          {translationEnabled && (
+          <div className='flex flex-wrap items-center gap-4'>
             <Field orientation='horizontal'>
-              <FieldLabel htmlFor='target-lang'>Translate to:</FieldLabel>
-              <Select value={targetLanguage} onValueChange={setTargetLanguage}>
-                <SelectTrigger id='target-lang' className='w-40'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGUAGES.map(lang => (
-                    <SelectItem key={lang.code} value={lang.code}>
-                      {lang.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Switch id='translation-toggle' checked={translationEnabled} onCheckedChange={setTranslationEnabled} />
+              <FieldLabel htmlFor='translation-toggle'>Enable Translation</FieldLabel>
             </Field>
-          )}
+
+            {translationEnabled && (
+              <Field orientation='horizontal'>
+                <FieldLabel htmlFor='target-lang'>Translate to:</FieldLabel>
+                <Select value={targetLanguage} onValueChange={setTargetLanguage}>
+                  <SelectTrigger id='target-lang' className='w-40'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGUAGES.map(lang => (
+                      <SelectItem key={lang.code} value={lang.code}>
+                        {lang.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+          </div>
         </div>
       )}
 
@@ -90,7 +111,12 @@ function SpeechToTextContent() {
       {/* Controls */}
       <div className='flex items-center gap-4'>
         {state === 'idle' ? (
-          <Button variant='solid' tint='red' onClick={handleStart} disabled={mic.isDenied && !mic.canRequest}>
+          <Button
+            variant='solid'
+            tint='red'
+            onClick={handleStart}
+            disabled={!sonioxApiKey || (mic.isDenied && !mic.canRequest)}
+          >
             <IconMicrophone />
             Start Recording
           </Button>

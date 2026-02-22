@@ -10,16 +10,28 @@ export const BG_OPTIONS = [
 export type BgOptionId = (typeof BG_OPTIONS)[number]['id']
 
 type CaptionSettingsState = {
+  sonioxApiKey: string
+  setSonioxApiKey: (key: string) => void
   bgColor: BgOptionId
   setBgColor: (color: BgOptionId) => void
+  translationEnabled: boolean
+  setTranslationEnabled: (enabled: boolean) => void
+  targetLanguage: string
+  setTargetLanguage: (lang: string) => void
 }
 
 export const useCaptionSettings = create<CaptionSettingsState>()(
   persist(
     set => ({
+      sonioxApiKey: '',
+      setSonioxApiKey: key => set({ sonioxApiKey: key }),
       bgColor: 'green',
       setBgColor: color => set({ bgColor: color }),
+      translationEnabled: false,
+      setTranslationEnabled: enabled => set({ translationEnabled: enabled }),
+      targetLanguage: 'en',
+      setTargetLanguage: lang => set({ targetLanguage: lang }),
     }),
-    { name: 'caption-settings' }
-  )
+    { name: 'caption-settings' },
+  ),
 )
