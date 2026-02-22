@@ -2,8 +2,8 @@ import SpeechToText from '@/components/SpeechToText'
 
 export default function Home() {
   return (
-    <div className='flex min-h-screen items-center justify-center bg-zinc-50 font-sans'>
-      <main className='flex min-h-screen w-full max-w-3xl flex-col gap-8 px-6 py-16 sm:px-16'>
+    <div className='flex min-h-screen flex-col bg-zinc-50 font-sans'>
+      <main className='mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 pt-16 pb-40 sm:px-16'>
         <div className='flex flex-col gap-2'>
           <h1 className='font-semibold text-3xl text-black tracking-tight'>Soniox Speech-to-Text</h1>
           <p className='text-lg text-zinc-600'>Real-time transcription with language identification and translation.</p>

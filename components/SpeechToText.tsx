@@ -3,14 +3,15 @@
 import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
 import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
+import { CaptionBar } from '@/components/CaptionOverlay'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
+import { BG_OPTIONS, useCaptionSettings } from '@/app/hooks/useCaptionSettings'
 import { LANGUAGES, useSpeechToText } from '@/app/hooks/useSpeechToText'
-import CaptionPanel from './CaptionPanel'
 
 export default function SpeechToText() {
   return (
@@ -37,6 +38,8 @@ function SpeechToTextContent() {
 
   const mic = useMicrophonePermission({ autoCheck: true })
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
+  const { bgColor, setBgColor } = useCaptionSettings()
+  const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   return (
     <div className='flex w-full flex-col gap-6'>
@@ -120,6 +123,24 @@ function SpeechToTextContent() {
           {state === 'starting' && <span className='text-sm text-zinc-600'>Starting…</span>}
           {state === 'stopping' && <span className='text-sm text-zinc-600'>Processing final results…</span>}
         </div>
+
+        <div className='ml-auto'>
+          <Select value={bgColor} onValueChange={setBgColor}>
+            <SelectTrigger className='w-36'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BG_OPTIONS.map(opt => (
+                <SelectItem key={opt.id} value={opt.id}>
+                  <div className='flex items-center gap-2'>
+                    <span className='inline-block size-3 rounded-full' style={{ backgroundColor: opt.value }} />
+                    {opt.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Error display */}
@@ -129,23 +150,20 @@ function SpeechToTextContent() {
         </Alert>
       )}
 
-      {/* Captions Display */}
-      <div className='flex flex-col gap-4'>
-        <CaptionPanel
-          title={translationEnabled ? 'Original' : 'Transcription'}
-          caption={originalCaption}
-          emptyText={state === 'idle' ? "Click 'Start Recording' and speak into your microphone…" : 'Listening…'}
-        />
-
-        {translationEnabled && (
-          <CaptionPanel
-            title={`Translation (${targetLangName})`}
-            caption={translationCaption}
-            emptyText={state === 'idle' ? 'Translation will appear here…' : 'Translating…'}
-            tint='blue'
+      {/* Captions Display — fixed to viewport bottom, full width for OBS capture */}
+      {state !== 'idle' && (
+        <div
+          className='fixed inset-x-0 bottom-0 z-50 flex min-h-[120px] flex-col items-center justify-center'
+          style={{ backgroundColor: bgValue }}
+        >
+          <CaptionBar
+            originalCaption={originalCaption}
+            translationCaption={translationCaption}
+            translationEnabled={translationEnabled}
           />
-        )}
-      </div>
+          {!originalCaption && !translationCaption && <p className='animate-pulse text-sm text-zinc-500'>Listening…</p>}
+        </div>
+      )}
     </div>
   )
 }
