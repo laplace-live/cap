@@ -36,6 +36,7 @@ function OverlayContent() {
   } = useSpeechToText()
 
   const initRef = useRef(false)
+  const pendingStartRef = useRef(false)
 
   useEffect(() => {
     if (initRef.current) return
@@ -44,10 +45,18 @@ function OverlayContent() {
     if (translateTo && LANGUAGES.some(l => l.code === translateTo)) {
       setTranslationEnabled(true)
       setTargetLanguage(translateTo)
+      pendingStartRef.current = true
+    } else {
+      handleStart()
     }
-
-    handleStart()
   }, [translateTo, setTranslationEnabled, setTargetLanguage, handleStart])
+
+  useEffect(() => {
+    if (pendingStartRef.current && translationEnabled) {
+      pendingStartRef.current = false
+      handleStart()
+    }
+  }, [translationEnabled, handleStart])
 
   if (state === 'starting') {
     return (
@@ -64,30 +73,18 @@ function OverlayContent() {
     <div className='flex flex-col items-center gap-2 px-6 pb-10'>
       {originalCaption && (
         <div className='inline-flex max-w-5xl items-center gap-3 rounded-lg bg-black/75 px-4'>
-          {originalCaption.language && (
-            <span className='shrink-0 rounded bg-white/20 px-2 py-0.5 font-bold text-white text-xs uppercase'>
-              {originalCaption.language}
-            </span>
-          )}
-          <p
-            className={`font-medium text-3xl text-white leading-relaxed drop-shadow-md ${originalCaption.hasPending ? 'opacity-70' : ''}`}
-          >
-            {originalCaption.text}
+          <p className='font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
+            {originalCaption.finalizedText}
+            {originalCaption.pendingText && <span className='opacity-70'>{originalCaption.pendingText}</span>}
           </p>
         </div>
       )}
 
       {translationEnabled && translationCaption && (
         <div className='inline-flex max-w-5xl items-center gap-3 rounded-lg bg-blue-700/80 px-4'>
-          {translationCaption.language && (
-            <span className='shrink-0 rounded bg-white/20 px-2 py-0.5 font-bold text-white text-xs uppercase'>
-              {translationCaption.language}
-            </span>
-          )}
-          <p
-            className={`font-medium text-3xl text-white leading-relaxed drop-shadow-md ${translationCaption.hasPending ? 'opacity-70' : ''}`}
-          >
-            {translationCaption.text}
+          <p className='font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
+            {translationCaption.finalizedText}
+            {translationCaption.pendingText && <span className='opacity-70'>{translationCaption.pendingText}</span>}
           </p>
         </div>
       )}

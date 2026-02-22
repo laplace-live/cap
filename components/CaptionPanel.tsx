@@ -27,21 +27,21 @@ const panelVariants = cva('min-h-[120px] rounded-lg border p-4', {
 const captionTextVariants = cva('flex-1 text-lg leading-relaxed', {
   variants: {
     tint: {
-      neutral: '',
-      blue: '',
-    },
-    pending: {
-      true: '',
-      false: '',
+      neutral: 'text-fg',
+      blue: 'text-blue-900',
     },
   },
-  compoundVariants: [
-    { tint: 'neutral', pending: false, className: 'text-fg' },
-    { tint: 'neutral', pending: true, className: 'text-fg/60' },
-    { tint: 'blue', pending: false, className: 'text-blue-900' },
-    { tint: 'blue', pending: true, className: 'text-blue-500' },
-  ],
-  defaultVariants: { tint: 'neutral', pending: false },
+  defaultVariants: { tint: 'neutral' },
+})
+
+const pendingTextVariants = cva('', {
+  variants: {
+    tint: {
+      neutral: 'text-fg/60',
+      blue: 'text-blue-500',
+    },
+  },
+  defaultVariants: { tint: 'neutral' },
 })
 
 type CaptionPanelProps = {
@@ -65,7 +65,10 @@ export default function CaptionPanel({ title, caption, emptyText, tint = 'neutra
                 {caption.language}
               </Badge>
             )}
-            <p className={captionTextVariants({ tint, pending: caption.hasPending })}>{caption.text}</p>
+            <p className={captionTextVariants({ tint })}>
+              {caption.finalizedText}
+              {caption.pendingText && <span className={pendingTextVariants({ tint })}>{caption.pendingText}</span>}
+            </p>
           </div>
         )}
       </div>

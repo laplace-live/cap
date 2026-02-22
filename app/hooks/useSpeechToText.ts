@@ -27,9 +27,9 @@ type CaptionState = {
 
 /** A caption entry ready for display */
 export type CaptionDisplay = {
-  text: string
+  finalizedText: string
+  pendingText: string
   language?: string
-  hasPending: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -71,15 +71,15 @@ const EMPTY_CAPTION: CaptionData = { segments: [], pendingText: '' }
 const EMPTY_CAPTIONS: CaptionState = { original: { ...EMPTY_CAPTION }, translation: { ...EMPTY_CAPTION } }
 
 function buildCaptionDisplay(caption: CaptionData): CaptionDisplay | null {
-  const segmentText = caption.segments.map(s => s.text).join('')
-  const fullText = segmentText + caption.pendingText
+  const finalizedText = caption.segments.map(s => s.text).join('')
+  const { pendingText } = caption
 
-  if (!fullText) return null
+  if (!finalizedText && !pendingText) return null
 
   return {
-    text: fullText,
+    finalizedText,
+    pendingText,
     language: caption.language,
-    hasPending: caption.pendingText.length > 0,
   }
 }
 
