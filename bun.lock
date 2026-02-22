@@ -5,7 +5,7 @@
     "": {
       "name": "laplace-asr",
       "dependencies": {
-        "@soniox/client": "^1.0.0",
+        "@soniox/react": "^1.0.0",
         "next": "^16.1.6",
         "react": "^19.2.4",
         "react-dom": "^19.2.4",
@@ -205,6 +205,8 @@
     "@rtsao/scc": ["@rtsao/scc@1.1.0", "", {}, "sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g=="],
 
     "@soniox/client": ["@soniox/client@1.0.1", "", {}, "sha512-MM2XzJoL5lKCcTBqNlE470TcvIjmGjLhE2OXrcmZ+SiXB9UZfuSmxgk/2a5Sg9dZU1/byG0EE3sYsmVO8XFa1w=="],
+
+    "@soniox/react": ["@soniox/react@1.0.1", "", { "dependencies": { "@soniox/client": "~1.0.0" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-uxZYRUFzOAvxJDlAWUfIaU+/eK/nrfpxASt2gH0XusnczgPi626sUJKq9ZgznIeSwTeA9EunvT1po36OglBCPA=="],
 
     "@swc/helpers": ["@swc/helpers@0.5.15", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g=="],
 

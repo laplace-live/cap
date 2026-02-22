@@ -1,7 +1,7 @@
 'use client'
 
-import type { SonioxClient as SonioxClientType } from '@soniox/client'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRecording } from '@soniox/react'
+import { useEffect, useMemo, useState } from 'react'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -62,6 +62,7 @@ export const LANGUAGES = [
 // ---------------------------------------------------------------------------
 
 const EMPTY_CAPTION: CaptionData = { segments: [], pendingText: '' }
+const EMPTY_CAPTIONS: CaptionState = { original: { ...EMPTY_CAPTION }, translation: { ...EMPTY_CAPTION } }
 
 function buildCaptionDisplay(caption: CaptionData): CaptionDisplay | null {
   const segmentText = caption.segments.map(s => s.text).join('')
@@ -124,81 +125,24 @@ function updateCaption(
 // Hook
 // ---------------------------------------------------------------------------
 
-export type UseSpeechToTextReturn = {
-  state: TranscriptionState
-  error: string | null
-  originalCaption: CaptionDisplay | null
-  translationCaption: CaptionDisplay | null
-  translationEnabled: boolean
-  setTranslationEnabled: (enabled: boolean) => void
-  targetLanguage: string
-  setTargetLanguage: (lang: string) => void
-  handleStart: () => void
-  handleStop: () => void
-  handleCancel: () => void
-}
-
-type RecordingInstance = ReturnType<SonioxClientType['realtime']['record']>
-
-export function useSpeechToText(): UseSpeechToTextReturn {
-  const [state, setState] = useState<TranscriptionState>('idle')
-  const [captions, setCaptions] = useState<CaptionState>({
-    original: { ...EMPTY_CAPTION },
-    translation: { ...EMPTY_CAPTION },
-  })
+export function useSpeechToText() {
+  const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
   const [translationEnabled, setTranslationEnabled] = useState(false)
   const [targetLanguage, setTargetLanguage] = useState('en')
-  const clientRef = useRef<SonioxClientType | null>(null)
-  const recordingRef = useRef<RecordingInstance | null>(null)
 
-  // ---- Actions ----
-
-  const handleStart = useCallback(async () => {
-    recordingRef.current?.cancel()
-
-    setError(null)
-    setCaptions({ original: { ...EMPTY_CAPTION }, translation: { ...EMPTY_CAPTION } })
-    setState('starting')
-
-    if (!clientRef.current) {
-      const { SonioxClient } = await import('@soniox/client')
-      clientRef.current = new SonioxClient({
-        api_key: process.env.NEXT_PUBLIC_SONIOX_API_KEY || '',
-      })
-    }
-
-    const recording = clientRef.current.realtime.record({
-      model: 'stt-rt-v3',
-      language_hints: ['zh', 'ja', 'en'],
-      enable_language_identification: true,
-      enable_endpoint_detection: true,
-      ...(translationEnabled && {
-        translation: {
-          type: 'one_way' as const,
-          target_language: targetLanguage,
-        },
-      }),
-    })
-
-    recording.on('state_change', ({ new_state }) => {
-      switch (new_state) {
-        case 'recording':
-          setState('recording')
-          break
-        case 'stopping':
-          setState('stopping')
-          break
-        case 'stopped':
-        case 'canceled':
-        case 'error':
-          setState('idle')
-          recordingRef.current = null
-          break
-      }
-    })
-
-    recording.on('result', result => {
+  const recording = useRecording({
+    model: 'stt-rt-v3',
+    language_hints: ['zh', 'ja', 'en'],
+    enable_language_identification: true,
+    enable_endpoint_detection: true,
+    ...(translationEnabled && {
+      translation: {
+        type: 'one_way' as const,
+        target_language: targetLanguage,
+      },
+    }),
+    onResult: result => {
       const timestamp = Date.now()
 
       let originalFinal = ''
@@ -240,33 +184,46 @@ export function useSpeechToText(): UseSpeechToTextReturn {
 
         return { original: newOriginal, translation: newTranslation }
       })
-    })
-
-    recording.on('error', err => {
+    },
+    onError: err => {
       setError(err.message)
-    })
+    },
+  })
 
-    recordingRef.current = recording
-  }, [translationEnabled, targetLanguage])
+  // ---- Derived state ----
 
-  const handleStop = useCallback(() => {
-    if (recordingRef.current) {
-      setState('stopping')
-      recordingRef.current.stop()
+  const state: TranscriptionState = useMemo(() => {
+    switch (recording.state) {
+      case 'recording':
+      case 'paused':
+        return 'recording'
+      case 'starting':
+      case 'connecting':
+        return 'starting'
+      case 'stopping':
+        return 'stopping'
+      default:
+        return 'idle'
     }
-  }, [])
+  }, [recording.state])
 
-  const handleCancel = useCallback(() => {
-    recordingRef.current?.cancel()
-  }, [])
+  // ---- Actions ----
 
-  // ---- Effects ----
+  const handleStart = () => {
+    setError(null)
+    setCaptions(EMPTY_CAPTIONS)
+    recording.start()
+  }
 
-  useEffect(() => {
-    return () => {
-      recordingRef.current?.cancel()
-    }
-  }, [])
+  const handleStop = () => {
+    void recording.stop()
+  }
+
+  const handleCancel = () => {
+    recording.cancel()
+  }
+
+  // ---- Segment expiry ----
 
   useEffect(() => {
     const earliest = getEarliestSegmentTimestamp(captions)
@@ -294,7 +251,7 @@ export function useSpeechToText(): UseSpeechToTextReturn {
     return () => clearTimeout(timer)
   }, [captions])
 
-  // ---- Derived data ----
+  // ---- Display ----
 
   const originalCaption = useMemo(() => buildCaptionDisplay(captions.original), [captions.original])
   const translationCaption = useMemo(() => buildCaptionDisplay(captions.translation), [captions.translation])

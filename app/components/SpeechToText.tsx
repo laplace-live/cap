@@ -1,9 +1,19 @@
 'use client'
 
+import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
+
 import { LANGUAGES, useSpeechToText } from '@/app/hooks/useSpeechToText'
 import CaptionPanel from './CaptionPanel'
 
 export default function SpeechToText() {
+  return (
+    <SonioxProvider apiKey={process.env.NEXT_PUBLIC_SONIOX_API_KEY || ''}>
+      <SpeechToTextContent />
+    </SonioxProvider>
+  )
+}
+
+function SpeechToTextContent() {
   const {
     state,
     error,
@@ -18,6 +28,7 @@ export default function SpeechToText() {
     handleCancel,
   } = useSpeechToText()
 
+  const mic = useMicrophonePermission({ autoCheck: true })
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
 
   return (
@@ -57,13 +68,35 @@ export default function SpeechToText() {
         </div>
       )}
 
+      {/* Microphone permission banner */}
+      {mic.isDenied && (
+        <div className='rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'>
+          <p className='font-medium'>Microphone access denied</p>
+          <p className='text-sm'>
+            {mic.canRequest
+              ? 'Click the button below to grant microphone access.'
+              : 'Please enable microphone access in your browser settings and reload the page.'}
+          </p>
+          {mic.canRequest && (
+            <button
+              type='button'
+              onClick={mic.check}
+              className='mt-2 rounded-md bg-amber-600 px-4 py-1.5 font-medium text-sm text-white transition-colors hover:bg-amber-700'
+            >
+              Request Permission
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Controls */}
       <div className='flex items-center gap-4'>
         {state === 'idle' ? (
           <button
             type='button'
             onClick={handleStart}
-            className='flex items-center gap-2 rounded-full bg-red-500 px-6 py-3 font-medium text-white transition-colors hover:bg-red-600'
+            disabled={mic.isDenied && !mic.canRequest}
+            className='flex items-center gap-2 rounded-full bg-red-500 px-6 py-3 font-medium text-white transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50'
           >
             <MicIcon />
             Start Recording
