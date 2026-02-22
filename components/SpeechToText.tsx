@@ -42,7 +42,7 @@ function SpeechToTextContent() {
     <div className='flex w-full flex-col gap-6'>
       {/* Translation Settings - only visible when idle */}
       {state === 'idle' && (
-        <div className='flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900'>
+        <div className='flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4'>
           <Field orientation='horizontal'>
             <Switch id='translation-toggle' checked={translationEnabled} onCheckedChange={setTranslationEnabled} />
             <FieldLabel htmlFor='translation-toggle'>Enable Translation</FieldLabel>
@@ -111,16 +111,14 @@ function SpeechToTextContent() {
                 <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75'></span>
                 <span className='relative inline-flex h-3 w-3 rounded-full bg-rose-500'></span>
               </span>
-              <span className='text-sm text-zinc-600 dark:text-zinc-400'>
+              <span className='text-sm text-zinc-600'>
                 Recording
                 {translationEnabled ? ` (translating to ${targetLangName})` : ''}…
               </span>
             </>
           )}
-          {state === 'starting' && <span className='text-sm text-zinc-600 dark:text-zinc-400'>Starting…</span>}
-          {state === 'stopping' && (
-            <span className='text-sm text-zinc-600 dark:text-zinc-400'>Processing final results…</span>
-          )}
+          {state === 'starting' && <span className='text-sm text-zinc-600'>Starting…</span>}
+          {state === 'stopping' && <span className='text-sm text-zinc-600'>Processing final results…</span>}
         </div>
       </div>
 
@@ -144,7 +142,7 @@ function SpeechToTextContent() {
             title={`Translation (${targetLangName})`}
             caption={translationCaption}
             emptyText={state === 'idle' ? 'Translation will appear here…' : 'Translating…'}
-            variant='blue'
+            tint='blue'
           />
         )}
       </div>

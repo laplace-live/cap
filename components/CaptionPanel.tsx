@@ -1,61 +1,71 @@
+import { cva, type VariantProps } from 'class-variance-authority'
+
 import type { CaptionDisplay } from '@/app/hooks/useSpeechToText'
 
-type ColorVariant = 'neutral' | 'blue'
+import { Badge } from '@/components/ui/badge'
 
-const variantStyles: Record<
-  ColorVariant,
-  {
-    title: string
-    border: string
-    bg: string
-    lang: string
-    empty: string
-    textFinal: string
-    textPending: string
-  }
-> = {
-  neutral: {
-    title: 'text-zinc-500 dark:text-zinc-400',
-    border: 'border-zinc-200 dark:border-zinc-800',
-    bg: 'bg-white dark:bg-zinc-900',
-    lang: 'text-zinc-400 dark:text-zinc-500',
-    empty: 'text-zinc-400 dark:text-zinc-600',
-    textFinal: 'text-zinc-900 dark:text-zinc-100',
-    textPending: 'text-zinc-500 dark:text-zinc-400',
+const titleVariants = cva('font-medium text-sm', {
+  variants: {
+    tint: {
+      neutral: 'text-zinc-500',
+      blue: 'text-blue-500',
+    },
   },
-  blue: {
-    title: 'text-blue-600 dark:text-blue-400',
-    border: 'border-blue-200 dark:border-blue-900',
-    bg: 'bg-blue-50/50 dark:bg-blue-950/30',
-    lang: 'text-blue-400 dark:text-blue-500',
-    empty: 'text-blue-400 dark:text-blue-600',
-    textFinal: 'text-blue-900 dark:text-blue-100',
-    textPending: 'text-blue-500 dark:text-blue-400',
+  defaultVariants: { tint: 'neutral' },
+})
+
+const panelVariants = cva('min-h-[120px] rounded-lg border p-4', {
+  variants: {
+    tint: {
+      neutral: 'border-fg/30 bg-bg',
+      blue: 'border-blue-200 bg-blue-500/10',
+    },
   },
-}
+  defaultVariants: { tint: 'neutral' },
+})
+
+const captionTextVariants = cva('flex-1 text-lg leading-relaxed', {
+  variants: {
+    tint: {
+      neutral: '',
+      blue: '',
+    },
+    pending: {
+      true: '',
+      false: '',
+    },
+  },
+  compoundVariants: [
+    { tint: 'neutral', pending: false, className: 'text-fg' },
+    { tint: 'neutral', pending: true, className: 'text-fg/60' },
+    { tint: 'blue', pending: false, className: 'text-blue-900' },
+    { tint: 'blue', pending: true, className: 'text-blue-500' },
+  ],
+  defaultVariants: { tint: 'neutral', pending: false },
+})
 
 type CaptionPanelProps = {
   title: string
   caption: CaptionDisplay | null
   emptyText: string
-  variant?: ColorVariant
+  tint?: VariantProps<typeof panelVariants>['tint']
 }
 
-export default function CaptionPanel({ title, caption, emptyText, variant = 'neutral' }: CaptionPanelProps) {
-  const s = variantStyles[variant]
-
+export default function CaptionPanel({ title, caption, emptyText, tint = 'neutral' }: CaptionPanelProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <h3 className={`font-medium text-sm ${s.title}`}>{title}</h3>
-      <div className={`min-h-[120px] rounded-lg border p-4 ${s.border} ${s.bg}`}>
+      <h3 className={titleVariants({ tint })}>{title}</h3>
+      <div className={panelVariants({ tint })}>
         {!caption ? (
-          <p className={s.empty}>{emptyText}</p>
+          <p className={titleVariants({ tint })}>{emptyText}</p>
         ) : (
           <div className='flex items-start gap-3'>
-            {caption.language && <span className={`shrink-0 text-sm ${s.lang}`}>{caption.language}</span>}
-            <p className={`flex-1 text-lg leading-relaxed ${caption.hasPending ? s.textPending : s.textFinal}`}>
-              {caption.text}
-            </p>
+            {caption.language && (
+              <Badge tint={tint === 'blue' ? 'blue' : 'default'} size='sm' className='shrink-0'>
+                {caption.language}
+              </Badge>
+            )}
+            <p className={captionTextVariants({ tint, pending: caption.hasPending })}>{caption.text}</p>
           </div>
         )}
       </div>
