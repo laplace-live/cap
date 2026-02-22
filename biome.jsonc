@@ -40,6 +40,10 @@
       "complexity": {
         "noImportantStyles": "off"
       },
+      "a11y": {
+        // Relax for tanstack table components
+        "useSemanticElements": "off"
+      },
       "nursery": {
         // https://biomejs.dev/linter/rules/use-sorted-classes/
         // https://github.com/biomejs/biome/issues/1274#issuecomment-3490774696
