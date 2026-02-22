@@ -1,7 +1,7 @@
 'use client'
 
 import { useRecording } from '@soniox/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -41,6 +41,12 @@ const SEGMENT_TIMEOUT_MS = 4000
 
 /** Maximum segments to keep (prevents too much text) */
 const MAX_SEGMENTS = 2
+
+/** Auto-reconnect: max consecutive retry attempts before giving up */
+const MAX_RETRIES = 10
+
+/** Auto-reconnect: base delay in ms (doubled on each attempt) */
+const RETRY_BASE_DELAY_MS = 1000
 
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -131,6 +137,14 @@ export function useSpeechToText() {
   const [translationEnabled, setTranslationEnabled] = useState(false)
   const [targetLanguage, setTargetLanguage] = useState('en')
 
+  // ---- Auto-reconnect state ----
+
+  const [reconnecting, setReconnecting] = useState(false)
+  /** Whether auto-reconnect is armed (true between user start and stop/cancel) */
+  const shouldReconnectRef = useRef(false)
+  const retryCountRef = useRef(0)
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+
   const recording = useRecording({
     model: 'stt-rt-v3',
     language_hints: ['zh', 'ja', 'en'],
@@ -142,6 +156,11 @@ export function useSpeechToText() {
         target_language: targetLanguage,
       },
     }),
+    onConnected: () => {
+      retryCountRef.current = 0
+      setReconnecting(false)
+      setError(null)
+    },
     onResult: result => {
       const timestamp = Date.now()
 
@@ -186,13 +205,31 @@ export function useSpeechToText() {
       })
     },
     onError: err => {
-      setError(err.message)
+      if (shouldReconnectRef.current && retryCountRef.current < MAX_RETRIES) {
+        const attempt = retryCountRef.current + 1
+        const delay = RETRY_BASE_DELAY_MS * 2 ** retryCountRef.current
+        retryCountRef.current = attempt
+        setReconnecting(true)
+        setError(`Connection interrupted, reconnecting (${attempt}/${MAX_RETRIES})…`)
+        retryTimerRef.current = setTimeout(() => {
+          recording.start()
+        }, delay)
+      } else {
+        shouldReconnectRef.current = false
+        setReconnecting(false)
+        setError(
+          retryCountRef.current >= MAX_RETRIES
+            ? `Connection lost after ${MAX_RETRIES} attempts. Please try again.`
+            : err.message
+        )
+      }
     },
   })
 
   // ---- Derived state ----
 
   const state: TranscriptionState = useMemo(() => {
+    if (reconnecting) return 'starting'
     switch (recording.state) {
       case 'recording':
       case 'paused':
@@ -205,23 +242,36 @@ export function useSpeechToText() {
       default:
         return 'idle'
     }
-  }, [recording.state])
+  }, [recording.state, reconnecting])
 
   // ---- Actions ----
 
   const handleStart = () => {
     setError(null)
     setCaptions(EMPTY_CAPTIONS)
+    shouldReconnectRef.current = true
+    retryCountRef.current = 0
     recording.start()
   }
 
   const handleStop = () => {
+    shouldReconnectRef.current = false
+    clearTimeout(retryTimerRef.current)
+    setReconnecting(false)
     void recording.stop()
   }
 
   const handleCancel = () => {
+    shouldReconnectRef.current = false
+    clearTimeout(retryTimerRef.current)
+    setReconnecting(false)
     recording.cancel()
   }
+
+  // Clean up retry timer on unmount
+  useEffect(() => {
+    return () => clearTimeout(retryTimerRef.current)
+  }, [])
 
   // ---- Segment expiry ----
 
