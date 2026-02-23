@@ -18,9 +18,13 @@ type CaptionSettingsState = {
   setTranslationEnabled: (enabled: boolean) => void
   targetLanguage: string
   setTargetLanguage: (lang: string) => void
+  speakerDiarization: boolean
+  setSpeakerDiarization: (enabled: boolean) => void
+  languageId: boolean
+  setLanguageId: (enabled: boolean) => void
 }
 
-export const useCaptionSettings = create<CaptionSettingsState>()(
+export const useSettings = create<CaptionSettingsState>()(
   persist(
     set => ({
       sonioxApiKey: '',
@@ -31,6 +35,10 @@ export const useCaptionSettings = create<CaptionSettingsState>()(
       setTranslationEnabled: enabled => set({ translationEnabled: enabled }),
       targetLanguage: 'en',
       setTargetLanguage: lang => set({ targetLanguage: lang }),
+      speakerDiarization: false,
+      setSpeakerDiarization: enabled => set({ speakerDiarization: enabled }),
+      languageId: true,
+      setLanguageId: enabled => set({ languageId: enabled }),
     }),
     { name: 'caption-settings' },
   ),

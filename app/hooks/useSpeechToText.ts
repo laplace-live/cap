@@ -3,7 +3,7 @@
 import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { useCaptionSettings } from '@/app/hooks/useCaptionSettings'
+import { useSettings } from '@/app/hooks/useSettings'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -136,7 +136,7 @@ function updateCaption(
 export function useSpeechToText() {
   const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
-  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage } = useCaptionSettings()
+  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage } = useSettings()
 
   // ---- Auto-reconnect state ----
 

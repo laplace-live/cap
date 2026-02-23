@@ -1,3 +1,5 @@
+import GeneralSettings from '@/components/GeneralSettings'
+import GenerateSubtitles from '@/components/GenerateSubtitles'
 import SpeechToText from '@/components/SpeechToText'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -5,19 +7,29 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 export default function Home() {
   return (
     <div className='flex min-h-screen flex-col font-sans'>
-      <main className='mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 p-6 pb-40'>
+      <main className='mx-auto flex w-full flex-1 flex-col gap-3 p-4 pb-40'>
         <div className='flex flex-col gap-2'>
           <h1 className='font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
           <p className='text-lg text-zinc-600'>Real-time transcription with language identification and translation.</p>
         </div>
 
-        <Tabs defaultValue='asr'>
+        <Tabs defaultValue='general'>
           <TabsList>
-            <TabsTrigger value='asr'>STT</TabsTrigger>
+            <TabsTrigger value='general'>General</TabsTrigger>
+            <TabsTrigger value='stt'>STT</TabsTrigger>
+            <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
           </TabsList>
 
-          <TabsContent value='asr' className='pt-4'>
+          <TabsContent value='general' className='pt-4'>
+            <GeneralSettings />
+          </TabsContent>
+
+          <TabsContent value='stt' className='pt-4'>
             <SpeechToText />
+          </TabsContent>
+
+          <TabsContent value='subtitles' className='pt-4'>
+            <GenerateSubtitles />
           </TabsContent>
         </Tabs>
 
