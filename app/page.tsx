@@ -30,14 +30,12 @@ export default function Home() {
             <GeneralSettings />
           </TabsContent>
 
-          <TabsContent value='stt' className='pt-4'>
-            <SpeechToText />
-          </TabsContent>
-
           <TabsContent value='subtitles' className='pt-4'>
             <GenerateSubtitles />
           </TabsContent>
         </Tabs>
+
+        <SpeechToText />
 
         <Separator className='mt-auto' />
         <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
