@@ -1,6 +1,6 @@
 'use client'
 
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
 import { useSettings } from '@/app/hooks/useSettings'
@@ -20,6 +20,13 @@ export default function GeneralSettings() {
           onChange={e => setSonioxApiKey(e.target.value)}
           className='max-w-sm font-mono'
         />
+        <FieldDescription>
+          You can get your API key from{' '}
+          <a href='https://console.soniox.com' target='_blank' rel='noopener noreferrer'>
+            Soniox Dashboard
+          </a>
+          .
+        </FieldDescription>
       </Field>
     </div>
   )

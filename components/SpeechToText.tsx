@@ -50,7 +50,7 @@ function SpeechToTextContent() {
   return (
     <>
       {activeTab === 'stt' && (
-        <div className='flex w-full flex-col gap-6 pt-4'>
+        <div className='space-y-3 pt-4'>
           {/* Settings - only visible when idle */}
           {state === 'idle' && (
             <div className='flex flex-col gap-4'>
