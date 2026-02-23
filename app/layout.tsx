@@ -1,20 +1,17 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Barlow_Condensed } from 'next/font/google'
 import './globals.css'
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const googleFontsBarlow = Barlow_Condensed({
+  weight: ['600'],
   subsets: ['latin'],
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+  // https://nextjs.org/docs/pages/building-your-application/optimizing/fonts
+  variable: '--google-fonts-barlow',
 })
 
 export const metadata: Metadata = {
-  title: 'Soniox Speech-to-Text Demo',
-  description: 'Real-time speech-to-text transcription with language identification',
+  title: 'LAPLACE Cap',
+  description: 'Real-time transcription with language identification and translation.',
 }
 
 export default function RootLayout({
@@ -24,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en'>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
+      <body className={`${googleFontsBarlow.variable} antialiased`}>{children}</body>
     </html>
   )
 }

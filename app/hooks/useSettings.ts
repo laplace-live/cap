@@ -10,6 +10,8 @@ export const BG_OPTIONS = [
 export type BgOptionId = (typeof BG_OPTIONS)[number]['id']
 
 type CaptionSettingsState = {
+  activeTab: string
+  setActiveTab: (tab: string) => void
   sonioxApiKey: string
   setSonioxApiKey: (key: string) => void
   bgColor: BgOptionId
@@ -27,6 +29,8 @@ type CaptionSettingsState = {
 export const useSettings = create<CaptionSettingsState>()(
   persist(
     set => ({
+      activeTab: 'general',
+      setActiveTab: tab => set({ activeTab: tab }),
       sonioxApiKey: '',
       setSonioxApiKey: key => set({ sonioxApiKey: key }),
       bgColor: 'green',
@@ -40,6 +44,6 @@ export const useSettings = create<CaptionSettingsState>()(
       languageId: true,
       setLanguageId: enabled => set({ languageId: enabled }),
     }),
-    { name: 'caption-settings' },
-  ),
+    { name: 'caption-settings' }
+  )
 )

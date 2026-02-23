@@ -1,19 +1,25 @@
+'use client'
+
 import GeneralSettings from '@/components/GeneralSettings'
 import GenerateSubtitles from '@/components/GenerateSubtitles'
 import SpeechToText from '@/components/SpeechToText'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
+import { useSettings } from '@/app/hooks/useSettings'
+
 export default function Home() {
+  const { activeTab, setActiveTab } = useSettings()
+
   return (
     <div className='flex min-h-screen flex-col font-sans'>
       <main className='mx-auto flex w-full flex-1 flex-col gap-3 p-4 pb-40'>
         <div className='flex flex-col gap-2'>
-          <h1 className='font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
+          <h1 className='font-logo font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
           <p className='text-lg text-zinc-600'>Real-time transcription with language identification and translation.</p>
         </div>
 
-        <Tabs defaultValue='general'>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
             <TabsTrigger value='general'>General</TabsTrigger>
             <TabsTrigger value='stt'>STT</TabsTrigger>
