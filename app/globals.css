@@ -8,11 +8,11 @@
 @import './schemes.css';
 
 /* Force Chinese font to avoid fallback to random system font with lang tag in html specified */
-@theme static {
+@theme inline {
   --font-sans:
     ui-sans-serif, system-ui, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'WenQuanYi Micro Hei', Arial, sans-serif;
-  --font-logo: 'Barlow Condensed', 'Barlow Condensed Fallback', var(--font-sans);
+  --font-logo: var(--google-fonts-barlow), var(--font-sans);
 }
 
 @layer base {
