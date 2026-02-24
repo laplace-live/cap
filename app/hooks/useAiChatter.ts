@@ -163,9 +163,6 @@ export function useAiChatter() {
   const processBuffer = useCallback(async () => {
     if (processingRef.current) return
 
-    const text = useTranscriptStore.getState().consumeBuffer()
-    if (!text.trim()) return
-
     const {
       aiChatterSystemPrompt,
       aiChatterLlmApiKey,
@@ -176,6 +173,9 @@ export function useAiChatter() {
     } = useSettings.getState()
 
     if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
+
+    const text = useTranscriptStore.getState().consumeBuffer()
+    if (!text.trim()) return
 
     processingRef.current = true
     setProcessing(true)
