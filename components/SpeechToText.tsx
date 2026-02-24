@@ -205,7 +205,8 @@ function SpeechToTextContent() {
       {/* Caption overlay — always rendered regardless of active tab */}
       {state !== 'idle' && (
         <div
-          className='fixed inset-x-0 bottom-0 z-50 flex min-h-[120px] flex-col items-center justify-center'
+          data-slot='caption-bar'
+          className='fixed inset-x-0 bottom-0 z-50 flex min-h-[120px] flex-col items-start justify-center'
           style={{ backgroundColor: bgValue }}
         >
           <CaptionBar
@@ -213,7 +214,7 @@ function SpeechToTextContent() {
             translationCaption={translationCaption}
             translationEnabled={translationEnabled}
           />
-          {!originalCaption && !translationCaption && <p className='animate-pulse text-sm text-zinc-500'>Listening…</p>}
+          {!originalCaption && !translationCaption && <div className='min-h-[1em]' />}
         </div>
       )}
     </>

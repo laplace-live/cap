@@ -7,8 +7,11 @@ import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
 import { useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptStore } from '@/app/hooks/useTranscriptStore'
 
-const DEBOUNCE_MS = 1500
+const DEBOUNCE_MS = 3000
+const ENDPOINT_DELAY_MS = 500
+const FALLBACK_TIMEOUT_MS = 8000
 const MAX_BUFFER_LENGTH = 200
+const SENTENCE_END_RE = /[。！？!?.…~～\n]$/
 const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const MAX_CONTEXT_CHARS = 2048
@@ -96,7 +99,7 @@ async function generateChatMessage(
   const context = buildContextSummary(conversationHistory, viewerChats)
 
   const userContent = context
-    ? `Previous conversation context:\n"""\n${context}\n"""\n\nLatest transcript:\n"""\n${sourceText}\n"""\n`
+    ? `Previous transcript context:\n"""\n${context}\n"""\n\nLatest transcript:\n"""\n${sourceText}\n"""\n`
     : `The streamer said: "${sourceText}"`
 
   const viewerChatInstruction =
@@ -111,12 +114,16 @@ async function generateChatMessage(
     `${systemPrompt}\n\n` +
     `Current date and time (CST): ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}\n\n` +
     viewerChatInstruction +
+    `The transcript is delivered in short, real-time segments from speech-to-text. ` +
+    `Each segment may appear incomplete on its own. Always combine the latest transcript ` +
+    `with previous transcript context to understand the full topic before deciding. ` +
+    `Do not skip just because a single segment seems fragmented — look at the bigger picture.\n\n` +
     `You MUST respond with a JSON object containing three fields:\n` +
     `- "send" (boolean): whether this message is worth sending as a chat message\n` +
     `- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n` +
     `- "reason" (string): brief reason for your decision\n\n` +
-    `Set "send" to false if the transcript is not meaningful enough to respond to ` +
-    `(e.g. filler words, silence, repetition).`
+    `Set "send" to false only if, even after considering the full context, there is genuinely nothing ` +
+    `meaningful to react to (e.g. prolonged silence, pure filler sounds like "嗯", "啊", or identical repetition).`
 
   const resp = await fetch(`${endpoint}/chat/completions`, {
     method: 'POST',
@@ -184,6 +191,7 @@ async function sendLiveDanmaku(message: string, roomId: string, token: string): 
 
 export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
   const buffer = useTranscriptStore(s => s.buffer)
+  const endpointReached = useTranscriptStore(s => s.endpointReached)
   const [enabled, setEnabled] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [log, setLog] = useState<AiChatterLogEntry[]>([])
@@ -266,9 +274,10 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
       processingRef.current = false
       setProcessing(false)
 
-      const remaining = useTranscriptStore.getState().buffer
+      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscriptStore.getState()
       if (remaining.trim()) {
-        setTimeout(() => processBuffer(), DEBOUNCE_MS)
+        const ready = hasEndpoint || SENTENCE_END_RE.test(remaining.trim()) || remaining.length > MAX_BUFFER_LENGTH
+        setTimeout(() => processBuffer(), ready ? ENDPOINT_DELAY_MS : DEBOUNCE_MS)
       }
     }
   }, [updateLogEntry])
@@ -276,11 +285,13 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
   useEffect(() => {
     if (!enabled || !buffer.trim()) return
 
-    const delay = buffer.length > MAX_BUFFER_LENGTH ? 500 : DEBOUNCE_MS
+    const bufferReady = endpointReached || SENTENCE_END_RE.test(buffer.trim()) || buffer.length > MAX_BUFFER_LENGTH
+
+    const delay = bufferReady ? ENDPOINT_DELAY_MS : FALLBACK_TIMEOUT_MS
     const timer = setTimeout(() => processBuffer(), delay)
 
     return () => clearTimeout(timer)
-  }, [buffer, enabled, processBuffer])
+  }, [buffer, endpointReached, enabled, processBuffer])
 
   useEffect(() => {
     if (!enabled) {

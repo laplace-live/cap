@@ -69,7 +69,7 @@ export function CaptionBar({ originalCaption, translationCaption, translationEna
   if (!originalCaption && !translationCaption) return null
 
   return (
-    <div className='flex flex-col items-center gap-2 px-6 py-6'>
+    <div data-slot='caption-bar-content' className='flex flex-col items-start gap-2 px-6 py-6'>
       {originalCaption && <CaptionLine caption={originalCaption} />}
       {translationEnabled && translationCaption && <CaptionLine caption={translationCaption} />}
     </div>

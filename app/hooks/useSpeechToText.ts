@@ -230,6 +230,9 @@ export function useSpeechToText() {
         useTranscriptStore.getState().appendToBuffer(originalFinal)
       }
     },
+    onEndpoint: () => {
+      useTranscriptStore.getState().markEndpoint()
+    },
     onError: err => {
       const statusCode = (err as { statusCode?: number }).statusCode
       const isNonRetryable = statusCode === 400 || statusCode === 401 || statusCode === 402
