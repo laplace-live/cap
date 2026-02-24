@@ -80,6 +80,14 @@ type CaptionSettingsState = {
   setAiChatterPromptPresets: (presets: PromptPreset[] | ((prev: PromptPreset[]) => PromptPreset[])) => void
   aiChatterActivePresetId: string
   setAiChatterActivePresetId: (id: string) => void
+  aiChatterLebEnabled: boolean
+  setAiChatterLebEnabled: (enabled: boolean) => void
+  aiChatterLebUrl: string
+  setAiChatterLebUrl: (url: string) => void
+  aiChatterLebToken: string
+  setAiChatterLebToken: (token: string) => void
+  aiChatterLebRoomIds: string
+  setAiChatterLebRoomIds: (roomIds: string) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -143,6 +151,14 @@ export const useSettings = create<CaptionSettingsState>()(
         })),
       aiChatterActivePresetId: 'default',
       setAiChatterActivePresetId: id => set({ aiChatterActivePresetId: id }),
+      aiChatterLebEnabled: false,
+      setAiChatterLebEnabled: enabled => set({ aiChatterLebEnabled: enabled }),
+      aiChatterLebUrl: 'wss://event-fetcher.laplace.cn/',
+      setAiChatterLebUrl: url => set({ aiChatterLebUrl: url }),
+      aiChatterLebToken: 'laplace',
+      setAiChatterLebToken: token => set({ aiChatterLebToken: token }),
+      aiChatterLebRoomIds: '',
+      setAiChatterLebRoomIds: roomIds => set({ aiChatterLebRoomIds: roomIds }),
     }),
     {
       name: 'caption-settings',

@@ -55,9 +55,23 @@ type ContextEntry = {
   chat: string
 }
 
-function buildContextSummary(history: ContextEntry[]): string {
+export type ViewerChatEntry = {
+  username: string
+  message: string
+}
+
+function buildContextSummary(history: ContextEntry[], viewerChats?: ViewerChatEntry[]): string {
   const combined: string[] = []
   let totalLength = 0
+
+  if (viewerChats && viewerChats.length > 0) {
+    const chatLines = viewerChats.map(c => `  ${c.username}: ${c.message}`).join('\n')
+    const viewerBlock = `[Recent viewer chat messages]:\n${chatLines}`
+    if (viewerBlock.length < MAX_CONTEXT_CHARS / 2) {
+      combined.push(viewerBlock)
+      totalLength += viewerBlock.length
+    }
+  }
 
   for (let i = history.length - 1; i >= 0; i--) {
     const { transcript, chat } = history[i]
@@ -76,13 +90,33 @@ async function generateChatMessage(
   systemPrompt: string,
   apiKey: string,
   endpoint: string,
-  model: string
+  model: string,
+  viewerChats?: ViewerChatEntry[]
 ): Promise<LlmResult> {
-  const context = buildContextSummary(conversationHistory)
+  const context = buildContextSummary(conversationHistory, viewerChats)
 
   const userContent = context
     ? `Previous conversation context:\n"""\n${context}\n"""\n\nLatest transcript:\n"""\n${sourceText}\n"""\n`
     : `The streamer said: "${sourceText}"`
+
+  const viewerChatInstruction =
+    viewerChats && viewerChats.length > 0
+      ? 'You are provided with recent viewer chat messages. ' +
+        'Observe their tone, language, slang, emoji usage, and message length to blend in naturally. ' +
+        'Match the chat room atmosphere — if viewers are hyped, be hyped; if they are chill, be chill. ' +
+        'Do not copy their messages directly but adopt a similar style.\n\n'
+      : ''
+
+  const systemContent =
+    `${systemPrompt}\n\n` +
+    `Current date and time (CST): ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}\n\n` +
+    viewerChatInstruction +
+    `You MUST respond with a JSON object containing three fields:\n` +
+    `- "send" (boolean): whether this message is worth sending as a chat message\n` +
+    `- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n` +
+    `- "reason" (string): brief reason for your decision\n\n` +
+    `Set "send" to false if the transcript is not meaningful enough to respond to ` +
+    `(e.g. filler words, silence, repetition, or content that doesn't warrant a viewer reaction).`
 
   const resp = await fetch(`${endpoint}/chat/completions`, {
     method: 'POST',
@@ -95,7 +129,7 @@ async function generateChatMessage(
       messages: [
         {
           role: 'system',
-          content: `${systemPrompt}\n\nCurrent date and time (CST): ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}\n\nYou MUST respond with a JSON object containing three fields:\n- "send" (boolean): whether this message is worth sending as a chat message\n- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n- "reason" (string): brief reason for your decision\n\nSet "send" to false if the transcript is not meaningful enough to respond to (e.g. filler words, silence, repetition, or content that doesn't warrant a viewer reaction).`,
+          content: systemContent,
         },
         {
           role: 'user',
@@ -148,13 +182,18 @@ async function sendLiveDanmaku(message: string, roomId: string, token: string): 
   }
 }
 
-export function useAiChatter() {
+export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
   const buffer = useTranscriptStore(s => s.buffer)
   const [enabled, setEnabled] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [log, setLog] = useState<AiChatterLogEntry[]>([])
   const processingRef = useRef(false)
   const conversationHistoryRef = useRef<ContextEntry[]>([])
+  const viewerChatsRef = useRef<ViewerChatEntry[]>([])
+
+  useEffect(() => {
+    viewerChatsRef.current = viewerChats ?? []
+  }, [viewerChats])
 
   const updateLogEntry = useCallback((id: string, patch: Partial<AiChatterLogEntry>) => {
     setLog(prev => prev.map(e => (e.id === id ? { ...e, ...patch } : e)))
@@ -197,7 +236,8 @@ export function useAiChatter() {
         aiChatterSystemPrompt,
         aiChatterLlmApiKey,
         aiChatterLlmEndpoint,
-        aiChatterLlmModel
+        aiChatterLlmModel,
+        viewerChatsRef.current.length > 0 ? viewerChatsRef.current : undefined
       )
 
       if (!result.send) {
