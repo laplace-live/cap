@@ -200,18 +200,21 @@ export function useAiChatter() {
         aiChatterLlmModel
       )
 
-      conversationHistoryRef.current = [
-        ...conversationHistoryRef.current,
-        { transcript: text.trim(), chat: result.send ? result.message : `[skipped: ${result.reason}]` },
-      ]
-
       if (!result.send) {
+        conversationHistoryRef.current = [
+          ...conversationHistoryRef.current,
+          { transcript: text.trim(), chat: `[skipped: ${result.reason}]` },
+        ]
         updateLogEntry(entryId, { generatedMessage: '', status: 'skipped', reason: result.reason })
       } else {
         updateLogEntry(entryId, { generatedMessage: result.message, status: 'sending' })
 
         await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
 
+        conversationHistoryRef.current = [
+          ...conversationHistoryRef.current,
+          { transcript: text.trim(), chat: result.message },
+        ]
         updateLogEntry(entryId, { status: 'sent' })
       }
     } catch (error) {
