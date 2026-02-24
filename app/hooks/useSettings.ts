@@ -28,6 +28,22 @@ type CaptionSettingsState = {
   setSttLanguageHints: (hints: string[]) => void
   subtitleLanguageHints: string[]
   setSubtitleLanguageHints: (hints: string[]) => void
+  subtitleContextDomain: string
+  setSubtitleContextDomain: (domain: string) => void
+  subtitleContextTopic: string
+  setSubtitleContextTopic: (topic: string) => void
+  subtitleContextTerms: string
+  setSubtitleContextTerms: (terms: string) => void
+  subtitleContextText: string
+  setSubtitleContextText: (text: string) => void
+  sttContextDomain: string
+  setSttContextDomain: (domain: string) => void
+  sttContextTopic: string
+  setSttContextTopic: (topic: string) => void
+  sttContextTerms: string
+  setSttContextTerms: (terms: string) => void
+  sttContextText: string
+  setSttContextText: (text: string) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -51,6 +67,22 @@ export const useSettings = create<CaptionSettingsState>()(
       setSttLanguageHints: hints => set({ sttLanguageHints: hints }),
       subtitleLanguageHints: [],
       setSubtitleLanguageHints: hints => set({ subtitleLanguageHints: hints }),
+      subtitleContextDomain: '',
+      setSubtitleContextDomain: domain => set({ subtitleContextDomain: domain }),
+      subtitleContextTopic: '',
+      setSubtitleContextTopic: topic => set({ subtitleContextTopic: topic }),
+      subtitleContextTerms: '',
+      setSubtitleContextTerms: terms => set({ subtitleContextTerms: terms }),
+      subtitleContextText: '',
+      setSubtitleContextText: text => set({ subtitleContextText: text }),
+      sttContextDomain: '',
+      setSttContextDomain: domain => set({ sttContextDomain: domain }),
+      sttContextTopic: '',
+      setSttContextTopic: topic => set({ sttContextTopic: topic }),
+      sttContextTerms: '',
+      setSttContextTerms: terms => set({ sttContextTerms: terms }),
+      sttContextText: '',
+      setSttContextText: text => set({ sttContextText: text }),
     }),
     { name: 'caption-settings' }
   )

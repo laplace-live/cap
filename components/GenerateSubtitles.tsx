@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 
+import ContextSettings, { buildTranscriptionContext } from '@/components/ContextSettings'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
 import TranscriptionList from '@/components/TranscriptionList'
 import TranscriptViewer from '@/components/TranscriptViewer'
@@ -26,6 +27,14 @@ export default function GenerateSubtitles() {
     setLanguageId,
     subtitleLanguageHints,
     setSubtitleLanguageHints,
+    subtitleContextDomain,
+    setSubtitleContextDomain,
+    subtitleContextTopic,
+    setSubtitleContextTopic,
+    subtitleContextTerms,
+    setSubtitleContextTerms,
+    subtitleContextText,
+    setSubtitleContextText,
   } = useSettings()
   const { step, error, transcript, progress, start, cancel, reset } = useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
@@ -63,6 +72,12 @@ export default function GenerateSubtitles() {
       enableSpeakerDiarization: speakerDiarization,
       enableLanguageIdentification: languageId,
       languageHints: subtitleLanguageHints,
+      context: buildTranscriptionContext({
+        domain: subtitleContextDomain,
+        topic: subtitleContextTopic,
+        terms: subtitleContextTerms,
+        text: subtitleContextText,
+      }),
     })
   }
 
@@ -89,6 +104,20 @@ export default function GenerateSubtitles() {
 
           <LanguageHintsDropdown value={subtitleLanguageHints} onChange={setSubtitleLanguageHints} />
         </div>
+      )}
+
+      {step === 'idle' && (
+        <ContextSettings
+          domain={subtitleContextDomain}
+          onDomainChange={setSubtitleContextDomain}
+          topic={subtitleContextTopic}
+          onTopicChange={setSubtitleContextTopic}
+          terms={subtitleContextTerms}
+          onTermsChange={setSubtitleContextTerms}
+          text={subtitleContextText}
+          onTextChange={setSubtitleContextText}
+          idPrefix='sub-ctx'
+        />
       )}
 
       {/* File picker */}

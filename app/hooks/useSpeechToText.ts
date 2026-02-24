@@ -3,6 +3,8 @@
 import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { buildTranscriptionContext } from '@/components/ContextSettings'
+
 import { useSettings } from '@/app/hooks/useSettings'
 
 // ---------------------------------------------------------------------------
@@ -136,8 +138,24 @@ function updateCaption(
 export function useSpeechToText() {
   const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
-  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage, sttLanguageHints } =
-    useSettings()
+  const {
+    translationEnabled,
+    setTranslationEnabled,
+    targetLanguage,
+    setTargetLanguage,
+    sttLanguageHints,
+    sttContextDomain,
+    sttContextTopic,
+    sttContextTerms,
+    sttContextText,
+  } = useSettings()
+
+  const sttContext = buildTranscriptionContext({
+    domain: sttContextDomain,
+    topic: sttContextTopic,
+    terms: sttContextTerms,
+    text: sttContextText,
+  })
 
   // ---- Auto-reconnect state ----
 
@@ -150,6 +168,7 @@ export function useSpeechToText() {
   const recording = useRecording({
     model: 'stt-rt-v3',
     ...(sttLanguageHints.length > 0 && { language_hints: sttLanguageHints }),
+    ...(sttContext && { context: sttContext }),
     enable_language_identification: true,
     enable_endpoint_detection: true,
     ...(translationEnabled && {

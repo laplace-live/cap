@@ -28,10 +28,17 @@ export type TranscriptResult = {
   tokens: TranscriptToken[]
 }
 
+export type TranscriptionContext = {
+  general?: { key: string; value: string }[]
+  text?: string
+  terms?: string[]
+}
+
 export type StartOptions = {
   enableSpeakerDiarization?: boolean
   enableLanguageIdentification?: boolean
   languageHints?: string[]
+  context?: TranscriptionContext
 }
 
 export type TranscriptionStatus = 'queued' | 'processing' | 'completed' | 'error'
@@ -268,6 +275,7 @@ export function useAsyncTranscription() {
           enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
           enable_language_identification: opts.enableLanguageIdentification ?? true,
           ...(opts.languageHints?.length && { language_hints: opts.languageHints }),
+          ...(opts.context && { context: opts.context }),
         }),
         signal,
       })

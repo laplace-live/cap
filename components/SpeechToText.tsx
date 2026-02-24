@@ -4,6 +4,7 @@ import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
 import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
 import { CaptionBar } from '@/components/CaptionOverlay'
+import ContextSettings from '@/components/ContextSettings'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -45,7 +46,22 @@ function SpeechToTextContent() {
 
   const mic = useMicrophonePermission({ autoCheck: true })
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
-  const { sonioxApiKey, activeTab, bgColor, setBgColor, sttLanguageHints, setSttLanguageHints } = useSettings()
+  const {
+    sonioxApiKey,
+    activeTab,
+    bgColor,
+    setBgColor,
+    sttLanguageHints,
+    setSttLanguageHints,
+    sttContextDomain,
+    setSttContextDomain,
+    sttContextTopic,
+    setSttContextTopic,
+    sttContextTerms,
+    setSttContextTerms,
+    sttContextText,
+    setSttContextText,
+  } = useSettings()
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   return (
@@ -85,6 +101,18 @@ function SpeechToTextContent() {
 
                 <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
               </div>
+
+              <ContextSettings
+                domain={sttContextDomain}
+                onDomainChange={setSttContextDomain}
+                topic={sttContextTopic}
+                onTopicChange={setSttContextTopic}
+                terms={sttContextTerms}
+                onTermsChange={setSttContextTerms}
+                text={sttContextText}
+                onTextChange={setSttContextText}
+                idPrefix='stt-ctx'
+              />
             </div>
           )}
 
