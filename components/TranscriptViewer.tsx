@@ -60,7 +60,7 @@ function formatTimestamp(ms: number, showHours: boolean): string {
 }
 
 const SENTENCE_END = /[.?!。？！]\s*$/
-const STARTS_WITH_PUNCT = /^[.?!。？！，、；：,;:…—·\s]/
+const STARTS_WITH_PUNCT = /^\s*[.?!。？！，、；：,;:…—·]/
 
 function groupTokensByTurns(tokens: TranscriptToken[]): SpeakerTurn[] {
   const turns: SpeakerTurn[] = []
