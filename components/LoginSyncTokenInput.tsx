@@ -100,17 +100,9 @@ export function LoginSyncTokenInput() {
                         e.stopPropagation()
                         activeTokenMutate()
                       }}
-                      disabled={
-                        isLoginSyncDryrunLoading ||
-                        isLoginSyncDryrunValidating ||
-                        activeTokenLoading ||
-                        activeTokenValidating
-                      }
+                      disabled={activeTokenLoading || activeTokenValidating}
                     >
-                      {isLoginSyncDryrunLoading ||
-                      isLoginSyncDryrunValidating ||
-                      activeTokenLoading ||
-                      activeTokenValidating ? (
+                      {activeTokenLoading || activeTokenValidating ? (
                         <Loading size='1rem' />
                       ) : (
                         <IconRefresh size='1rem' />
@@ -259,7 +251,7 @@ export function LoginSyncTokenInput() {
         </PopoverContent>
       </Popover>
 
-      {activeToken && !isLoginSyncDryrunValidating && !activeTokenValidating && activeTokenData && (
+      {activeToken && !activeTokenValidating && activeTokenData && (
         <div className='text-sm'>
           {(() => {
             switch (activeTokenData.code) {
