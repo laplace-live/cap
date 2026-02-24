@@ -4,6 +4,7 @@ import GeneralSettings from '@/components/GeneralSettings'
 import GenerateSubtitles from '@/components/GenerateSubtitles'
 import SpeechToText from '@/components/SpeechToText'
 import { Separator } from '@/components/ui/separator'
+import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
@@ -45,6 +46,7 @@ export default function Home() {
           <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
         </main>
       </div>
+      <Toaster />
     </TooltipProvider>
   )
 }
