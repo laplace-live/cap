@@ -68,6 +68,8 @@ export default function AiChatter() {
     setAiChatterLebToken,
     aiChatterLebRoomIds,
     setAiChatterLebRoomIds,
+    aiChatterContextMaxChars,
+    setAiChatterContextMaxChars,
   } = useSettings()
 
   const {
@@ -165,7 +167,7 @@ export default function AiChatter() {
             />
           </Field>
 
-          <Field orientation='vertical' className='max-w-48'>
+          <Field orientation='vertical' className='max-w-sm'>
             <FieldLabel htmlFor='ai-chatter-model'>Model</FieldLabel>
             <Input
               id='ai-chatter-model'
@@ -176,6 +178,22 @@ export default function AiChatter() {
               disabled={enabled}
               className='font-mono'
             />
+          </Field>
+
+          <Field orientation='vertical' className='max-w-sm'>
+            <FieldLabel htmlFor='ai-chatter-context-max-chars'>Context Window</FieldLabel>
+            <Input
+              id='ai-chatter-context-max-chars'
+              type='number'
+              min={256}
+              step={256}
+              placeholder='2048'
+              value={aiChatterContextMaxChars}
+              onChange={e => setAiChatterContextMaxChars(Number(e.target.value))}
+              disabled={enabled}
+              className='font-mono'
+            />
+            <FieldDescription>Max characters for conversation context sent to LLM.</FieldDescription>
           </Field>
         </div>
 

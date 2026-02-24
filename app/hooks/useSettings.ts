@@ -88,6 +88,8 @@ type CaptionSettingsState = {
   setAiChatterLebToken: (token: string) => void
   aiChatterLebRoomIds: string
   setAiChatterLebRoomIds: (roomIds: string) => void
+  aiChatterContextMaxChars: number
+  setAiChatterContextMaxChars: (chars: number) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -159,6 +161,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setAiChatterLebToken: token => set({ aiChatterLebToken: token }),
       aiChatterLebRoomIds: '',
       setAiChatterLebRoomIds: roomIds => set({ aiChatterLebRoomIds: roomIds }),
+      aiChatterContextMaxChars: 2048,
+      setAiChatterContextMaxChars: chars => set({ aiChatterContextMaxChars: chars }),
     }),
     {
       name: 'caption-settings',

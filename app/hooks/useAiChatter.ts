@@ -14,7 +14,7 @@ const MAX_BUFFER_LENGTH = 200
 const SENTENCE_END_RE = /[。！？!?.…~～\n]$/
 const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
-const MAX_CONTEXT_CHARS = 2048
+const DEFAULT_MAX_CONTEXT_CHARS = 2048
 
 export type AiChatterLogEntry = {
   id: string
@@ -63,14 +63,18 @@ export type ViewerChatEntry = {
   message: string
 }
 
-function buildContextSummary(history: ContextEntry[], viewerChats?: ViewerChatEntry[]): string {
+function buildContextSummary(
+  history: ContextEntry[],
+  maxContextChars: number,
+  viewerChats?: ViewerChatEntry[]
+): string {
   const combined: string[] = []
   let totalLength = 0
 
   if (viewerChats && viewerChats.length > 0) {
     const chatLines = viewerChats.map(c => `  ${c.username}: ${c.message}`).join('\n')
     const viewerBlock = `[Recent viewer chat messages]:\n${chatLines}`
-    if (viewerBlock.length < MAX_CONTEXT_CHARS / 2) {
+    if (viewerBlock.length < maxContextChars / 2) {
       combined.push(viewerBlock)
       totalLength += viewerBlock.length
     }
@@ -79,7 +83,7 @@ function buildContextSummary(history: ContextEntry[], viewerChats?: ViewerChatEn
   for (let i = history.length - 1; i >= 0; i--) {
     const { transcript, chat } = history[i]
     const block = `[Streamer]: ${transcript}\n[You sent]: ${chat}`
-    if (totalLength + block.length > MAX_CONTEXT_CHARS) break
+    if (totalLength + block.length > maxContextChars) break
     combined.unshift(block)
     totalLength += block.length
   }
@@ -94,9 +98,10 @@ async function generateChatMessage(
   apiKey: string,
   endpoint: string,
   model: string,
+  maxContextChars: number,
   viewerChats?: ViewerChatEntry[]
 ): Promise<LlmResult> {
-  const context = buildContextSummary(conversationHistory, viewerChats)
+  const context = buildContextSummary(conversationHistory, maxContextChars, viewerChats)
 
   const userContent = context
     ? `Previous transcript context:\n"""\n${context}\n"""\n\nLatest transcript:\n"""\n${sourceText}\n"""\n`
@@ -217,6 +222,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
       aiChatterLlmModel,
       aiChatterRoomId,
       loginSyncToken,
+      aiChatterContextMaxChars,
     } = useSettings.getState()
 
     if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
@@ -245,6 +251,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
         aiChatterLlmApiKey,
         aiChatterLlmEndpoint,
         aiChatterLlmModel,
+        aiChatterContextMaxChars || DEFAULT_MAX_CONTEXT_CHARS,
         viewerChatsRef.current.length > 0 ? viewerChatsRef.current : undefined
       )
 
