@@ -1,6 +1,6 @@
 'use client'
 
-import { IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
+import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
@@ -22,7 +22,6 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import { type AiChatterLogEntry, useAiChatter } from '@/app/hooks/useAiChatter'
@@ -63,8 +62,6 @@ export default function AiChatter() {
     aiChatterRoomId,
     setAiChatterRoomId,
     loginSyncToken,
-    aiChatterLebEnabled,
-    setAiChatterLebEnabled,
     aiChatterLebUrl,
     setAiChatterLebUrl,
     aiChatterLebToken,
@@ -73,14 +70,20 @@ export default function AiChatter() {
     setAiChatterLebRoomIds,
   } = useSettings()
 
-  const { connectionState, messages: viewerMessages, isConnected: lebConnected } = useViewerChat()
+  const {
+    connectionState,
+    messages: viewerMessages,
+    isConnected: lebConnected,
+    connect: lebConnect,
+    disconnect: lebDisconnect,
+  } = useViewerChat()
 
   const viewerChats = viewerMessages.map(m => ({
     username: m.username,
     message: m.message,
   }))
 
-  const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(aiChatterLebEnabled ? viewerChats : undefined)
+  const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(lebConnected ? viewerChats : undefined)
 
   const [debouncedRoomId] = useDebouncedValue(aiChatterRoomId, 400)
   const { roomInfo, isRoomInfoLoading } = useRoomInfo(debouncedRoomId)
@@ -281,73 +284,72 @@ export default function AiChatter() {
         </Field>
 
         <div className='flex flex-col gap-4 border-fg/10 border-t pt-4'>
-          <Field orientation='horizontal'>
-            <Switch
-              id='ai-chatter-leb-toggle'
-              checked={aiChatterLebEnabled}
-              onCheckedChange={setAiChatterLebEnabled}
-              disabled={enabled}
+          <FieldLabel>Viewer Chat Context (LEB)</FieldLabel>
+
+          <div className='flex gap-4'>
+            <Field orientation='vertical' className='max-w-sm flex-1'>
+              <FieldLabel htmlFor='ai-chatter-leb-url'>LEB URL</FieldLabel>
+              <Input
+                id='ai-chatter-leb-url'
+                type='text'
+                placeholder='wss://event-fetcher.laplace.cn/'
+                value={aiChatterLebUrl}
+                onChange={e => setAiChatterLebUrl(e.target.value)}
+                disabled={lebConnected}
+                className='font-mono'
+              />
+            </Field>
+
+            <Field orientation='vertical' className='max-w-48'>
+              <FieldLabel htmlFor='ai-chatter-leb-token'>Token</FieldLabel>
+              <Input
+                id='ai-chatter-leb-token'
+                type='password'
+                placeholder='Auth token'
+                value={aiChatterLebToken}
+                onChange={e => setAiChatterLebToken(e.target.value)}
+                disabled={lebConnected}
+                className='font-mono'
+              />
+            </Field>
+          </div>
+
+          <Field orientation='vertical' className='max-w-sm'>
+            <FieldLabel htmlFor='ai-chatter-leb-room-ids'>LEB Context Room ID</FieldLabel>
+            <Input
+              id='ai-chatter-leb-room-ids'
+              type='text'
+              placeholder='e.g. 12345, 67890'
+              value={aiChatterLebRoomIds}
+              onChange={e => setAiChatterLebRoomIds(e.target.value.replace(/[^0-9,\s]/g, ''))}
+              disabled={lebConnected}
             />
-            <FieldLabel htmlFor='ai-chatter-leb-toggle'>Viewer Chat Context (LEB)</FieldLabel>
-            {aiChatterLebEnabled && (
-              <Badge tint={lebConnected ? 'green' : connectionState === 'reconnecting' ? 'amber' : 'default'}>
-                {connectionState}
-              </Badge>
-            )}
+            <FieldDescription>
+              Comma-separated room IDs to pull viewer chat from. Leave empty to receive from all rooms.
+            </FieldDescription>
           </Field>
 
-          {aiChatterLebEnabled && (
-            <>
-              <div className='flex gap-4'>
-                <Field orientation='vertical' className='max-w-sm flex-1'>
-                  <FieldLabel htmlFor='ai-chatter-leb-url'>LEB URL</FieldLabel>
-                  <Input
-                    id='ai-chatter-leb-url'
-                    type='text'
-                    placeholder='wss://event-fetcher.laplace.cn/'
-                    value={aiChatterLebUrl}
-                    onChange={e => setAiChatterLebUrl(e.target.value)}
-                    disabled={enabled}
-                    className='font-mono'
-                  />
-                </Field>
-
-                <Field orientation='vertical' className='max-w-48'>
-                  <FieldLabel htmlFor='ai-chatter-leb-token'>Token</FieldLabel>
-                  <Input
-                    id='ai-chatter-leb-token'
-                    type='password'
-                    placeholder='Auth token'
-                    value={aiChatterLebToken}
-                    onChange={e => setAiChatterLebToken(e.target.value)}
-                    disabled={enabled}
-                    className='font-mono'
-                  />
-                </Field>
-              </div>
-
-              <Field orientation='vertical' className='max-w-sm'>
-                <FieldLabel htmlFor='ai-chatter-leb-room-ids'>LEB Context Room ID</FieldLabel>
-                <Input
-                  id='ai-chatter-leb-room-ids'
-                  type='text'
-                  placeholder='e.g. 12345, 67890'
-                  value={aiChatterLebRoomIds}
-                  onChange={e => setAiChatterLebRoomIds(e.target.value.replace(/[^0-9,\s]/g, ''))}
-                  disabled={enabled}
-                />
-                <FieldDescription>
-                  Comma-separated room IDs to pull viewer chat from. Leave empty to receive from all rooms.
-                </FieldDescription>
-              </Field>
-
-              {lebConnected && viewerMessages.length > 0 && (
-                <p className='text-xs text-zinc-400'>
-                  {viewerMessages.length} viewer message{viewerMessages.length !== 1 ? 's' : ''} buffered
-                </p>
-              )}
-            </>
-          )}
+          <div className='flex items-center gap-3'>
+            {!lebConnected ? (
+              <Button variant='outline' onClick={lebConnect} disabled={!aiChatterLebUrl}>
+                <IconLink className='size-4' />
+                Connect
+              </Button>
+            ) : (
+              <Button variant='outline' onClick={lebDisconnect}>
+                <IconLinkOff className='size-4' />
+                Disconnect
+              </Button>
+            )}
+            <Badge tint={lebConnected ? 'green' : connectionState === 'reconnecting' ? 'amber' : 'default'}>
+              {connectionState}
+            </Badge>
+            {lebConnected && viewerMessages.length > 0 && (
+              <span className='text-xs text-zinc-400'>
+                {viewerMessages.length} message{viewerMessages.length !== 1 ? 's' : ''} buffered
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

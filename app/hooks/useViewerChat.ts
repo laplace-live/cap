@@ -1,13 +1,14 @@
 'use client'
 
 import { ConnectionState, LaplaceEventBridgeClient } from '@laplace.live/event-bridge-sdk'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { useSettings } from '@/app/hooks/useSettings'
 
 const MAX_VIEWER_MESSAGES = 50
 
 export type ViewerChatMessage = {
+  id: string
   uid: number
   username: string
   message: string
@@ -16,33 +17,37 @@ export type ViewerChatMessage = {
 }
 
 export function useViewerChat() {
-  const { aiChatterLebEnabled, aiChatterLebUrl, aiChatterLebToken, aiChatterLebRoomIds } = useSettings()
+  const { aiChatterLebUrl, aiChatterLebToken, aiChatterLebRoomIds } = useSettings()
 
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.DISCONNECTED)
   const [messages, setMessages] = useState<ViewerChatMessage[]>([])
   const clientRef = useRef<LaplaceEventBridgeClient | null>(null)
+  const seenIdsRef = useRef<Set<string>>(new Set())
 
   const clearMessages = useCallback(() => setMessages([]), [])
 
-  const getRecentMessages = useCallback(
-    (limit = 20): ViewerChatMessage[] => {
-      return messages.slice(0, limit)
-    },
-    [messages]
-  )
-
-  useEffect(() => {
-    if (!aiChatterLebEnabled || !aiChatterLebUrl) {
-      return
+  const connect = useCallback(() => {
+    if (clientRef.current) {
+      clientRef.current.disconnect()
+      clientRef.current = null
     }
+
+    if (!aiChatterLebUrl) return
 
     const roomIds = aiChatterLebRoomIds
       .split(/[,\s]+/)
       .map(s => Number.parseInt(s.trim(), 10))
       .filter(n => !Number.isNaN(n) && n > 0)
 
+    let url = aiChatterLebUrl
+    if (roomIds.length > 0) {
+      const urlObj = new URL(aiChatterLebUrl)
+      urlObj.searchParams.set('rooms', roomIds.join(','))
+      url = urlObj.toString()
+    }
+
     const client = new LaplaceEventBridgeClient({
-      url: aiChatterLebUrl,
+      url,
       token: aiChatterLebToken || undefined,
       reconnect: true,
       reconnectInterval: 5000,
@@ -50,6 +55,8 @@ export function useViewerChat() {
     })
 
     clientRef.current = client
+    seenIdsRef.current = new Set()
+    setMessages([])
 
     client.onConnectionStateChange(state => {
       setConnectionState(state)
@@ -60,7 +67,11 @@ export function useViewerChat() {
         return
       }
 
+      if (seenIdsRef.current.has(event.id)) return
+      seenIdsRef.current.add(event.id)
+
       const msg: ViewerChatMessage = {
+        id: event.id,
         uid: event.uid,
         username: event.username,
         message: event.message,
@@ -74,18 +85,24 @@ export function useViewerChat() {
     client.connect().catch(err => {
       console.error('Failed to connect to LEB:', err)
     })
+  }, [aiChatterLebUrl, aiChatterLebToken, aiChatterLebRoomIds])
 
-    return () => {
-      client.disconnect()
+  const disconnect = useCallback(() => {
+    if (clientRef.current) {
+      clientRef.current.disconnect()
       clientRef.current = null
     }
-  }, [aiChatterLebEnabled, aiChatterLebUrl, aiChatterLebToken, aiChatterLebRoomIds])
+    setConnectionState(ConnectionState.DISCONNECTED)
+    setMessages([])
+    seenIdsRef.current = new Set()
+  }, [])
 
   return {
     connectionState,
     messages,
     clearMessages,
-    getRecentMessages,
+    connect,
+    disconnect,
     isConnected: connectionState === ConnectionState.CONNECTED,
   }
 }

@@ -116,7 +116,7 @@ async function generateChatMessage(
     `- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n` +
     `- "reason" (string): brief reason for your decision\n\n` +
     `Set "send" to false if the transcript is not meaningful enough to respond to ` +
-    `(e.g. filler words, silence, repetition, or content that doesn't warrant a viewer reaction).`
+    `(e.g. filler words, silence, repetition).`
 
   const resp = await fetch(`${endpoint}/chat/completions`, {
     method: 'POST',
