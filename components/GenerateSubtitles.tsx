@@ -1,6 +1,6 @@
 'use client'
 
-import { IconEye, IconLoader2, IconUpload, IconX } from '@tabler/icons-react'
+import { IconEye, IconUpload, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/app/hooks/useAsyncTranscription'
 import { useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
+import Loading from './ui/loading'
 
 export default function GenerateSubtitles() {
   const {
@@ -174,7 +175,7 @@ export default function GenerateSubtitles() {
               Cancel
             </Button>
             <div className='flex items-center gap-2 text-sm text-zinc-600'>
-              <IconLoader2 className='animate-spin' />
+              <Loading />
               {progress}
             </div>
           </>

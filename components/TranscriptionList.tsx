@@ -1,6 +1,6 @@
 'use client'
 
-import { IconEye, IconLanguage, IconLoader2, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
+import { IconEye, IconLanguage, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } from '@/app/hooks/useAsyncTranscription'
 import { useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
+import Loading from './ui/loading'
 
 function formatDuration(ms: number): string {
   const totalSec = Math.round(ms / 1000)
@@ -157,7 +158,7 @@ export default function TranscriptionList() {
                     onClick={() => handleViewTranscript(t)}
                     disabled={viewLoading === t.id}
                   >
-                    {viewLoading === t.id ? <IconLoader2 className='animate-spin' /> : <IconEye />}
+                    {viewLoading === t.id ? <Loading /> : <IconEye />}
                     View Transcript
                   </Button>
                 )}
@@ -168,7 +169,7 @@ export default function TranscriptionList() {
                   onClick={() => setDeleteConfirmId(t.id)}
                   disabled={deletingId === t.id || t.status === 'processing'}
                 >
-                  {deletingId === t.id ? <IconLoader2 className='animate-spin' /> : <IconTrash />}
+                  {deletingId === t.id ? <Loading /> : <IconTrash />}
                 </Button>
               </div>
             </div>
