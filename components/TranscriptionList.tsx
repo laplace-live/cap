@@ -1,9 +1,10 @@
 'use client'
 
-import { IconEye, IconLoader2, IconRefresh, IconTrash } from '@tabler/icons-react'
+import { IconEye, IconLanguage, IconLoader2, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { cn } from '@/lib/cn'
+import { getLanguageName } from '@/lib/languages'
 
 import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
@@ -122,6 +123,26 @@ export default function TranscriptionList() {
                   >
                     {t.status}
                   </span>
+                </div>
+                <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400'>
+                  <span>{t.model}</span>
+                  {t.enable_speaker_diarization && (
+                    <span className='inline-flex items-center gap-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500'>
+                      <IconUsers className='size-3' />
+                      Speakers
+                    </span>
+                  )}
+                  {t.enable_language_identification && (
+                    <span className='inline-flex items-center gap-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500'>
+                      <IconLanguage className='size-3' />
+                      Lang ID
+                    </span>
+                  )}
+                  {t.language_hints && t.language_hints.length > 0 && (
+                    <span className='text-zinc-400'>
+                      Hints: {t.language_hints.map(c => getLanguageName(c)).join(', ')}
+                    </span>
+                  )}
                 </div>
                 {t.status === 'error' && t.error_message && (
                   <p className='mt-0.5 text-red-500 text-xs'>{t.error_message}</p>

@@ -149,7 +149,7 @@ export function useSpeechToText() {
 
   const recording = useRecording({
     model: 'stt-rt-v3',
-    language_hints: sttLanguageHints,
+    ...(sttLanguageHints.length > 0 && { language_hints: sttLanguageHints }),
     enable_language_identification: true,
     enable_endpoint_detection: true,
     ...(translationEnabled && {

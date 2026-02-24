@@ -44,6 +44,7 @@ export type Transcription = {
   audio_url: string | null
   file_id: string | null
   filename: string
+  language_hints: string[] | null
   audio_duration_ms: number | null
   error_type: string | null
   error_message: string | null

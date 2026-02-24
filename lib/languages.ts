@@ -3,6 +3,15 @@ export type Language = {
   name: string
 }
 
+const langMap = new Map<string, string>()
+
+export function getLanguageName(code: string): string {
+  if (langMap.size === 0) {
+    for (const lang of SONIOX_LANGUAGES) langMap.set(lang.code, lang.name)
+  }
+  return langMap.get(code) ?? code
+}
+
 export const SONIOX_LANGUAGES: Language[] = [
   { code: 'af', name: 'Afrikaans' },
   { code: 'sq', name: 'Albanian' },
