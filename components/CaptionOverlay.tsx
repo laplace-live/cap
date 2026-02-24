@@ -4,82 +4,60 @@ import { useLayoutEffect, useRef } from 'react'
 
 import type { CaptionDisplay } from '@/app/hooks/useSpeechToText'
 
-// ---------------------------------------------------------------------------
-// Per-character animated text (Streamdown sep:"char" approach)
-// ---------------------------------------------------------------------------
+// Finalized + pending rendered as one flat character list so characters keep
+// their key when text is finalized (no unmount → no re-animation flicker).
+function CaptionText({ finalizedText, pendingText }: { finalizedText: string; pendingText: string }) {
+  const combined = finalizedText + pendingText
+  const splitPoint = [...finalizedText].length
 
-function AnimatedText({ text, className }: { text: string; className?: string }) {
-  if (!text) return null
+  if (!combined) return null
+
   return (
-    <span className={className}>
-      {[...text].map((char, i) => (
+    <>
+      {[...combined].map((char, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: index IS the stable identity — appended chars mount at new indices triggering animation
-        <span key={i} data-caption-animate>
+        <span key={i} data-caption-animate className={i >= splitPoint ? 'opacity-70' : undefined}>
           {char}
         </span>
       ))}
-    </span>
+    </>
   )
 }
 
-// ---------------------------------------------------------------------------
-// CaptionLine – FLIP-based smooth width transition
-//
-// On every text change, useLayoutEffect (before paint) measures the natural
-// content width, freezes the container at its previous width, then sets the
-// new width so the CSS transition can animate the change.
-// ---------------------------------------------------------------------------
-
+// Text layer sizes naturally (no width constraint, wraps correctly).
+// Background layer has explicit width + CSS transition for smooth growth.
 function CaptionLine({ caption }: { caption: CaptionDisplay }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const outerRef = useRef<HTMLDivElement>(null)
+  const bgRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
+    const outer = outerRef.current
+    const bg = bgRef.current
+    if (!outer || !bg) return
 
-    const prev = el.style.width
+    const width = `${outer.getBoundingClientRect().width}px`
 
-    // Remove explicit width so the element sizes to content
-    el.style.width = ''
-    const target = `${el.getBoundingClientRect().width}px`
-
-    if (prev === target) {
-      el.style.width = prev
+    if (!bg.style.width) {
+      // First render — snap without transition
+      bg.style.transition = 'none'
+      bg.style.width = width
+      void bg.offsetWidth
+      bg.style.transition = ''
       return
     }
 
-    if (!prev) {
-      // First render — snap to natural width, no animation
-      el.style.width = target
-      return
-    }
-
-    // FLIP: restore old width without transition, force reflow,
-    // then set new width to let the CSS transition animate.
-    el.style.transition = 'none'
-    el.style.width = prev
-    void el.offsetWidth
-    el.style.transition = ''
-    el.style.width = target
+    bg.style.width = width
   })
 
   return (
-    <div
-      ref={ref}
-      data-caption-container
-      className='inline-flex max-w-5xl items-center gap-3 overflow-hidden rounded-lg bg-black/75 px-4'
-    >
-      <p className='font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
-        <AnimatedText text={caption.finalizedText} />
-        <AnimatedText text={caption.pendingText} className='opacity-70' />
+    <div ref={outerRef} className='relative inline-flex max-w-5xl'>
+      <div ref={bgRef} data-caption-bg className='absolute inset-y-0 left-0 rounded-lg bg-black/75' />
+      <p className='relative z-10 px-4 font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
+        <CaptionText finalizedText={caption.finalizedText} pendingText={caption.pendingText} />
       </p>
     </div>
   )
 }
-
-// ---------------------------------------------------------------------------
-// CaptionBar
-// ---------------------------------------------------------------------------
 
 type CaptionBarProps = {
   originalCaption: CaptionDisplay | null

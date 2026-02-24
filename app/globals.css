@@ -20,18 +20,15 @@
     opacity: 0;
     filter: blur(4px);
   }
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
 }
 
 [data-caption-animate] {
-  animation: caption-blurIn 200ms ease both;
+  animation: caption-blurIn 200ms ease backwards;
+  transition: opacity 150ms ease;
 }
 
-[data-caption-container] {
-  transition: width 300ms ease-out;
+[data-caption-bg] {
+  transition: width 200ms ease-out;
 }
 
 @layer base {
