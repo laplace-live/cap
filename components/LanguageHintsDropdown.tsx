@@ -1,0 +1,64 @@
+'use client'
+
+import { useCallback } from 'react'
+
+import { SONIOX_LANGUAGES } from '@/lib/languages'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown'
+
+type LanguageHintsDropdownProps = {
+  value: string[]
+  onChange: (hints: string[]) => void
+}
+
+export default function LanguageHintsDropdown({ value, onChange }: LanguageHintsDropdownProps) {
+  const toggle = useCallback(
+    (code: string) => {
+      onChange(value.includes(code) ? value.filter(c => c !== code) : [...value, code])
+    },
+    [value, onChange]
+  )
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant='outline'>
+          {value.length > 0 ? (
+            <>
+              Language Hints
+              <Badge size='sm' tint='accent'>
+                {value.length}
+              </Badge>
+            </>
+          ) : (
+            'Language Hints'
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='start' className='max-h-72'>
+        <DropdownMenuLabel>Bias toward expected languages</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {SONIOX_LANGUAGES.map(lang => (
+          <DropdownMenuCheckboxItem
+            key={lang.code}
+            checked={value.includes(lang.code)}
+            onCheckedChange={() => toggle(lang.code)}
+            onSelect={e => e.preventDefault()}
+          >
+            {lang.name}
+            <span className='ml-auto text-xs opacity-50'>{lang.code}</span>
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

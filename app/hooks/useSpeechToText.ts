@@ -136,7 +136,8 @@ function updateCaption(
 export function useSpeechToText() {
   const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
-  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage } = useSettings()
+  const { translationEnabled, setTranslationEnabled, targetLanguage, setTargetLanguage, sttLanguageHints } =
+    useSettings()
 
   // ---- Auto-reconnect state ----
 
@@ -148,7 +149,7 @@ export function useSpeechToText() {
 
   const recording = useRecording({
     model: 'stt-rt-v3',
-    language_hints: ['zh', 'ja', 'en'],
+    language_hints: sttLanguageHints,
     enable_language_identification: true,
     enable_endpoint_detection: true,
     ...(translationEnabled && {

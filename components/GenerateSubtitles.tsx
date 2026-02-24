@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 
+import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
 import TranscriptionList from '@/components/TranscriptionList'
 import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
@@ -17,7 +18,15 @@ import { useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
 
 export default function GenerateSubtitles() {
-  const { sonioxApiKey, speakerDiarization, setSpeakerDiarization, languageId, setLanguageId } = useSettings()
+  const {
+    sonioxApiKey,
+    speakerDiarization,
+    setSpeakerDiarization,
+    languageId,
+    setLanguageId,
+    subtitleLanguageHints,
+    setSubtitleLanguageHints,
+  } = useSettings()
   const { step, error, transcript, progress, start, cancel, reset } = useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
 
@@ -53,6 +62,7 @@ export default function GenerateSubtitles() {
     await start(file, {
       enableSpeakerDiarization: speakerDiarization,
       enableLanguageIdentification: languageId,
+      languageHints: subtitleLanguageHints,
     })
   }
 
@@ -76,6 +86,8 @@ export default function GenerateSubtitles() {
             <Switch id='language-id' checked={languageId} onCheckedChange={setLanguageId} />
             <FieldLabel htmlFor='language-id'>Language Identification</FieldLabel>
           </Field>
+
+          <LanguageHintsDropdown value={subtitleLanguageHints} onChange={setSubtitleLanguageHints} />
         </div>
       )}
 

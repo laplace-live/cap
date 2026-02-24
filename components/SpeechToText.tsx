@@ -4,6 +4,7 @@ import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
 import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
 import { CaptionBar } from '@/components/CaptionOverlay'
+import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -44,7 +45,7 @@ function SpeechToTextContent() {
 
   const mic = useMicrophonePermission({ autoCheck: true })
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
-  const { sonioxApiKey, activeTab, bgColor, setBgColor } = useSettings()
+  const { sonioxApiKey, activeTab, bgColor, setBgColor, sttLanguageHints, setSttLanguageHints } = useSettings()
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   return (
@@ -81,6 +82,8 @@ function SpeechToTextContent() {
                     </Select>
                   </Field>
                 )}
+
+                <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
               </div>
             </div>
           )}

@@ -24,6 +24,10 @@ type CaptionSettingsState = {
   setSpeakerDiarization: (enabled: boolean) => void
   languageId: boolean
   setLanguageId: (enabled: boolean) => void
+  sttLanguageHints: string[]
+  setSttLanguageHints: (hints: string[]) => void
+  subtitleLanguageHints: string[]
+  setSubtitleLanguageHints: (hints: string[]) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -43,6 +47,10 @@ export const useSettings = create<CaptionSettingsState>()(
       setSpeakerDiarization: enabled => set({ speakerDiarization: enabled }),
       languageId: true,
       setLanguageId: enabled => set({ languageId: enabled }),
+      sttLanguageHints: ['zh', 'ja', 'en'],
+      setSttLanguageHints: hints => set({ sttLanguageHints: hints }),
+      subtitleLanguageHints: [],
+      setSubtitleLanguageHints: hints => set({ subtitleLanguageHints: hints }),
     }),
     { name: 'caption-settings' }
   )
