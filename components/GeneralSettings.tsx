@@ -1,5 +1,6 @@
 'use client'
 
+import { LoginSyncTokenInput } from '@/components/LoginSyncTokenInput'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
@@ -10,7 +11,7 @@ export default function GeneralSettings() {
 
   return (
     <div className='flex w-full flex-col gap-6'>
-      <Field orientation='vertical'>
+      <Field orientation='vertical' className='max-w-sm'>
         <FieldLabel htmlFor='api-key'>Soniox API Key</FieldLabel>
         <Input
           id='api-key'
@@ -18,7 +19,7 @@ export default function GeneralSettings() {
           placeholder='Enter your Soniox API key'
           value={sonioxApiKey}
           onChange={e => setSonioxApiKey(e.target.value)}
-          className='max-w-sm font-mono'
+          className='font-mono'
         />
         <FieldDescription>
           You can get your API key from{' '}
@@ -26,6 +27,18 @@ export default function GeneralSettings() {
             Soniox Dashboard
           </a>
           .
+        </FieldDescription>
+      </Field>
+
+      <Field orientation='vertical' className='max-w-sm'>
+        <FieldLabel>Login Sync Token</FieldLabel>
+        <LoginSyncTokenInput />
+        <FieldDescription>
+          Securely sync your login state via{' '}
+          <a href='https://laplace.live/login-sync' target='_blank' rel='noopener'>
+            LAPLACE Login Sync
+          </a>{' '}
+          browser extension.
         </FieldDescription>
       </Field>
     </div>

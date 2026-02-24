@@ -9,11 +9,22 @@ export const BG_OPTIONS = [
 
 export type BgOptionId = (typeof BG_OPTIONS)[number]['id']
 
+export interface LoginSyncTokenItem {
+  token: string
+  uname?: string
+  uid?: string
+  addedDate: number
+}
+
 type CaptionSettingsState = {
   activeTab: string
   setActiveTab: (tab: string) => void
   sonioxApiKey: string
   setSonioxApiKey: (key: string) => void
+  loginSyncToken: string
+  setLoginSyncToken: (token: string) => void
+  loginSyncTokenHistory: LoginSyncTokenItem[]
+  setLoginSyncTokenHistory: (history: LoginSyncTokenItem[] | ((prev: LoginSyncTokenItem[]) => LoginSyncTokenItem[])) => void
   bgColor: BgOptionId
   setBgColor: (color: BgOptionId) => void
   translationEnabled: boolean
@@ -53,6 +64,13 @@ export const useSettings = create<CaptionSettingsState>()(
       setActiveTab: tab => set({ activeTab: tab }),
       sonioxApiKey: '',
       setSonioxApiKey: key => set({ sonioxApiKey: key }),
+      loginSyncToken: '',
+      setLoginSyncToken: token => set({ loginSyncToken: token }),
+      loginSyncTokenHistory: [],
+      setLoginSyncTokenHistory: history =>
+        set(state => ({
+          loginSyncTokenHistory: typeof history === 'function' ? history(state.loginSyncTokenHistory) : history,
+        })),
       bgColor: 'green',
       setBgColor: color => set({ bgColor: color }),
       translationEnabled: false,

@@ -5,6 +5,7 @@ import GenerateSubtitles from '@/components/GenerateSubtitles'
 import SpeechToText from '@/components/SpeechToText'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 import { useSettings } from '@/app/hooks/useSettings'
 
@@ -12,34 +13,38 @@ export default function Home() {
   const { activeTab, setActiveTab } = useSettings()
 
   return (
-    <div className='flex min-h-screen flex-col font-sans'>
-      <main className='mx-auto flex w-full flex-1 flex-col gap-3 p-4 pb-40'>
-        <div className='flex flex-col gap-2'>
-          <h1 className='font-logo font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
-          <p className='text-lg text-zinc-600'>Real-time transcription with language identification and translation.</p>
-        </div>
+    <TooltipProvider>
+      <div className='flex min-h-screen flex-col font-sans'>
+        <main className='mx-auto flex w-full flex-1 flex-col gap-3 p-4 pb-40'>
+          <div className='flex flex-col gap-2'>
+            <h1 className='font-logo font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
+            <p className='text-lg text-zinc-600'>
+              Real-time transcription with language identification and translation.
+            </p>
+          </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value='general'>General</TabsTrigger>
-            <TabsTrigger value='stt'>STT</TabsTrigger>
-            <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
-          </TabsList>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              <TabsTrigger value='general'>General</TabsTrigger>
+              <TabsTrigger value='stt'>STT</TabsTrigger>
+              <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value='general' className='pt-4'>
-            <GeneralSettings />
-          </TabsContent>
+            <TabsContent value='general' className='pt-4'>
+              <GeneralSettings />
+            </TabsContent>
 
-          <SpeechToText />
+            <SpeechToText />
 
-          <TabsContent value='subtitles' className='pt-4'>
-            <GenerateSubtitles />
-          </TabsContent>
-        </Tabs>
+            <TabsContent value='subtitles' className='pt-4'>
+              <GenerateSubtitles />
+            </TabsContent>
+          </Tabs>
 
-        <Separator className='mt-auto' />
-        <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
-      </main>
-    </div>
+          <Separator className='mt-auto' />
+          <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
+        </main>
+      </div>
+    </TooltipProvider>
   )
 }
