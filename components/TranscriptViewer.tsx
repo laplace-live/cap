@@ -125,7 +125,21 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
   }
 
   const handleDownloadTXT = () => {
-    downloadBlob(transcript.text, `${baseName}.txt`, 'text/plain')
+    let content: string
+    if (hasSpeakers && turns.length > 0) {
+      const lines: string[] = []
+      for (let i = 0; i < turns.length; i++) {
+        const turn = turns[i]
+        const ts = formatTimestamp(turn.startMs, showHours)
+        const label =
+          i === 0 || turns[i - 1].speaker !== turn.speaker ? `${ts}  ${formatSpeakerLabel(turn.speaker)}` : ts
+        lines.push(label, turn.text.trim(), '')
+      }
+      content = lines.join('\n')
+    } else {
+      content = transcript.text
+    }
+    downloadBlob(content, `${baseName}.txt`, 'text/plain')
   }
 
   return (
