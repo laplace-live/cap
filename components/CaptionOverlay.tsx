@@ -1,17 +1,11 @@
+'use client'
+
+import { useLayoutEffect, useRef } from 'react'
+
 import type { CaptionDisplay } from '@/app/hooks/useSpeechToText'
 
 // ---------------------------------------------------------------------------
-// Per-character animated text
-//
-// Each character is wrapped in its own <span> keyed by index. When new
-// characters are appended, React mounts fresh spans at new indices, which
-// triggers the CSS blurIn animation. Existing characters keep their index
-// key and stay mounted (no re-animation). This is the same principle as
-// Streamdown's `sep: "char"` mode.
-//
-// On segment expiry (text removed from front), index-based keys cause React
-// to update existing spans' text content in place — no re-animation flash,
-// just a smooth shift.
+// Per-character animated text (Streamdown sep:"char" approach)
 // ---------------------------------------------------------------------------
 
 function AnimatedText({ text, className }: { text: string; className?: string }) {
@@ -29,12 +23,52 @@ function AnimatedText({ text, className }: { text: string; className?: string })
 }
 
 // ---------------------------------------------------------------------------
-// CaptionLine / CaptionBar
+// CaptionLine – FLIP-based smooth width transition
+//
+// On every text change, useLayoutEffect (before paint) measures the natural
+// content width, freezes the container at its previous width, then sets the
+// new width so the CSS transition can animate the change.
 // ---------------------------------------------------------------------------
 
 function CaptionLine({ caption }: { caption: CaptionDisplay }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    const prev = el.style.width
+
+    // Remove explicit width so the element sizes to content
+    el.style.width = ''
+    const target = `${el.getBoundingClientRect().width}px`
+
+    if (prev === target) {
+      el.style.width = prev
+      return
+    }
+
+    if (!prev) {
+      // First render — snap to natural width, no animation
+      el.style.width = target
+      return
+    }
+
+    // FLIP: restore old width without transition, force reflow,
+    // then set new width to let the CSS transition animate.
+    el.style.transition = 'none'
+    el.style.width = prev
+    void el.offsetWidth
+    el.style.transition = ''
+    el.style.width = target
+  })
+
   return (
-    <div className='inline-flex max-w-5xl items-center gap-3 rounded-lg bg-black/75 px-4'>
+    <div
+      ref={ref}
+      data-caption-container
+      className='inline-flex max-w-5xl items-center gap-3 overflow-hidden rounded-lg bg-black/75 px-4'
+    >
       <p className='font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
         <AnimatedText text={caption.finalizedText} />
         <AnimatedText text={caption.pendingText} className='opacity-70' />
@@ -42,6 +76,10 @@ function CaptionLine({ caption }: { caption: CaptionDisplay }) {
     </div>
   )
 }
+
+// ---------------------------------------------------------------------------
+// CaptionBar
+// ---------------------------------------------------------------------------
 
 type CaptionBarProps = {
   originalCaption: CaptionDisplay | null

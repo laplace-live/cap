@@ -30,6 +30,10 @@
   animation: caption-blurIn 200ms ease both;
 }
 
+[data-caption-container] {
+  transition: width 300ms ease-out;
+}
+
 @layer base {
   body {
     color: var(--color-fg);
