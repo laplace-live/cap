@@ -1,5 +1,6 @@
 'use client'
 
+import AiChatter from '@/components/AiChatter'
 import GeneralSettings from '@/components/GeneralSettings'
 import GenerateSubtitles from '@/components/GenerateSubtitles'
 import SpeechToText from '@/components/SpeechToText'
@@ -29,6 +30,7 @@ export default function Home() {
               <TabsTrigger value='general'>General</TabsTrigger>
               <TabsTrigger value='stt'>STT</TabsTrigger>
               <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
+              <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
             </TabsList>
 
             <TabsContent value='general' className='pt-4'>
@@ -40,6 +42,8 @@ export default function Home() {
             <TabsContent value='subtitles' className='pt-4'>
               <GenerateSubtitles />
             </TabsContent>
+
+            <AiChatter />
           </Tabs>
 
           <Separator className='mt-auto' />

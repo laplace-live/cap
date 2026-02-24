@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildTranscriptionContext } from '@/components/ContextSettings'
 
 import { useSettings } from '@/app/hooks/useSettings'
+import { useTranscriptStore } from '@/app/hooks/useTranscriptStore'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -224,6 +225,10 @@ export function useSpeechToText() {
 
         return { original: newOriginal, translation: newTranslation }
       })
+
+      if (originalFinal) {
+        useTranscriptStore.getState().appendToBuffer(originalFinal)
+      }
     },
     onError: err => {
       const statusCode = (err as { statusCode?: number }).statusCode

@@ -1,0 +1,256 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
+
+import { useSettings } from '@/app/hooks/useSettings'
+import { useTranscriptStore } from '@/app/hooks/useTranscriptStore'
+
+const DEBOUNCE_MS = 1500
+const MAX_BUFFER_LENGTH = 200
+const MAX_LOG_ENTRIES = 100
+const MAX_MESSAGE_LENGTH = 40
+const MAX_CONTEXT_CHARS = 2048
+
+export type AiChatterLogEntry = {
+  id: string
+  timestamp: number
+  sourceText: string
+  generatedMessage: string
+  status: 'generating' | 'sending' | 'sent' | 'skipped' | 'error'
+  reason?: string
+  error?: string
+}
+
+type LlmResult = {
+  send: boolean
+  message: string
+  reason: string
+}
+
+const RESPONSE_FORMAT = {
+  type: 'json_schema' as const,
+  json_schema: {
+    name: 'chat_message',
+    strict: true,
+    schema: {
+      type: 'object' as const,
+      properties: {
+        send: { type: 'boolean' as const, description: 'Whether the message should be sent' },
+        message: {
+          type: 'string' as const,
+          description: 'The chat message to send (max 40 characters). Empty string if send is false.',
+        },
+        reason: { type: 'string' as const, description: 'Brief reason for sending or not sending the message' },
+      },
+      required: ['send', 'message', 'reason'],
+      additionalProperties: false,
+    },
+  },
+}
+
+type ContextEntry = {
+  transcript: string
+  chat: string
+}
+
+function buildContextSummary(history: ContextEntry[]): string {
+  const combined: string[] = []
+  let totalLength = 0
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    const { transcript, chat } = history[i]
+    const block = `[Streamer]: ${transcript}\n[You sent]: ${chat}`
+    if (totalLength + block.length > MAX_CONTEXT_CHARS) break
+    combined.unshift(block)
+    totalLength += block.length
+  }
+
+  return combined.join('\n\n')
+}
+
+async function generateChatMessage(
+  sourceText: string,
+  conversationHistory: ContextEntry[],
+  systemPrompt: string,
+  apiKey: string,
+  endpoint: string,
+  model: string
+): Promise<LlmResult> {
+  const context = buildContextSummary(conversationHistory)
+
+  const userContent = context
+    ? `Previous conversation context:\n"""\n${context}\n"""\n\nLatest transcript:\n"""\n${sourceText}\n"""\n`
+    : `The streamer said: "${sourceText}"`
+
+  const resp = await fetch(`${endpoint}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        {
+          role: 'system',
+          content: `${systemPrompt}\n\nCurrent date and time (CST): ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Shanghai' })}\n\nYou MUST respond with a JSON object containing three fields:\n- "send" (boolean): whether this message is worth sending as a chat message\n- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n- "reason" (string): brief reason for your decision\n\nSet "send" to false if the transcript is not meaningful enough to respond to (e.g. filler words, silence, repetition, or content that doesn't warrant a viewer reaction).`,
+        },
+        {
+          role: 'user',
+          content: userContent,
+        },
+      ],
+      response_format: RESPONSE_FORMAT,
+    }),
+  })
+
+  if (!resp.ok) {
+    let message = `LLM API error: ${resp.status}`
+    try {
+      const body = await resp.json()
+      if (body.error?.message) message = body.error.message
+    } catch {}
+    throw new Error(message)
+  }
+
+  const data = await resp.json()
+  const content = data.choices?.[0]?.message?.content
+  if (!content) throw new Error('No content in LLM response')
+
+  const parsed = JSON.parse(content)
+  if (typeof parsed?.send !== 'boolean' || typeof parsed?.message !== 'string' || typeof parsed?.reason !== 'string') {
+    throw new Error('Invalid structured output')
+  }
+
+  return {
+    send: parsed.send,
+    message: parsed.message.slice(0, MAX_MESSAGE_LENGTH),
+    reason: parsed.reason,
+  }
+}
+
+async function sendLiveDanmaku(message: string, roomId: string, token: string): Promise<void> {
+  const resp = await fetch(`${ORBIT_WORKERS_BASE_URL}/bilibili/live-send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roomId, content: message, loginSyncToken: token }),
+  })
+
+  if (!resp.ok) {
+    let errorMsg = `Send failed: ${resp.status}`
+    try {
+      const body = await resp.json()
+      if (body.message) errorMsg = body.message
+    } catch {}
+    throw new Error(errorMsg)
+  }
+}
+
+export function useAiChatter() {
+  const buffer = useTranscriptStore(s => s.buffer)
+  const [enabled, setEnabled] = useState(false)
+  const [processing, setProcessing] = useState(false)
+  const [log, setLog] = useState<AiChatterLogEntry[]>([])
+  const processingRef = useRef(false)
+  const conversationHistoryRef = useRef<ContextEntry[]>([])
+
+  const updateLogEntry = useCallback((id: string, patch: Partial<AiChatterLogEntry>) => {
+    setLog(prev => prev.map(e => (e.id === id ? { ...e, ...patch } : e)))
+  }, [])
+
+  const processBuffer = useCallback(async () => {
+    if (processingRef.current) return
+
+    const text = useTranscriptStore.getState().consumeBuffer()
+    if (!text.trim()) return
+
+    const {
+      aiChatterSystemPrompt,
+      aiChatterLlmApiKey,
+      aiChatterLlmEndpoint,
+      aiChatterLlmModel,
+      aiChatterRoomId,
+      loginSyncToken,
+    } = useSettings.getState()
+
+    if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
+
+    processingRef.current = true
+    setProcessing(true)
+
+    const entryId = crypto.randomUUID()
+    const entry: AiChatterLogEntry = {
+      id: entryId,
+      timestamp: Date.now(),
+      sourceText: text.trim(),
+      generatedMessage: '',
+      status: 'generating',
+    }
+    setLog(prev => [entry, ...prev].slice(0, MAX_LOG_ENTRIES))
+
+    try {
+      const result = await generateChatMessage(
+        text,
+        conversationHistoryRef.current,
+        aiChatterSystemPrompt,
+        aiChatterLlmApiKey,
+        aiChatterLlmEndpoint,
+        aiChatterLlmModel
+      )
+
+      conversationHistoryRef.current = [
+        ...conversationHistoryRef.current,
+        { transcript: text.trim(), chat: result.send ? result.message : `[skipped: ${result.reason}]` },
+      ]
+
+      if (!result.send) {
+        updateLogEntry(entryId, { generatedMessage: '', status: 'skipped', reason: result.reason })
+      } else {
+        updateLogEntry(entryId, { generatedMessage: result.message, status: 'sending' })
+
+        await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
+
+        updateLogEntry(entryId, { status: 'sent' })
+      }
+    } catch (error) {
+      updateLogEntry(entryId, {
+        status: 'error',
+        error: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      processingRef.current = false
+      setProcessing(false)
+
+      const remaining = useTranscriptStore.getState().buffer
+      if (remaining.trim()) {
+        setTimeout(() => processBuffer(), DEBOUNCE_MS)
+      }
+    }
+  }, [updateLogEntry])
+
+  useEffect(() => {
+    if (!enabled || !buffer.trim()) return
+
+    const delay = buffer.length > MAX_BUFFER_LENGTH ? 500 : DEBOUNCE_MS
+    const timer = setTimeout(() => processBuffer(), delay)
+
+    return () => clearTimeout(timer)
+  }, [buffer, enabled, processBuffer])
+
+  useEffect(() => {
+    if (!enabled) {
+      useTranscriptStore.getState().clearBuffer()
+      conversationHistoryRef.current = []
+    }
+  }, [enabled])
+
+  return {
+    enabled,
+    setEnabled,
+    processing,
+    log,
+    clearLog: useCallback(() => setLog([]), []),
+  }
+}

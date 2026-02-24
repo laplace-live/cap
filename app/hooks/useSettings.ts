@@ -24,7 +24,9 @@ type CaptionSettingsState = {
   loginSyncToken: string
   setLoginSyncToken: (token: string) => void
   loginSyncTokenHistory: LoginSyncTokenItem[]
-  setLoginSyncTokenHistory: (history: LoginSyncTokenItem[] | ((prev: LoginSyncTokenItem[]) => LoginSyncTokenItem[])) => void
+  setLoginSyncTokenHistory: (
+    history: LoginSyncTokenItem[] | ((prev: LoginSyncTokenItem[]) => LoginSyncTokenItem[])
+  ) => void
   bgColor: BgOptionId
   setBgColor: (color: BgOptionId) => void
   translationEnabled: boolean
@@ -55,6 +57,16 @@ type CaptionSettingsState = {
   setSttContextTerms: (terms: string) => void
   sttContextText: string
   setSttContextText: (text: string) => void
+  aiChatterSystemPrompt: string
+  setAiChatterSystemPrompt: (prompt: string) => void
+  aiChatterLlmApiKey: string
+  setAiChatterLlmApiKey: (key: string) => void
+  aiChatterLlmEndpoint: string
+  setAiChatterLlmEndpoint: (endpoint: string) => void
+  aiChatterLlmModel: string
+  setAiChatterLlmModel: (model: string) => void
+  aiChatterRoomId: string
+  setAiChatterRoomId: (roomId: string) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -101,6 +113,17 @@ export const useSettings = create<CaptionSettingsState>()(
       setSttContextTerms: terms => set({ sttContextTerms: terms }),
       sttContextText: '',
       setSttContextText: text => set({ sttContextText: text }),
+      aiChatterSystemPrompt:
+        'You are a viewer watching a live stream. You will receive a rolling transcript of what the streamer is saying. Use the conversation context to understand the topic and generate a natural, engaging chat message as a real viewer would. Keep it casual, relevant, and in the same language the streamer speaks. Do not repeat or parrot what the streamer said.',
+      setAiChatterSystemPrompt: prompt => set({ aiChatterSystemPrompt: prompt }),
+      aiChatterLlmApiKey: '',
+      setAiChatterLlmApiKey: key => set({ aiChatterLlmApiKey: key }),
+      aiChatterLlmEndpoint: 'https://api.openai.com/v1',
+      setAiChatterLlmEndpoint: endpoint => set({ aiChatterLlmEndpoint: endpoint }),
+      aiChatterLlmModel: 'gpt-4o-mini',
+      setAiChatterLlmModel: model => set({ aiChatterLlmModel: model }),
+      aiChatterRoomId: '',
+      setAiChatterRoomId: roomId => set({ aiChatterRoomId: roomId }),
     }),
     { name: 'caption-settings' }
   )
