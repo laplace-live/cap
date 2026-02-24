@@ -247,7 +247,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
         ]
         updateLogEntry(entryId, { generatedMessage: '', status: 'skipped', reason: result.reason })
       } else {
-        updateLogEntry(entryId, { generatedMessage: result.message, status: 'sending' })
+        updateLogEntry(entryId, { generatedMessage: result.message, status: 'sending', reason: result.reason })
 
         await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
 
