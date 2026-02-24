@@ -1,14 +1,27 @@
 'use client'
 
-import { IconPlayerStopFilled, IconRocket, IconTrash } from '@tabler/icons-react'
+import { IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
+import { useState } from 'react'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
 import { Alert } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
 import { type AiChatterLogEntry, useAiChatter } from '@/app/hooks/useAiChatter'
@@ -34,8 +47,11 @@ function statusBadge(status: AiChatterLogEntry['status']) {
 export default function AiChatter() {
   const {
     activeTab,
-    aiChatterSystemPrompt,
     setAiChatterSystemPrompt,
+    aiChatterPromptPresets,
+    setAiChatterPromptPresets,
+    aiChatterActivePresetId,
+    setAiChatterActivePresetId,
     aiChatterLlmApiKey,
     setAiChatterLlmApiKey,
     aiChatterLlmEndpoint,
@@ -53,6 +69,41 @@ export default function AiChatter() {
   const { roomInfo, isRoomInfoLoading } = useRoomInfo(debouncedRoomId)
 
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const activePreset = aiChatterPromptPresets.find(p => p.id === aiChatterActivePresetId) || aiChatterPromptPresets[0]
+
+  const handlePresetChange = (presetId: string) => {
+    setAiChatterActivePresetId(presetId)
+    const preset = aiChatterPromptPresets.find(p => p.id === presetId)
+    if (preset) setAiChatterSystemPrompt(preset.content)
+  }
+
+  const handleAddPreset = () => {
+    const id = crypto.randomUUID()
+    setAiChatterPromptPresets(prev => [...prev, { id, title: 'New Preset', content: '' }])
+    setAiChatterActivePresetId(id)
+    setAiChatterSystemPrompt('')
+  }
+
+  const handleDeletePreset = () => {
+    const remaining = aiChatterPromptPresets.filter(p => p.id !== aiChatterActivePresetId)
+    setAiChatterPromptPresets(remaining)
+    if (remaining.length > 0) {
+      setAiChatterActivePresetId(remaining[0].id)
+      setAiChatterSystemPrompt(remaining[0].content)
+    }
+    setDeleteDialogOpen(false)
+  }
+
+  const handleRenamePreset = (title: string) => {
+    setAiChatterPromptPresets(prev => prev.map(p => (p.id === aiChatterActivePresetId ? { ...p, title } : p)))
+  }
+
+  const handleContentChange = (content: string) => {
+    setAiChatterSystemPrompt(content)
+    setAiChatterPromptPresets(prev => prev.map(p => (p.id === aiChatterActivePresetId ? { ...p, content } : p)))
+  }
 
   if (activeTab !== 'ai-chatter') return null
 
@@ -109,13 +160,68 @@ export default function AiChatter() {
         </div>
 
         <Field orientation='vertical'>
-          <FieldLabel htmlFor='ai-chatter-system-prompt'>System Prompt</FieldLabel>
+          <FieldLabel>System Prompt</FieldLabel>
+
+          <div className='flex items-center gap-2'>
+            <Select value={activePreset?.id ?? ''} onValueChange={handlePresetChange}>
+              <SelectTrigger>
+                <SelectValue placeholder='Select a preset' />
+              </SelectTrigger>
+              <SelectContent>
+                {aiChatterPromptPresets.map(preset => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    {preset.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button variant='outline' onClick={handleAddPreset}>
+              <IconPlus className='size-4' />
+              Add
+            </Button>
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant='outline' disabled={aiChatterPromptPresets.length <= 1}>
+                  <IconTrash className='size-4' />
+                  Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete Preset</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete &ldquo;{activePreset?.title}&rdquo;? This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel asChild>
+                    <Button variant='outline'>Cancel</Button>
+                  </AlertDialogCancel>
+                  <AlertDialogAction asChild>
+                    <Button variant='solid' tint='red' onClick={handleDeletePreset}>
+                      Delete
+                    </Button>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+
+          <Input
+            placeholder='Preset title'
+            value={activePreset?.title ?? ''}
+            onChange={e => handleRenamePreset(e.target.value)}
+          />
+
           <Textarea
             id='ai-chatter-system-prompt'
             placeholder='Describe the personality and behavior of the AI chatter...'
-            value={aiChatterSystemPrompt}
-            onChange={e => setAiChatterSystemPrompt(e.target.value)}
+            value={activePreset?.content ?? ''}
+            onChange={e => handleContentChange(e.target.value)}
             rows={3}
+            className='max-h-96'
           />
           <FieldDescription>
             Defines the character and style of generated chat messages. Output is enforced to max 40 characters via
@@ -195,7 +301,7 @@ export default function AiChatter() {
           </div>
 
           <ScrollArea className='rounded-md border border-fg/20'>
-            <div className='max-h-64 divide-y divide-fg/10'>
+            <div className='max-h-128 divide-y divide-fg/10'>
               {log.map(entry => (
                 <div key={entry.id} className='flex flex-col gap-1 px-3 py-2 text-sm'>
                   <div className='flex items-center justify-between gap-2'>

@@ -16,6 +16,15 @@ export interface LoginSyncTokenItem {
   addedDate: number
 }
 
+export const DEFAULT_SYSTEM_PROMPT =
+  'You are a viewer watching a live stream. You will receive a rolling transcript of what the streamer is saying. Use the conversation context to understand the topic and generate a natural, engaging chat message as a real viewer would. Keep it casual, relevant, and in the same language the streamer speaks. Do not repeat or parrot what the streamer said.'
+
+export type PromptPreset = {
+  id: string
+  title: string
+  content: string
+}
+
 type CaptionSettingsState = {
   activeTab: string
   setActiveTab: (tab: string) => void
@@ -67,6 +76,10 @@ type CaptionSettingsState = {
   setAiChatterLlmModel: (model: string) => void
   aiChatterRoomId: string
   setAiChatterRoomId: (roomId: string) => void
+  aiChatterPromptPresets: PromptPreset[]
+  setAiChatterPromptPresets: (presets: PromptPreset[] | ((prev: PromptPreset[]) => PromptPreset[])) => void
+  aiChatterActivePresetId: string
+  setAiChatterActivePresetId: (id: string) => void
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -113,8 +126,7 @@ export const useSettings = create<CaptionSettingsState>()(
       setSttContextTerms: terms => set({ sttContextTerms: terms }),
       sttContextText: '',
       setSttContextText: text => set({ sttContextText: text }),
-      aiChatterSystemPrompt:
-        'You are a viewer watching a live stream. You will receive a rolling transcript of what the streamer is saying. Use the conversation context to understand the topic and generate a natural, engaging chat message as a real viewer would. Keep it casual, relevant, and in the same language the streamer speaks. Do not repeat or parrot what the streamer said.',
+      aiChatterSystemPrompt: DEFAULT_SYSTEM_PROMPT,
       setAiChatterSystemPrompt: prompt => set({ aiChatterSystemPrompt: prompt }),
       aiChatterLlmApiKey: '',
       setAiChatterLlmApiKey: key => set({ aiChatterLlmApiKey: key }),
@@ -124,7 +136,26 @@ export const useSettings = create<CaptionSettingsState>()(
       setAiChatterLlmModel: model => set({ aiChatterLlmModel: model }),
       aiChatterRoomId: '',
       setAiChatterRoomId: roomId => set({ aiChatterRoomId: roomId }),
+      aiChatterPromptPresets: [{ id: 'default', title: 'Default', content: DEFAULT_SYSTEM_PROMPT }],
+      setAiChatterPromptPresets: presets =>
+        set(state => ({
+          aiChatterPromptPresets: typeof presets === 'function' ? presets(state.aiChatterPromptPresets) : presets,
+        })),
+      aiChatterActivePresetId: 'default',
+      setAiChatterActivePresetId: id => set({ aiChatterActivePresetId: id }),
     }),
-    { name: 'caption-settings' }
+    {
+      name: 'caption-settings',
+      version: 1,
+      migrate: (persistedState, version) => {
+        const state = persistedState as Record<string, unknown>
+        if (version === 0) {
+          const prompt = state.aiChatterSystemPrompt || DEFAULT_SYSTEM_PROMPT
+          state.aiChatterPromptPresets = [{ id: 'default', title: 'Default', content: prompt }]
+          state.aiChatterActivePresetId = 'default'
+        }
+        return state as CaptionSettingsState
+      },
+    }
   )
 )
