@@ -20,11 +20,11 @@ function downloadBlob(content: string, filename: string, mime: string) {
   URL.revokeObjectURL(url)
 }
 
-type SpeakerTurn = {
-  speaker: string
+type TranscriptSegment = {
   text: string
   startMs: number
   id: number
+  speaker?: string
 }
 
 const SPEAKER_COLORS = [
@@ -62,9 +62,9 @@ function formatTimestamp(ms: number, showHours: boolean): string {
 const SENTENCE_END = /[.?!。？！]\s*$/
 const STARTS_WITH_PUNCT = /^\s*[.?!。？！，、；：,;:…—·]/
 
-function groupTokensByTurns(tokens: TranscriptToken[]): SpeakerTurn[] {
-  const turns: SpeakerTurn[] = []
-  let current: SpeakerTurn | null = null
+function groupTokensIntoSegments(tokens: TranscriptToken[], splitOnSpeaker: boolean): TranscriptSegment[] {
+  const segments: TranscriptSegment[] = []
+  let current: TranscriptSegment | null = null
   let prevEndMs = 0
 
   for (let i = 0; i < tokens.length; i++) {
@@ -76,13 +76,13 @@ function groupTokensByTurns(tokens: TranscriptToken[]): SpeakerTurn[] {
 
     const shouldSplit =
       !current ||
-      current.speaker !== speaker ||
+      (splitOnSpeaker && current.speaker !== speaker) ||
       (!isPunct && gap > 2000) ||
       (!isPunct && gap > 600 && current.text.length > 60 && SENTENCE_END.test(current.text))
 
     if (shouldSplit) {
-      if (current) turns.push(current)
-      current = { speaker, text: token.text, startMs: token.start_ms, id: i }
+      if (current) segments.push(current)
+      current = { text: token.text, startMs: token.start_ms, id: i, ...(splitOnSpeaker && { speaker }) }
     } else if (current) {
       current.text += token.text
     }
@@ -90,8 +90,8 @@ function groupTokensByTurns(tokens: TranscriptToken[]): SpeakerTurn[] {
     prevEndMs = token.end_ms
   }
 
-  if (current) turns.push(current)
-  return turns
+  if (current) segments.push(current)
+  return segments
 }
 
 type TranscriptViewerProps = {
@@ -109,8 +109,8 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
     [transcript.tokens]
   )
 
-  const turns = useMemo(
-    () => (hasSpeakers ? groupTokensByTurns(transcript.tokens) : []),
+  const segments = useMemo(
+    () => groupTokensIntoSegments(transcript.tokens, hasSpeakers),
     [hasSpeakers, transcript.tokens]
   )
 
@@ -125,21 +125,23 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
   }
 
   const handleDownloadTXT = () => {
-    let content: string
-    if (hasSpeakers && turns.length > 0) {
-      const lines: string[] = []
-      for (let i = 0; i < turns.length; i++) {
-        const turn = turns[i]
-        const ts = formatTimestamp(turn.startMs, showHours)
-        const label =
-          i === 0 || turns[i - 1].speaker !== turn.speaker ? `${ts}  ${formatSpeakerLabel(turn.speaker)}` : ts
-        lines.push(label, turn.text.trim(), '')
-      }
-      content = lines.join('\n')
-    } else {
-      content = transcript.text
+    if (segments.length === 0) {
+      downloadBlob(transcript.text, `${baseName}.txt`, 'text/plain')
+      return
     }
-    downloadBlob(content, `${baseName}.txt`, 'text/plain')
+    const lines: string[] = []
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i]
+      const ts = formatTimestamp(seg.startMs, showHours)
+      if (hasSpeakers && seg.speaker != null) {
+        const showLabel = i === 0 || segments[i - 1].speaker !== seg.speaker
+        lines.push(showLabel ? `${ts}  ${formatSpeakerLabel(seg.speaker)}` : ts)
+      } else {
+        lines.push(ts)
+      }
+      lines.push(seg.text.trim(), '')
+    }
+    downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
   }
 
   return (
@@ -161,24 +163,25 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
           </SheetDescription>
         </SheetHeader>
         <div className='flex-1 overflow-y-auto rounded-md border border-zinc-200 bg-white p-4'>
-          {hasSpeakers ? (
+          {segments.length > 0 ? (
             <div className='space-y-4'>
-              {turns.map((turn, idx) => {
-                const colorClass = SPEAKER_COLORS[getSpeakerColorIndex(turn.speaker) % SPEAKER_COLORS.length]
-                const showLabel = idx === 0 || turns[idx - 1].speaker !== turn.speaker
+              {segments.map((seg, idx) => {
+                const showLabel =
+                  hasSpeakers && seg.speaker != null && (idx === 0 || segments[idx - 1].speaker !== seg.speaker)
+                const colorClass = seg.speaker
+                  ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
+                  : ''
                 return (
-                  <div key={turn.id}>
+                  <div key={seg.id}>
                     <div className='flex items-baseline gap-2'>
-                      <span className='font-mono text-xs text-zinc-400'>
-                        {formatTimestamp(turn.startMs, showHours)}
-                      </span>
-                      {showLabel && (
+                      <span className='font-mono text-xs text-zinc-400'>{formatTimestamp(seg.startMs, showHours)}</span>
+                      {showLabel && seg.speaker && (
                         <span className={cn('font-bold text-xs tracking-wide', colorClass)}>
-                          {formatSpeakerLabel(turn.speaker)}
+                          {formatSpeakerLabel(seg.speaker)}
                         </span>
                       )}
                     </div>
-                    <p className='text-sm text-zinc-800 leading-relaxed'>{turn.text.trim()}</p>
+                    <p className='text-sm text-zinc-800 leading-relaxed'>{seg.text.trim()}</p>
                   </div>
                 )
               })}
