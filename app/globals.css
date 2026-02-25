@@ -37,3 +37,7 @@
     background-color: var(--color-bg);
   }
 }
+
+.vsc-controller {
+  display: none !important;
+}
