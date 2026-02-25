@@ -1,11 +1,14 @@
 'use client'
 
 import { IconDownload } from '@tabler/icons-react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/app/hooks/useAsyncTranscription'
@@ -94,6 +97,97 @@ function groupTokensIntoSegments(tokens: TranscriptToken[], splitOnSpeaker: bool
   return segments
 }
 
+function loadSpeakerNames(transcriptId: string): Record<string, string> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const stored = localStorage.getItem(`speaker-names:${transcriptId}`)
+    return stored ? JSON.parse(stored) : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveSpeakerNames(transcriptId: string, names: Record<string, string>) {
+  try {
+    if (Object.keys(names).length === 0) {
+      localStorage.removeItem(`speaker-names:${transcriptId}`)
+    } else {
+      localStorage.setItem(`speaker-names:${transcriptId}`, JSON.stringify(names))
+    }
+  } catch {}
+}
+
+function SpeakerLabel({
+  speaker,
+  colorClass,
+  displayName,
+  onRename,
+}: {
+  speaker: string
+  colorClass: string
+  displayName: string
+  onRename: (speaker: string, name: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const handleOpen = (isOpen: boolean) => {
+    if (isOpen) setValue(displayName === formatSpeakerLabel(speaker) ? '' : displayName)
+    setOpen(isOpen)
+  }
+
+  const handleSave = () => {
+    onRename(speaker, value)
+    setOpen(false)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={handleOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type='button'
+          className={cn('cursor-pointer font-bold text-xs tracking-wide hover:underline', colorClass)}
+        >
+          {displayName}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align='start'
+        onOpenAutoFocus={e => {
+          e.preventDefault()
+          requestAnimationFrame(() => {
+            inputRef.current?.focus()
+            inputRef.current?.select()
+          })
+        }}
+      >
+        <Field orientation='vertical'>
+          <FieldLabel htmlFor='speaker-name-input'>
+            Rename <code>{formatSpeakerLabel(speaker)}</code>
+          </FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              id='speaker-name-input'
+              ref={inputRef}
+              value={value}
+              onChange={e => setValue(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleSave()
+                if (e.key === 'Escape') setOpen(false)
+              }}
+              placeholder={formatSpeakerLabel(speaker)}
+            />
+            <InputGroupAddon align='inline-end'>
+              <InputGroupButton onClick={handleSave}>Save</InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 type TranscriptViewerProps = {
   transcript: TranscriptResult
   filename: string
@@ -103,6 +197,8 @@ type TranscriptViewerProps = {
 
 export default function TranscriptViewer({ transcript, filename, open, onOpenChange }: TranscriptViewerProps) {
   const baseName = filename.replace(/\.[^.]+$/, '')
+
+  const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() => loadSpeakerNames(transcript.id))
 
   const hasSpeakers = useMemo(
     () => transcript.tokens.some(t => t.speaker != null && t.speaker !== ''),
@@ -118,6 +214,27 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
     const last = transcript.tokens.at(-1)
     return last ? last.end_ms >= 3_600_000 : false
   }, [transcript.tokens])
+
+  const getDisplayName = useCallback(
+    (speaker: string): string => speakerNames[speaker] || formatSpeakerLabel(speaker),
+    [speakerNames]
+  )
+
+  const handleRenameSpeaker = useCallback(
+    (speaker: string, name: string) => {
+      setSpeakerNames(prev => {
+        const next = { ...prev }
+        if (name.trim()) {
+          next[speaker] = name.trim()
+        } else {
+          delete next[speaker]
+        }
+        saveSpeakerNames(transcript.id, next)
+        return next
+      })
+    },
+    [transcript.id]
+  )
 
   const handleDownloadSRT = () => {
     const srt = tokensToSRT(transcript.tokens)
@@ -135,7 +252,7 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
       const ts = formatTimestamp(seg.startMs, showHours)
       if (hasSpeakers && seg.speaker != null) {
         const showLabel = i === 0 || segments[i - 1].speaker !== seg.speaker
-        lines.push(showLabel ? `${ts}  ${formatSpeakerLabel(seg.speaker)}` : ts)
+        lines.push(showLabel ? `${ts}  ${getDisplayName(seg.speaker)}` : ts)
       } else {
         lines.push(ts)
       }
@@ -176,9 +293,12 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
                     <div className='flex items-baseline gap-2'>
                       <span className='font-mono text-xs text-zinc-400'>{formatTimestamp(seg.startMs, showHours)}</span>
                       {showLabel && seg.speaker && (
-                        <span className={cn('font-bold text-xs tracking-wide', colorClass)}>
-                          {formatSpeakerLabel(seg.speaker)}
-                        </span>
+                        <SpeakerLabel
+                          speaker={seg.speaker}
+                          colorClass={colorClass}
+                          displayName={getDisplayName(seg.speaker)}
+                          onRename={handleRenameSpeaker}
+                        />
                       )}
                     </div>
                     <p className='text-sm text-zinc-800 leading-relaxed'>{seg.text.trim()}</p>
