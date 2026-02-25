@@ -310,9 +310,7 @@ export default function AiChatter() {
               <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75' />
               <span className='relative inline-flex h-3 w-3 rounded-full bg-blue-500' />
             </span>
-            <span className='text-sm text-zinc-600'>
-              {processing ? 'Generating chat message…' : 'Listening for transcript…'}
-            </span>
+            <span className='text-sm'>{processing ? 'Generating chat message…' : 'Listening for transcript…'}</span>
           </div>
         )}
       </div>
@@ -332,14 +330,14 @@ export default function AiChatter() {
               {log.map(entry => (
                 <div key={entry.id} className='flex flex-col gap-1 px-3 py-2 text-sm'>
                   <div className='flex items-center justify-between gap-2'>
-                    <span className='truncate text-xs text-zinc-400'>
+                    <span className='truncate text-fg/60 text-xs'>
                       {new Date(entry.timestamp).toLocaleTimeString()}
                     </span>
                     {statusBadge(entry.status)}
                   </div>
-                  <p className='truncate text-xs text-zinc-500'>STT: {entry.sourceText}</p>
+                  <p className='truncate text-fg/80'>STT: {entry.sourceText}</p>
                   {entry.generatedMessage && <p className='font-medium'>Chat: {entry.generatedMessage}</p>}
-                  {entry.reason && <p className='text-xs text-zinc-400'>Reason: {entry.reason}</p>}
+                  {entry.reason && <p className='text-fg/60 text-xs'>Reason: {entry.reason}</p>}
                   {entry.error && <p className='text-rose-500 text-xs'>{entry.error}</p>}
                 </div>
               ))}
