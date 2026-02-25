@@ -299,6 +299,7 @@ const SegmentRow = memo(function SegmentRow({
   isActive,
   allTokens,
   audioEl,
+  followActive,
   onRename,
   onSeek,
 }: {
@@ -311,16 +312,17 @@ const SegmentRow = memo(function SegmentRow({
   isActive?: boolean
   allTokens?: TranscriptToken[]
   audioEl?: HTMLAudioElement | null
+  followActive?: boolean
   onRename: (speaker: string, name: string) => void
   onSeek?: (ms: number) => void
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (isActive) {
+    if (isActive && followActive) {
       rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [isActive])
+  }, [isActive, followActive])
 
   return (
     <div
@@ -494,6 +496,8 @@ export default function TranscriptViewer({
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
+  const followActive = useSettings(s => s.transcriptFollowActive)
+  const setFollowActive = useSettings(s => s.setTranscriptFollowActive)
 
   const seekTo = useCallback((ms: number) => {
     const el = audioElRef.current
@@ -639,9 +643,12 @@ export default function TranscriptViewer({
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
                 <DropdownMenuLabel>Display</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
+                  Follow Active Segment
+                </DropdownMenuCheckboxItem>
                 {hasSpeakers && (
                   <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
-                    Always show speaker label
+                    Always Show Speaker Labels
                   </DropdownMenuCheckboxItem>
                 )}
               </DropdownMenuContent>
@@ -705,6 +712,7 @@ export default function TranscriptViewer({
                       isActive={activeSegId === seg.id}
                       allTokens={transcript.tokens}
                       audioEl={audioEl}
+                      followActive={followActive}
                       onRename={handleRenameSpeaker}
                       onSeek={audioUrl ? seekTo : undefined}
                     />

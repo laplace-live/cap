@@ -115,6 +115,8 @@ type CaptionSettingsState = {
   setAiChatterContextMaxChars: (chars: number) => void
   transcriptShowSpeakerPerChunk: boolean
   setTranscriptShowSpeakerPerChunk: (enabled: boolean) => void
+  transcriptFollowActive: boolean
+  setTranscriptFollowActive: (enabled: boolean) => void
   s3Endpoint: string
   setS3Endpoint: (endpoint: string) => void
   s3AccessKeyId: string
@@ -220,6 +222,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setAiChatterContextMaxChars: chars => set({ aiChatterContextMaxChars: chars }),
       transcriptShowSpeakerPerChunk: false,
       setTranscriptShowSpeakerPerChunk: enabled => set({ transcriptShowSpeakerPerChunk: enabled }),
+      transcriptFollowActive: true,
+      setTranscriptFollowActive: enabled => set({ transcriptFollowActive: enabled }),
       s3Endpoint: '',
       setS3Endpoint: endpoint => set({ s3Endpoint: endpoint }),
       s3AccessKeyId: '',
