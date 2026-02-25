@@ -332,6 +332,20 @@ export default function AiChatter() {
                   <div className='flex items-center justify-between gap-2'>
                     <span className='truncate text-fg/60 text-xs'>
                       {new Date(entry.timestamp).toLocaleTimeString()}
+
+                      {(entry.durationMs !== undefined || entry.usage) && (
+                        <span>
+                          {' · '}
+                          {[
+                            entry.durationMs !== undefined && `${(entry.durationMs / 1000).toFixed(1)}s`,
+                            entry.usage &&
+                              `${entry.usage.prompt_tokens}+${entry.usage.completion_tokens}=${entry.usage.total_tokens} tokens`,
+                            entry.usage?.cost !== undefined && `$${entry.usage.cost.toFixed(4)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                     </span>
                     {statusBadge(entry.status)}
                   </div>
@@ -339,18 +353,6 @@ export default function AiChatter() {
                   {entry.generatedMessage && <p className='font-medium'>Chat: {entry.generatedMessage}</p>}
                   {entry.reason && <p className='text-fg/60 text-xs'>Reason: {entry.reason}</p>}
                   {entry.error && <p className='text-rose-500 text-xs'>{entry.error}</p>}
-                  {(entry.durationMs !== undefined || entry.usage) && (
-                    <p className='text-fg/40 text-xs'>
-                      {[
-                        entry.durationMs !== undefined && `${(entry.durationMs / 1000).toFixed(1)}s`,
-                        entry.usage &&
-                          `${entry.usage.prompt_tokens}+${entry.usage.completion_tokens}=${entry.usage.total_tokens} tokens`,
-                        entry.usage?.cost !== undefined && `$${entry.usage.cost.toFixed(4)}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
                 </div>
               ))}
             </div>
