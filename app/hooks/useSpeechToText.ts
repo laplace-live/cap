@@ -3,6 +3,8 @@
 import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
+
 import { buildTranscriptionContext } from '@/components/ContextSettings'
 
 import { useSettings } from '@/app/hooks/useSettings'
@@ -149,6 +151,7 @@ export function useSpeechToText() {
     sttContextTopic,
     sttContextTerms,
     sttContextText,
+    sonioxSttModel,
   } = useSettings()
 
   const sttContext = buildTranscriptionContext({
@@ -167,7 +170,7 @@ export function useSpeechToText() {
   const retryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const recording = useRecording({
-    model: 'stt-rt-v3',
+    model: sonioxSttModel || SONIOX_DEFAULT_STT_MODEL,
     ...(sttLanguageHints.length > 0 && { language_hints: sttLanguageHints }),
     ...(sttContext && { context: sttContext }),
     enable_language_identification: true,

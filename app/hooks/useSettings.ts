@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { SONIOX_DEFAULT_ASYNC_MODEL, SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
+
 export const BG_OPTIONS = [
   { id: 'green', label: 'Green', value: '#00ff00' },
   { id: 'blue', label: 'Blue', value: '#0000ff' },
@@ -38,6 +40,10 @@ type CaptionSettingsState = {
   setActiveTab: (tab: string) => void
   sonioxApiKey: string
   setSonioxApiKey: (key: string) => void
+  sonioxSttModel: string
+  setSonioxSttModel: (model: string) => void
+  sonioxAsyncModel: string
+  setSonioxAsyncModel: (model: string) => void
   loginSyncToken: string
   setLoginSyncToken: (token: string) => void
   loginSyncTokenHistory: LoginSyncTokenItem[]
@@ -107,6 +113,10 @@ export const useSettings = create<CaptionSettingsState>()(
       setActiveTab: tab => set({ activeTab: tab }),
       sonioxApiKey: '',
       setSonioxApiKey: key => set({ sonioxApiKey: key }),
+      sonioxSttModel: SONIOX_DEFAULT_STT_MODEL,
+      setSonioxSttModel: model => set({ sonioxSttModel: model }),
+      sonioxAsyncModel: SONIOX_DEFAULT_ASYNC_MODEL,
+      setSonioxAsyncModel: model => set({ sonioxAsyncModel: model }),
       loginSyncToken: '',
       setLoginSyncToken: token => set({ loginSyncToken: token }),
       loginSyncTokenHistory: [],

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
+
 import { useSettings } from '@/app/hooks/useSettings'
 
-const API_BASE = 'https://api.soniox.com/v1'
+const API_BASE = SONIOX_API_BASE
 const POLL_INTERVAL_MS = 2000
-const ASYNC_MODEL = 'stt-async-v4'
 
 export const ACCEPTED_AUDIO_FORMATS = '.aac,.aiff,.amr,.asf,.flac,.mp3,.ogg,.wav,.webm,.m4a,.mp4'
 
@@ -229,7 +230,7 @@ export function useAsyncTranscription() {
   }, [cleanup])
 
   const start = useCallback(async (file: File, opts: StartOptions = {}) => {
-    const apiKey = useSettings.getState().sonioxApiKey
+    const { sonioxApiKey: apiKey, sonioxAsyncModel } = useSettings.getState()
     if (!apiKey) {
       setError('Please enter your Soniox API key first.')
       setStep('error')
@@ -270,7 +271,7 @@ export function useAsyncTranscription() {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: ASYNC_MODEL,
+          model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
           file_id: uploadData.id,
           enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
           enable_language_identification: opts.enableLanguageIdentification ?? true,

@@ -1,7 +1,10 @@
 import useSWR from 'swr'
 
 type ModelsResponse = {
-  data: Array<{ id: string }>
+  /** Generaal LLM models */
+  data?: Array<{ id: string }>
+  /** Soniox models */
+  models?: Array<{ id: string }>
 }
 
 export function useModels(endpoint: string, apiKey: string) {
@@ -13,8 +16,9 @@ export function useModels(endpoint: string, apiKey: string) {
       })
       if (!resp.ok) throw new Error(`${resp.status}`)
       const json = (await resp.json()) as ModelsResponse
-      if (!json.data || !Array.isArray(json.data)) return []
-      return json.data.map(m => m.id).sort()
+      const list = json.data ?? json.models
+      if (!list || !Array.isArray(list)) return []
+      return list.map(m => m.id).sort()
     },
     {
       revalidateOnFocus: false,

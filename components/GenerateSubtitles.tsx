@@ -4,9 +4,11 @@ import { IconEye, IconUpload, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
+import { SONIOX_API_BASE } from '@/lib/const'
 
 import ContextSettings, { buildTranscriptionContext } from '@/components/ContextSettings'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
+import { ModelSelector } from '@/components/ModelSelector'
 import TranscriptionList from '@/components/TranscriptionList'
 import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
@@ -22,6 +24,8 @@ import Loading from './ui/loading'
 export default function GenerateSubtitles() {
   const {
     sonioxApiKey,
+    sonioxAsyncModel,
+    setSonioxAsyncModel,
     speakerDiarization,
     setSpeakerDiarization,
     languageId,
@@ -93,6 +97,17 @@ export default function GenerateSubtitles() {
       {/* Settings */}
       {step === 'idle' && (
         <div className='flex flex-wrap items-center gap-4'>
+          <Field orientation='vertical' className='w-full max-w-xs'>
+            <FieldLabel htmlFor='async-model'>Model</FieldLabel>
+            <ModelSelector
+              id='async-model'
+              endpoint={SONIOX_API_BASE}
+              apiKey={sonioxApiKey}
+              value={sonioxAsyncModel}
+              onChange={setSonioxAsyncModel}
+            />
+          </Field>
+
           <Field orientation='horizontal'>
             <Switch id='speaker-diarization' checked={speakerDiarization} onCheckedChange={setSpeakerDiarization} />
             <FieldLabel htmlFor='speaker-diarization'>Speaker Diarization</FieldLabel>

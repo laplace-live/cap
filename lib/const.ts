@@ -3,3 +3,7 @@ export const WORKERS_BASE_URL = 'https://workers.vrp.moe'
 // export const WORKERS_BASE_URL = 'https://workers.meta48.live'
 
 export const ORBIT_WORKERS_BASE_URL = 'https://vqibsqnxfidm.sealosgzg.site'
+
+export const SONIOX_API_BASE = 'https://api.soniox.com/v1'
+export const SONIOX_DEFAULT_STT_MODEL = 'stt-rt-v4'
+export const SONIOX_DEFAULT_ASYNC_MODEL = 'stt-async-v4'

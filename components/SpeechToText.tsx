@@ -3,9 +3,12 @@
 import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
 import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
+import { SONIOX_API_BASE } from '@/lib/const'
+
 import { CaptionBar } from '@/components/CaptionOverlay'
 import ContextSettings from '@/components/ContextSettings'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
+import { ModelSelector } from '@/components/ModelSelector'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -48,6 +51,8 @@ function SpeechToTextContent() {
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
   const {
     sonioxApiKey,
+    sonioxSttModel,
+    setSonioxSttModel,
     activeTab,
     bgColor,
     setBgColor,
@@ -72,6 +77,17 @@ function SpeechToTextContent() {
           {state === 'idle' && (
             <div className='flex flex-col gap-4'>
               <div className='space-y-3'>
+                <Field orientation='vertical' className='max-w-xs'>
+                  <FieldLabel htmlFor='stt-model'>Model</FieldLabel>
+                  <ModelSelector
+                    id='stt-model'
+                    endpoint={SONIOX_API_BASE}
+                    apiKey={sonioxApiKey}
+                    value={sonioxSttModel}
+                    onChange={setSonioxSttModel}
+                  />
+                </Field>
+
                 <Field orientation='horizontal'>
                   <Switch
                     id='translation-toggle'
