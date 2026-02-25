@@ -17,17 +17,18 @@ function formatTime(seconds: number): string {
 type AudioPlayerProps = {
   src: string
   preload?: 'none' | 'metadata' | 'auto'
-  /** Callback ref to access the underlying HTMLAudioElement */
-  audioRef?: (el: HTMLAudioElement | null) => void
+  /** Callback ref to access the underlying media element */
+  audioRef?: (el: HTMLMediaElement | null) => void
   className?: string
 }
 
 export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: AudioPlayerProps) {
-  const elRef = useRef<HTMLAudioElement | null>(null)
-  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null)
+  const elRef = useRef<HTMLVideoElement | null>(null)
+  const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
+  const [hasVideo, setHasVideo] = useState(false)
 
   const handleRef = useCallback(
-    (el: HTMLAudioElement | null) => {
+    (el: HTMLVideoElement | null) => {
       elRef.current = el
       setAudioEl(el)
       audioRef?.(el)
@@ -95,6 +96,7 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
     const onMeta = () => {
       const dur = audioEl.duration
       if (Number.isFinite(dur)) setDuration(dur)
+      setHasVideo(audioEl.videoWidth > 0 && audioEl.videoHeight > 0)
     }
 
     audioEl.addEventListener('play', onPlay)
@@ -158,41 +160,49 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
   const bufferProgress = duration > 0 ? buffered / duration : 0
 
   return (
-    <div className={cn('flex h-8 items-center gap-2', className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally by the consumer */}
-      <audio ref={handleRef} src={src} preload={preload} className='hidden' />
-
-      <button
-        type='button'
+      <video
+        ref={handleRef}
+        src={src}
+        preload={preload}
+        playsInline
+        className={hasVideo ? 'max-h-96 w-full self-center rounded-md object-contain' : 'hidden'}
         onClick={togglePlay}
-        className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
-      >
-        {playing ? <IconPlayerPauseFilled className='size-4' /> : <IconPlayerPlayFilled className='size-4' />}
-      </button>
+      />
+      <div className='flex h-8 items-center gap-2'>
+        <button
+          type='button'
+          onClick={togglePlay}
+          className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
+        >
+          {playing ? <IconPlayerPauseFilled className='size-4' /> : <IconPlayerPlayFilled className='size-4' />}
+        </button>
 
-      <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
+        <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
 
-      <div
-        ref={barRef}
-        className='group relative flex h-full flex-1 cursor-pointer touch-none select-none items-center'
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-      >
-        <div className='relative h-1 w-full overflow-hidden rounded-full bg-fg/10 transition-[height] duration-150 group-hover:h-1.5'>
-          <div
-            className='absolute inset-y-0 left-0 rounded-full bg-fg/20'
-            style={{ width: `${bufferProgress * 100}%` }}
-          />
-          <div className='absolute inset-y-0 left-0 rounded-full bg-ac' style={{ width: `${progress * 100}%` }} />
-        </div>
         <div
-          className='absolute size-3 -translate-x-1/2 rounded-full bg-ac opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100'
-          style={{ left: `${progress * 100}%` }}
-        />
-      </div>
+          ref={barRef}
+          className='group relative flex h-full flex-1 cursor-pointer touch-none select-none items-center'
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          <div className='relative h-1 w-full overflow-hidden rounded-full bg-fg/10 transition-[height] duration-150 group-hover:h-1.5'>
+            <div
+              className='absolute inset-y-0 left-0 rounded-full bg-fg/20'
+              style={{ width: `${bufferProgress * 100}%` }}
+            />
+            <div className='absolute inset-y-0 left-0 rounded-full bg-ac' style={{ width: `${progress * 100}%` }} />
+          </div>
+          <div
+            className='absolute size-3 -translate-x-1/2 rounded-full bg-ac opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100'
+            style={{ left: `${progress * 100}%` }}
+          />
+        </div>
 
-      <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+        <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+      </div>
     </div>
   )
 }

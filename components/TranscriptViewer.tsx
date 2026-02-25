@@ -199,7 +199,7 @@ function KaraokeText({
   allTokens: TranscriptToken[]
   startIdx: number
   endIdx: number
-  audioEl: HTMLAudioElement
+  audioEl: HTMLMediaElement
   highlights: string[]
 }) {
   const tokens = useMemo(
@@ -311,7 +311,7 @@ const SegmentRow = memo(function SegmentRow({
   highlights: string[]
   isActive?: boolean
   allTokens?: TranscriptToken[]
-  audioEl?: HTMLAudioElement | null
+  audioEl?: HTMLMediaElement | null
   followActive?: boolean
   onRename: (speaker: string, name: string) => void
   onSeek?: (ms: number) => void
@@ -487,9 +487,9 @@ export default function TranscriptViewer({
   const baseName = filename.replace(/\.[^.]+$/, '')
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
-  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null)
-  const audioElRef = useRef<HTMLAudioElement | null>(null)
-  const handleAudioRef = useCallback((el: HTMLAudioElement | null) => {
+  const [audioEl, setAudioEl] = useState<HTMLMediaElement | null>(null)
+  const audioElRef = useRef<HTMLMediaElement | null>(null)
+  const handleAudioRef = useCallback((el: HTMLMediaElement | null) => {
     audioElRef.current = el
     setAudioEl(el)
   }, [])
