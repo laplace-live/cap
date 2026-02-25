@@ -1,6 +1,6 @@
 'use client'
 
-import { IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react'
+import { IconLoader2, IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -37,6 +37,7 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
   )
 
   const [playing, setPlaying] = useState(false)
+  const [buffering, setBuffering] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [buffered, setBuffered] = useState(0)
@@ -83,15 +84,25 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
       setPlaying(true)
       startLoop()
     }
+    const onPlaying = () => {
+      setPlaying(true)
+      setBuffering(false)
+      startLoop()
+    }
     const onPause = () => {
       setPlaying(false)
+      setBuffering(false)
       stopLoop()
       sync()
     }
     const onEnded = () => {
       setPlaying(false)
+      setBuffering(false)
       stopLoop()
       sync()
+    }
+    const onWaiting = () => {
+      setBuffering(true)
     }
     const onMeta = () => {
       const dur = audioEl.duration
@@ -100,9 +111,10 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
     }
 
     audioEl.addEventListener('play', onPlay)
-    audioEl.addEventListener('playing', onPlay)
+    audioEl.addEventListener('playing', onPlaying)
     audioEl.addEventListener('pause', onPause)
     audioEl.addEventListener('ended', onEnded)
+    audioEl.addEventListener('waiting', onWaiting)
     audioEl.addEventListener('durationchange', onMeta)
     audioEl.addEventListener('loadedmetadata', onMeta)
     audioEl.addEventListener('progress', syncBuffer)
@@ -110,9 +122,10 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
     return () => {
       stopLoop()
       audioEl.removeEventListener('play', onPlay)
-      audioEl.removeEventListener('playing', onPlay)
+      audioEl.removeEventListener('playing', onPlaying)
       audioEl.removeEventListener('pause', onPause)
       audioEl.removeEventListener('ended', onEnded)
+      audioEl.removeEventListener('waiting', onWaiting)
       audioEl.removeEventListener('durationchange', onMeta)
       audioEl.removeEventListener('loadedmetadata', onMeta)
       audioEl.removeEventListener('progress', syncBuffer)
@@ -176,7 +189,13 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
           onClick={togglePlay}
           className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
         >
-          {playing ? <IconPlayerPauseFilled className='size-4' /> : <IconPlayerPlayFilled className='size-4' />}
+          {buffering ? (
+            <IconLoader2 className='size-4 animate-spin' />
+          ) : playing ? (
+            <IconPlayerPauseFilled className='size-4' />
+          ) : (
+            <IconPlayerPlayFilled className='size-4' />
+          )}
         </button>
 
         <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
