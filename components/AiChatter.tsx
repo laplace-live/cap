@@ -329,7 +329,7 @@ export default function AiChatter() {
 
       <div className='flex items-center gap-4'>
         {!enabled ? (
-          <Button variant='solid' tint='blue' onClick={() => setEnabled(true)} disabled={!canEnable}>
+          <Button variant='solid' tint='accent' onClick={() => setEnabled(true)} disabled={!canEnable}>
             <IconRocket />
             Enable AI Chatter
           </Button>

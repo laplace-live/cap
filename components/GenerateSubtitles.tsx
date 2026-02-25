@@ -183,7 +183,7 @@ export default function GenerateSubtitles() {
       {/* Actions */}
       <div className='flex items-center gap-3'>
         {step === 'idle' && (
-          <Button variant='solid' tint='blue' onClick={handleGenerate} disabled={!file || !sonioxApiKey}>
+          <Button variant='solid' tint='accent' onClick={handleGenerate} disabled={!file || !sonioxApiKey}>
             Generate Subtitles
           </Button>
         )}

@@ -4,9 +4,9 @@
     /* Currently, browsers like Canary have a bug when processing OKLCH colors.bg at 100% brightness, the recommended value is 0.04 */
     /* --primary-c: 0.01; */
     --primary-c: 0;
-    --primary-h: 257.2136;
+    --primary-h: 20.31;
     --secondary-c: 0.212;
-    --secondary-h: 257.2136;
+    --secondary-h: 20;
     --mix-base: #fff;
     --mix-factor: 100%;
 
