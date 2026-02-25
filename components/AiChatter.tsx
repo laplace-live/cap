@@ -1,6 +1,15 @@
 'use client'
 
-import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
+import {
+  IconEye,
+  IconEyeOff,
+  IconLink,
+  IconLinkOff,
+  IconPlayerStopFilled,
+  IconPlus,
+  IconRocket,
+  IconTrash,
+} from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
@@ -21,6 +30,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
@@ -94,6 +104,7 @@ export default function AiChatter() {
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [showLlmApiKey, setShowLlmApiKey] = useState(false)
   const activePreset = aiChatterPromptPresets.find(p => p.id === aiChatterActivePresetId) || aiChatterPromptPresets[0]
 
   const handlePresetChange = (presetId: string) => {
@@ -143,15 +154,26 @@ export default function AiChatter() {
       <div className='flex flex-col gap-4'>
         <Field orientation='vertical' className='max-w-sm'>
           <FieldLabel htmlFor='ai-chatter-api-key'>LLM API Key</FieldLabel>
-          <Input
-            id='ai-chatter-api-key'
-            type='password'
-            placeholder='Enter your OpenAI-compatible API key'
-            value={aiChatterLlmApiKey}
-            onChange={e => setAiChatterLlmApiKey(e.target.value)}
-            disabled={enabled}
-            className='font-mono'
-          />
+          <InputGroup>
+            <InputGroupInput
+              id='ai-chatter-api-key'
+              type={showLlmApiKey ? 'text' : 'password'}
+              placeholder='Enter your OpenAI-compatible API key'
+              value={aiChatterLlmApiKey}
+              onChange={e => setAiChatterLlmApiKey(e.target.value)}
+              disabled={enabled}
+              className='font-mono'
+            />
+            <InputGroupAddon align='inline-end'>
+              <InputGroupButton
+                size='icon-xs'
+                onClick={() => setShowLlmApiKey(prev => !prev)}
+                aria-label={showLlmApiKey ? 'Hide API key' : 'Show API key'}
+              >
+                {showLlmApiKey ? <IconEyeOff /> : <IconEye />}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
         </Field>
 
         <div className='flex gap-4'>

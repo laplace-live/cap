@@ -33,7 +33,7 @@ export function ModelSelector({ endpoint, apiKey, value, onChange, disabled, id 
       <Input
         id={id}
         type='text'
-        placeholder='gpt-4o-mini'
+        placeholder='claude-sonnet-4-6'
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled}
