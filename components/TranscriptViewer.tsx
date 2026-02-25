@@ -272,9 +272,14 @@ function KaraokeText({
         const spoken = i < spokenCount
         const text = i === 0 ? token.text.trimStart() : i === tokens.length - 1 ? token.text.trimEnd() : token.text
         return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: inline karaoke text seek
           <span
             key={`${token.start_ms}-${i}`}
-            className={cn('transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/40')}
+            className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/40')}
+            onDoubleClick={() => {
+              audioEl.currentTime = token.start_ms / 1000
+              if (audioEl.paused) audioEl.play()
+            }}
           >
             {highlights.length > 0 ? <HighlightedText text={text} highlights={highlights} /> : text}
           </span>
