@@ -20,6 +20,7 @@ export async function uploadToS3(file: File, settings: S3Settings, signal?: Abor
     forcePathStyle: true,
   })
 
+  // Soniox uses ^https?://[^\\s]+$ for audio_url, so we need to sanitize the filename
   const safeName = file.name.replace(/\s+/g, '_')
   const key = `audio/${crypto.randomUUID()}/${safeName}`
 
