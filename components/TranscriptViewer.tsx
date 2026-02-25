@@ -1,17 +1,33 @@
 'use client'
 
-import { IconDownload } from '@tabler/icons-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { IconDownload, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
 
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/app/hooks/useAsyncTranscription'
+import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
+import { useSettings } from '@/app/hooks/useSettings'
 
 function downloadBlob(content: string, filename: string, mime: string) {
   const blob = new Blob([content], { type: mime })
@@ -97,6 +113,105 @@ function groupTokensIntoSegments(tokens: TranscriptToken[], splitOnSpeaker: bool
   return segments
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function filterSegments(
+  segments: TranscriptSegment[],
+  query: string,
+  getDisplayName: (speaker: string) => string
+): { filtered: TranscriptSegment[]; highlights: string[] } {
+  if (!query.trim()) return { filtered: segments, highlights: [] }
+
+  const parsed = SearchString.parse(query)
+  const textSegs = parsed.getTextSegments()
+  const conditions = parsed.getConditionArray()
+
+  const positiveTexts = textSegs.filter(t => !t.negated).map(t => t.text.toLowerCase())
+  const negativeTexts = textSegs.filter(t => t.negated).map(t => t.text.toLowerCase())
+
+  const speakerConds = conditions.filter(c => c.keyword === 'speaker')
+  const positiveSpeakers = speakerConds.filter(c => !c.negated).map(c => c.value.toLowerCase())
+  const negativeSpeakers = speakerConds.filter(c => c.negated).map(c => c.value.toLowerCase())
+
+  const filtered = segments.filter(seg => {
+    const textLower = seg.text.toLowerCase()
+    const speakerDisplay = seg.speaker ? getDisplayName(seg.speaker).toLowerCase() : ''
+    const speakerRaw = seg.speaker?.toLowerCase() ?? ''
+
+    for (const neg of negativeTexts) {
+      if (textLower.includes(neg)) return false
+    }
+    for (const neg of negativeSpeakers) {
+      if (speakerDisplay.includes(neg) || speakerRaw.includes(neg)) return false
+    }
+    if (positiveSpeakers.length > 0) {
+      if (!positiveSpeakers.some(s => speakerDisplay.includes(s) || speakerRaw.includes(s))) return false
+    }
+    for (const pos of positiveTexts) {
+      if (!textLower.includes(pos)) return false
+    }
+    return true
+  })
+
+  return { filtered, highlights: positiveTexts.filter(t => t.length > 0) }
+}
+
+function HighlightedText({ text, highlights }: { text: string; highlights: string[] }) {
+  if (highlights.length === 0) return <>{text}</>
+  const sorted = [...highlights].sort((a, b) => b.length - a.length)
+  const pattern = sorted.map(escapeRegExp).join('|')
+  const regex = new RegExp(`(${pattern})`, 'gi')
+  const parts = text.split(regex)
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark key={`${i}-${part}`} className='rounded-sm bg-yellow-500/30'>
+            {part}
+          </mark>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: stable text fragments from split
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  )
+}
+
+const SegmentRow = memo(function SegmentRow({
+  seg,
+  showLabel,
+  colorClass,
+  displayName,
+  showHours,
+  highlights,
+  onRename,
+}: {
+  seg: TranscriptSegment
+  showLabel: boolean
+  colorClass: string
+  displayName: string
+  showHours: boolean
+  highlights: string[]
+  onRename: (speaker: string, name: string) => void
+}) {
+  return (
+    <div className='[content-visibility:auto]'>
+      <div className='flex items-baseline gap-2'>
+        <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
+        {showLabel && seg.speaker && (
+          <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
+        )}
+      </div>
+      <p className='text-sm leading-relaxed'>
+        <HighlightedText text={seg.text.trim()} highlights={highlights} />
+      </p>
+    </div>
+  )
+})
+
 function loadSpeakerNames(transcriptId: string): Record<string, string> {
   if (typeof window === 'undefined') return {}
   try {
@@ -163,12 +278,12 @@ function SpeakerLabel({
         }}
       >
         <Field orientation='vertical'>
-          <FieldLabel htmlFor='speaker-name-input'>
+          <FieldLabel htmlFor={`speaker-name-${speaker}`}>
             Rename <code>{formatSpeakerLabel(speaker)}</code>
           </FieldLabel>
           <InputGroup>
             <InputGroupInput
-              id='speaker-name-input'
+              id={`speaker-name-${speaker}`}
               ref={inputRef}
               value={value}
               onChange={e => setValue(e.target.value)}
@@ -197,6 +312,11 @@ type TranscriptViewerProps = {
 
 export default function TranscriptViewer({ transcript, filename, open, onOpenChange }: TranscriptViewerProps) {
   const baseName = filename.replace(/\.[^.]+$/, '')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
+
+  const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
+  const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
 
   const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() => loadSpeakerNames(transcript.id))
 
@@ -218,6 +338,11 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
   const getDisplayName = useCallback(
     (speaker: string): string => speakerNames[speaker] || formatSpeakerLabel(speaker),
     [speakerNames]
+  )
+
+  const { filtered, highlights } = useMemo(
+    () => filterSegments(segments, debouncedQuery, getDisplayName),
+    [segments, debouncedQuery, getDisplayName]
   )
 
   const handleRenameSpeaker = useCallback(
@@ -251,7 +376,7 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
       const seg = segments[i]
       const ts = formatTimestamp(seg.startMs, showHours)
       if (hasSpeakers && seg.speaker != null) {
-        const showLabel = i === 0 || segments[i - 1].speaker !== seg.speaker
+        const showLabel = showSpeakerPerChunk || i === 0 || segments[i - 1].speaker !== seg.speaker
         lines.push(showLabel ? `${ts}  ${getDisplayName(seg.speaker)}` : ts)
       } else {
         lines.push(ts)
@@ -261,52 +386,103 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
     downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
   }
 
+  const isFiltering = debouncedQuery.trim().length > 0
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className='flex w-full max-w-2xl flex-col'>
+      <SheetContent className='flex w-full max-w-2xl flex-col gap-0'>
         <SheetHeader>
           <SheetTitle className='truncate pr-8'>{filename}</SheetTitle>
-          <SheetDescription>
-            <span className='flex items-center gap-2'>
-              <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
-                <IconDownload />
-                SRT
-              </Button>
-              <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
-                <IconDownload />
-                TXT
-              </Button>
-            </span>
-          </SheetDescription>
+          <SheetDescription className='sr-only'>Transcription viewer for {filename}</SheetDescription>
         </SheetHeader>
+
+        <div className='mb-4 space-y-2'>
+          <span className='flex items-center gap-2'>
+            <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
+              <IconDownload />
+              SRT
+            </Button>
+            <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
+              <IconDownload />
+              TXT
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant='ghost' size='sm' className='ml-auto'>
+                  <IconSettings />
+                  Settings
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuLabel>Display</DropdownMenuLabel>
+                {hasSpeakers && (
+                  <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
+                    Show speaker per chunk
+                  </DropdownMenuCheckboxItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+
+          {segments.length > 0 && (
+            <InputGroup>
+              <InputGroupAddon>
+                <IconSearch />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder={hasSpeakers ? 'Search text or speaker:name…' : 'Search transcript…'}
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+              />
+              {isFiltering && (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupText>
+                    {filtered.length}/{segments.length}
+                  </InputGroupText>
+                </InputGroupAddon>
+              )}
+
+              {searchQuery && (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton size='icon-xs' onClick={() => setSearchQuery('')} aria-label='Clear search'>
+                    <IconX />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+          )}
+        </div>
 
         <div className='-mx-4 -mb-4 flex-1 overflow-y-auto border-t border-t-fg/30 bg-bg p-4'>
           {segments.length > 0 ? (
-            <div className='space-y-4'>
-              {segments.map((seg, idx) => {
-                const showLabel =
-                  hasSpeakers && seg.speaker != null && (idx === 0 || segments[idx - 1].speaker !== seg.speaker)
-                const colorClass = seg.speaker
-                  ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
-                  : ''
-                return (
-                  <div key={seg.id}>
-                    <div className='flex items-baseline gap-2'>
-                      <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
-                      {showLabel && seg.speaker && (
-                        <SpeakerLabel
-                          speaker={seg.speaker}
-                          colorClass={colorClass}
-                          displayName={getDisplayName(seg.speaker)}
-                          onRename={handleRenameSpeaker}
-                        />
-                      )}
-                    </div>
-                    <p className='text-sm leading-relaxed'>{seg.text.trim()}</p>
-                  </div>
-                )
-              })}
-            </div>
+            isFiltering && filtered.length === 0 ? (
+              <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
+            ) : (
+              <div className='space-y-4'>
+                {filtered.map((seg, idx) => {
+                  const showLabel =
+                    hasSpeakers &&
+                    seg.speaker != null &&
+                    (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
+                  const colorClass = seg.speaker
+                    ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
+                    : ''
+                  return (
+                    <SegmentRow
+                      key={seg.id}
+                      seg={seg}
+                      showLabel={showLabel}
+                      colorClass={colorClass}
+                      displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
+                      showHours={showHours}
+                      highlights={highlights}
+                      onRename={handleRenameSpeaker}
+                    />
+                  )
+                })}
+              </div>
+            )
           ) : (
             <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
           )}
