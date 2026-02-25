@@ -199,7 +199,7 @@ const SegmentRow = memo(function SegmentRow({
 }) {
   return (
     <div className='[content-visibility:auto]'>
-      <div className='flex items-baseline gap-2'>
+      <div className='flex h-5 items-center gap-2'>
         <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
         {showLabel && seg.speaker && (
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
@@ -262,7 +262,10 @@ function SpeakerLabel({
       <PopoverTrigger asChild>
         <button
           type='button'
-          className={cn('focus-ring cursor-pointer font-bold text-xs tracking-wide hover:underline', colorClass)}
+          className={cn(
+            'focus-ring cursor-pointer font-bold text-xs tracking-wide underline-offset-2 hover:underline',
+            colorClass
+          )}
         >
           {displayName}
         </button>
@@ -418,7 +421,7 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
                 <DropdownMenuLabel>Display</DropdownMenuLabel>
                 {hasSpeakers && (
                   <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
-                    Show speaker per chunk
+                    Always show speaker label
                   </DropdownMenuCheckboxItem>
                 )}
               </DropdownMenuContent>
