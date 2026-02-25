@@ -1,7 +1,7 @@
 'use client'
 
 import { IconDownload, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
@@ -187,6 +187,7 @@ const SegmentRow = memo(function SegmentRow({
   displayName,
   showHours,
   highlights,
+  isActive,
   onRename,
   onSeek,
 }: {
@@ -196,17 +197,35 @@ const SegmentRow = memo(function SegmentRow({
   displayName: string
   showHours: boolean
   highlights: string[]
+  isActive?: boolean
   onRename: (speaker: string, name: string) => void
   onSeek?: (ms: number) => void
 }) {
+  const rowRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (isActive) {
+      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [isActive])
+
   return (
-    <div className='[content-visibility:auto]'>
+    <div
+      ref={rowRef}
+      className={cn(
+        '-mx-2 rounded-md px-2 py-1 transition-colors duration-400',
+        isActive && 'bg-ac/10 transition-none'
+      )}
+    >
       <div className='flex h-5 items-center gap-2'>
         {onSeek ? (
           <button
             type='button'
             onClick={() => onSeek(seg.startMs)}
-            className='cursor-pointer font-mono text-fg/60 text-xs underline-offset-2 hover:text-ac hover:underline'
+            className={cn(
+              'focus-ring cursor-pointer font-mono text-xs underline-offset-2 hover:text-ac hover:underline',
+              isActive ? 'text-ac' : 'text-fg/60'
+            )}
           >
             {formatTimestamp(seg.startMs, showHours)}
           </button>
@@ -217,7 +236,7 @@ const SegmentRow = memo(function SegmentRow({
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
         )}
       </div>
-      <p className='text-sm leading-relaxed'>
+      <p className={cn('text-sm leading-relaxed', isActive ? 'text-fg' : 'text-fg/70')}>
         <HighlightedText text={seg.text.trim()} highlights={highlights} />
       </p>
     </div>
@@ -348,6 +367,9 @@ export default function TranscriptViewer({
     if (el.paused) el.play()
   }, [])
 
+  const [activeSegId, setActiveSegId] = useState<number | null>(null)
+  const activeSegIdRef = useRef<number | null>(null)
+
   const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() => loadSpeakerNames(transcript.id))
 
   const hasSpeakers = useMemo(
@@ -374,6 +396,47 @@ export default function TranscriptViewer({
     () => filterSegments(segments, debouncedQuery, getDisplayName),
     [segments, debouncedQuery, getDisplayName]
   )
+
+  const filteredIds = useMemo(() => new Set(filtered.map(s => s.id)), [filtered])
+
+  useEffect(() => {
+    const el = audioRef.current
+    if (!el || !audioUrl) return
+
+    const onTimeUpdate = () => {
+      const currentMs = el.currentTime * 1000
+      let found: number | null = null
+      for (let i = segments.length - 1; i >= 0; i--) {
+        if (currentMs >= segments[i].startMs) {
+          found = segments[i].id
+          break
+        }
+      }
+      if (found !== null && !filteredIds.has(found)) {
+        found = null
+      }
+      if (found !== activeSegIdRef.current) {
+        activeSegIdRef.current = found
+        setActiveSegId(found)
+      }
+    }
+
+    const onPause = () => {
+      if (!el.seeking) {
+        activeSegIdRef.current = null
+        setActiveSegId(null)
+      }
+    }
+
+    el.addEventListener('timeupdate', onTimeUpdate)
+    el.addEventListener('pause', onPause)
+    el.addEventListener('ended', onPause)
+    return () => {
+      el.removeEventListener('timeupdate', onTimeUpdate)
+      el.removeEventListener('pause', onPause)
+      el.removeEventListener('ended', onPause)
+    }
+  }, [audioUrl, segments, filteredIds])
 
   const handleRenameSpeaker = useCallback(
     (speaker: string, name: string) => {
@@ -512,6 +575,7 @@ export default function TranscriptViewer({
                       displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
                       showHours={showHours}
                       highlights={highlights}
+                      isActive={activeSegId === seg.id}
                       onRename={handleRenameSpeaker}
                       onSeek={audioUrl ? seekTo : undefined}
                     />
