@@ -633,6 +633,14 @@ export default function TranscriptViewer({
               <IconDownload />
               TXT
             </Button>
+            {audioUrl && (
+              <Button variant='ghost' size='sm' asChild>
+                <a href={audioUrl} download={filename} target='_blank'>
+                  <IconDownload />
+                  Audio
+                </a>
+              </Button>
+            )}
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
