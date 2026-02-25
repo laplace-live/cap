@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } from '@/app/hooks/useAsyncTranscription'
 import { useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
+import { Badge, type badgeVariantsConfig } from './ui/badge'
 import Loading from './ui/loading'
 
 function formatDuration(ms: number): string {
@@ -32,11 +33,11 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m}m ${s}s` : `${s}s`
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  queued: 'bg-yellow-100 text-yellow-700',
-  processing: 'bg-blue-100 text-blue-700',
-  completed: 'bg-green-100 text-green-700',
-  error: 'bg-red-100 text-red-700',
+const STATUS_STYLES: Record<string, keyof typeof badgeVariantsConfig.tint> = {
+  queued: 'yellow',
+  processing: 'blue',
+  completed: 'green',
+  error: 'red',
 }
 
 export default function TranscriptionList() {
@@ -105,9 +106,9 @@ export default function TranscriptionList() {
         <div className='divide-y divide-zinc-100 rounded-lg border border-zinc-200'>
           {transcriptions.map(t => (
             <div key={t.id} className='flex items-center gap-3 px-4 py-3'>
-              <div className='min-w-0 flex-1'>
-                <p className='truncate font-medium text-sm text-zinc-800'>{t.filename}</p>
-                <div className='flex items-center gap-2 text-xs text-zinc-400'>
+              <div className='min-w-0 flex-1 space-y-1'>
+                <p className='truncate font-medium text-sm'>{t.filename}</p>
+                <div className='flex items-center gap-2 text-fg/60 text-xs'>
                   <span>{new Date(t.created_at).toLocaleString()}</span>
                   {t.audio_duration_ms != null && t.audio_duration_ms > 0 && (
                     <>
@@ -115,32 +116,28 @@ export default function TranscriptionList() {
                       <span>{formatDuration(t.audio_duration_ms)}</span>
                     </>
                   )}
-                  <span>·</span>
-                  <span
-                    className={cn(
-                      'rounded-full px-1.5 py-0.5 font-medium',
-                      STATUS_STYLES[t.status] ?? 'bg-zinc-100 text-zinc-600'
-                    )}
-                  >
-                    {t.status}
-                  </span>
                 </div>
-                <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400'>
-                  <span>{t.model}</span>
+                <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-fg/60 text-xs'>
+                  <Badge size='sm' tint={STATUS_STYLES[t.status]} variant='solid'>
+                    {t.status}
+                  </Badge>
+                  <Badge size='sm' tint='accent' className='border-transparent'>
+                    {t.model}
+                  </Badge>
                   {t.enable_speaker_diarization && (
-                    <span className='inline-flex items-center gap-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500'>
-                      <IconUsers className='size-3' />
+                    <Badge size='sm' className='border-transparent'>
+                      <IconUsers className='mr-1 size-2' />
                       Speakers
-                    </span>
+                    </Badge>
                   )}
                   {t.enable_language_identification && (
-                    <span className='inline-flex items-center gap-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-500'>
-                      <IconLanguage className='size-3' />
+                    <Badge size='sm' className='border-transparent'>
+                      <IconLanguage className='mr-1 size-2' />
                       Lang ID
-                    </span>
+                    </Badge>
                   )}
                   {t.language_hints && t.language_hints.length > 0 && (
-                    <span className='text-zinc-400'>
+                    <span className='text-fg/60'>
                       Hints: {t.language_hints.map(c => getLanguageName(c)).join(', ')}
                     </span>
                   )}
