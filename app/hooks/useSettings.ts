@@ -11,6 +11,13 @@ export const BG_OPTIONS = [
 
 export type BgOptionId = (typeof BG_OPTIONS)[number]['id']
 
+export interface RoomHistoryItem {
+  value: string
+  uid: string
+  label: string
+  username: string
+}
+
 export interface LoginSyncTokenItem {
   token: string
   uname?: string
@@ -102,6 +109,8 @@ type CaptionSettingsState = {
   setAiChatterLebToken: (token: string) => void
   aiChatterLebRoomIds: string
   setAiChatterLebRoomIds: (roomIds: string) => void
+  aiChatterRoomSearchHistory: RoomHistoryItem[]
+  setAiChatterRoomSearchHistory: (history: RoomHistoryItem[] | ((prev: RoomHistoryItem[]) => RoomHistoryItem[])) => void
   aiChatterContextMaxChars: number
   setAiChatterContextMaxChars: (chars: number) => void
 }
@@ -179,6 +188,12 @@ export const useSettings = create<CaptionSettingsState>()(
       setAiChatterLebToken: token => set({ aiChatterLebToken: token }),
       aiChatterLebRoomIds: '',
       setAiChatterLebRoomIds: roomIds => set({ aiChatterLebRoomIds: roomIds }),
+      aiChatterRoomSearchHistory: [],
+      setAiChatterRoomSearchHistory: history =>
+        set(state => ({
+          aiChatterRoomSearchHistory:
+            typeof history === 'function' ? history(state.aiChatterRoomSearchHistory) : history,
+        })),
       aiChatterContextMaxChars: 2048,
       setAiChatterContextMaxChars: chars => set({ aiChatterContextMaxChars: chars }),
     }),

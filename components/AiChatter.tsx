@@ -3,7 +3,7 @@
 import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 
-import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
+import { RoomSelect } from '@/components/RoomSelect'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -26,8 +26,6 @@ import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
 import { type AiChatterLogEntry, useAiChatter } from '@/app/hooks/useAiChatter'
-import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
-import useRoomInfo from '@/app/hooks/useRoomInfo'
 import { useSettings } from '@/app/hooks/useSettings'
 import { useViewerChat } from '@/app/hooks/useViewerChat'
 
@@ -80,9 +78,6 @@ export default function AiChatter() {
   }))
 
   const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(lebConnected ? viewerChats : undefined)
-
-  const [debouncedRoomId] = useDebouncedValue(aiChatterRoomId, 400)
-  const { roomInfo, isRoomInfoLoading } = useRoomInfo(debouncedRoomId)
 
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
 
@@ -212,41 +207,10 @@ export default function AiChatter() {
           </FieldDescription>
         </Field>
 
-        <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
-          <Field orientation='vertical'>
-            <FieldLabel htmlFor='ai-chatter-room-id'>Target Room ID</FieldLabel>
-            <Input
-              id='ai-chatter-room-id'
-              type='text'
-              inputMode='numeric'
-              placeholder='Enter Bilibili live room ID'
-              value={aiChatterRoomId}
-              onChange={e => setAiChatterRoomId(e.target.value.replace(/[^0-9]/g, ''))}
-              disabled={enabled}
-            />
-            {aiChatterRoomId && isRoomInfoLoading && <BilibiliUserWithRoomSkeleton />}
-            {aiChatterRoomId &&
-              roomInfo?.code === 0 &&
-              roomInfo.data?.room_info &&
-              roomInfo.data?.anchor_info?.base_info && (
-                <div className='text-green-600 text-sm'>
-                  <BilibiliUserWithRoom
-                    uid={roomInfo.data.room_info.uid}
-                    username={roomInfo.data.anchor_info.base_info.uname}
-                    roomId={
-                      <>
-                        {roomInfo.data.room_info.room_id}
-                        {roomInfo.data.room_info.short_id !== 0 && ` (short: ${roomInfo.data.room_info.short_id})`}
-                      </>
-                    }
-                  />
-                </div>
-              )}
-            {aiChatterRoomId && roomInfo?.code !== undefined && roomInfo.code > 0 && (
-              <p className='text-rose-500 text-sm'>Invalid room ID</p>
-            )}
-          </Field>
-        </div>
+        <Field orientation='vertical'>
+          <FieldLabel>Target Room</FieldLabel>
+          <RoomSelect value={aiChatterRoomId} onValueChange={setAiChatterRoomId} disabled={enabled} />
+        </Field>
 
         <Separator>Viewer Chat Context</Separator>
 
