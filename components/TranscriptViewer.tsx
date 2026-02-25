@@ -6,6 +6,7 @@ import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
 
+import { AudioPlayer } from '@/components/AudioPlayer'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -645,10 +646,7 @@ export default function TranscriptViewer({
             </DropdownMenu>
           </span>
 
-          {audioUrl && (
-            // biome-ignore lint/a11y/useMediaCaption: transcript is displayed alongside the player
-            <audio ref={handleAudioRef} controls src={audioUrl} preload='metadata' className='h-8 w-full' />
-          )}
+          {audioUrl && <AudioPlayer src={audioUrl} audioRef={handleAudioRef} />}
 
           {segments.length > 0 && (
             <InputGroup>
