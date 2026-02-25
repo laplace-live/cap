@@ -53,7 +53,9 @@ export default function Home() {
           <div>
             <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
             <div className='font-bold font-logo'>
-              <a href='https://laplace.live'>LAPLACE</a>
+              <a href='https://laplace.live' className='hover:text-ac'>
+                LAPLACE
+              </a>
             </div>
           </div>
         </main>
