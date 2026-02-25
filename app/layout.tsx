@@ -11,7 +11,7 @@ const googleFontsBarlow = Barlow_Condensed({
 
 export const metadata: Metadata = {
   title: 'LAPLACE Cap',
-  description: 'Real-time transcription with language identification and translation.',
+  description: 'Real-time transcription, subtitle generation, and AI-powered live stream interaction toolkit',
 }
 
 export default function RootLayout({

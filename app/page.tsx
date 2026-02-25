@@ -21,7 +21,7 @@ export default function Home() {
           <div className='flex flex-col gap-2'>
             <h1 className='font-logo font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
             <p className='text-lg text-zinc-600'>
-              Real-time transcription with language identification and translation.
+              Real-time transcription, subtitle generation, and AI-powered live stream interaction toolkit
             </p>
           </div>
 
