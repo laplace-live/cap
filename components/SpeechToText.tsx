@@ -72,12 +72,12 @@ function SpeechToTextContent() {
   return (
     <>
       {activeTab === 'stt' && (
-        <div className='space-y-3 pt-4'>
+        <div className='space-y-4 pt-4'>
           {/* Settings - only visible when idle */}
           {state === 'idle' && (
-            <div className='flex flex-col gap-4'>
-              <div className='space-y-3'>
-                <Field orientation='vertical' className='max-w-xs'>
+            <div className='space-y-4'>
+              <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+                <Field orientation='vertical'>
                   <FieldLabel htmlFor='stt-model'>Model</FieldLabel>
                   <ModelSelector
                     id='stt-model'
@@ -88,6 +88,10 @@ function SpeechToTextContent() {
                   />
                 </Field>
 
+                <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
+              </div>
+
+              <div className='space-y-2'>
                 <Field orientation='horizontal'>
                   <Switch
                     id='translation-toggle'
@@ -97,25 +101,21 @@ function SpeechToTextContent() {
                   <FieldLabel htmlFor='translation-toggle'>Enable Translation</FieldLabel>
                 </Field>
 
-                {translationEnabled && (
-                  <Field orientation='vertical' className='max-w-48'>
-                    <FieldLabel htmlFor='target-lang'>Translate to:</FieldLabel>
-                    <Select value={targetLanguage} onValueChange={setTargetLanguage}>
-                      <SelectTrigger id='target-lang'>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {LANGUAGES.map(lang => (
-                          <SelectItem key={lang.code} value={lang.code}>
-                            {lang.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                )}
-
-                <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
+                <Field orientation='vertical' className='max-w-xs' data-disabled={!translationEnabled}>
+                  <FieldLabel htmlFor='target-lang'>Translate to</FieldLabel>
+                  <Select value={targetLanguage} onValueChange={setTargetLanguage} disabled={!translationEnabled}>
+                    <SelectTrigger id='target-lang'>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGES.map(lang => (
+                        <SelectItem key={lang.code} value={lang.code}>
+                          {lang.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
               </div>
 
               <ContextSettings

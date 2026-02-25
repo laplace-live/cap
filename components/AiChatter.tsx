@@ -1,19 +1,9 @@
 'use client'
 
-import {
-  IconEye,
-  IconEyeOff,
-  IconLink,
-  IconLinkOff,
-  IconPlayerStopFilled,
-  IconPlus,
-  IconRocket,
-  IconTrash,
-} from '@tabler/icons-react'
+import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
-import { ModelSelector } from '@/components/ModelSelector'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -30,9 +20,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
 import { type AiChatterLogEntry, useAiChatter } from '@/app/hooks/useAiChatter'
@@ -65,11 +55,6 @@ export default function AiChatter() {
     aiChatterActivePresetId,
     setAiChatterActivePresetId,
     aiChatterLlmApiKey,
-    setAiChatterLlmApiKey,
-    aiChatterLlmEndpoint,
-    setAiChatterLlmEndpoint,
-    aiChatterLlmModel,
-    setAiChatterLlmModel,
     aiChatterRoomId,
     setAiChatterRoomId,
     loginSyncToken,
@@ -79,8 +64,6 @@ export default function AiChatter() {
     setAiChatterLebToken,
     aiChatterLebRoomIds,
     setAiChatterLebRoomIds,
-    aiChatterContextMaxChars,
-    setAiChatterContextMaxChars,
   } = useSettings()
 
   const {
@@ -104,7 +87,6 @@ export default function AiChatter() {
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [showLlmApiKey, setShowLlmApiKey] = useState(false)
   const activePreset = aiChatterPromptPresets.find(p => p.id === aiChatterActivePresetId) || aiChatterPromptPresets[0]
 
   const handlePresetChange = (presetId: string) => {
@@ -151,74 +133,15 @@ export default function AiChatter() {
         </Alert>
       )}
 
+      {!aiChatterLlmApiKey && (
+        <Alert tint='warning' label='LLM API Key required'>
+          <p className='text-sm'>
+            Please set an LLM API Key in the <strong>General</strong> tab to use AI Chatter.
+          </p>
+        </Alert>
+      )}
+
       <div className='flex flex-col gap-4'>
-        <Field orientation='vertical' className='max-w-sm'>
-          <FieldLabel htmlFor='ai-chatter-api-key'>LLM API Key</FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              id='ai-chatter-api-key'
-              type={showLlmApiKey ? 'text' : 'password'}
-              placeholder='Enter your OpenAI-compatible API key'
-              value={aiChatterLlmApiKey}
-              onChange={e => setAiChatterLlmApiKey(e.target.value)}
-              disabled={enabled}
-              className='font-mono'
-            />
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton
-                size='icon-xs'
-                onClick={() => setShowLlmApiKey(prev => !prev)}
-                aria-label={showLlmApiKey ? 'Hide API key' : 'Show API key'}
-              >
-                {showLlmApiKey ? <IconEyeOff /> : <IconEye />}
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
-
-        <div className='flex gap-4'>
-          <Field orientation='vertical' className='max-w-sm flex-1'>
-            <FieldLabel htmlFor='ai-chatter-endpoint'>API Endpoint</FieldLabel>
-            <Input
-              id='ai-chatter-endpoint'
-              type='text'
-              placeholder='https://api.openai.com/v1'
-              value={aiChatterLlmEndpoint}
-              onChange={e => setAiChatterLlmEndpoint(e.target.value)}
-              disabled={enabled}
-              className='font-mono'
-            />
-          </Field>
-
-          <Field orientation='vertical' className='max-w-sm'>
-            <FieldLabel htmlFor='ai-chatter-model'>Model</FieldLabel>
-            <ModelSelector
-              id='ai-chatter-model'
-              endpoint={aiChatterLlmEndpoint}
-              apiKey={aiChatterLlmApiKey}
-              value={aiChatterLlmModel}
-              onChange={setAiChatterLlmModel}
-              disabled={enabled}
-            />
-          </Field>
-
-          <Field orientation='vertical' className='max-w-sm'>
-            <FieldLabel htmlFor='ai-chatter-context-max-chars'>Context Window</FieldLabel>
-            <Input
-              id='ai-chatter-context-max-chars'
-              type='number'
-              min={256}
-              step={256}
-              placeholder='2048'
-              value={aiChatterContextMaxChars}
-              onChange={e => setAiChatterContextMaxChars(Number(e.target.value))}
-              disabled={enabled}
-              className='font-mono'
-            />
-            <FieldDescription>Max characters for conversation context sent to LLM.</FieldDescription>
-          </Field>
-        </div>
-
         <Field orientation='vertical'>
           <FieldLabel>System Prompt</FieldLabel>
 
@@ -289,45 +212,54 @@ export default function AiChatter() {
           </FieldDescription>
         </Field>
 
-        <Field orientation='vertical' className='max-w-sm'>
-          <FieldLabel htmlFor='ai-chatter-room-id'>Target Room ID</FieldLabel>
-          <Input
-            id='ai-chatter-room-id'
-            type='text'
-            inputMode='numeric'
-            placeholder='Enter Bilibili live room ID'
-            value={aiChatterRoomId}
-            onChange={e => setAiChatterRoomId(e.target.value.replace(/[^0-9]/g, ''))}
-            disabled={enabled}
-          />
-          {aiChatterRoomId && isRoomInfoLoading && <BilibiliUserWithRoomSkeleton />}
-          {aiChatterRoomId &&
-            roomInfo?.code === 0 &&
-            roomInfo.data?.room_info &&
-            roomInfo.data?.anchor_info?.base_info && (
-              <div className='text-green-600 text-sm'>
-                <BilibiliUserWithRoom
-                  uid={roomInfo.data.room_info.uid}
-                  username={roomInfo.data.anchor_info.base_info.uname}
-                  roomId={
-                    <>
-                      {roomInfo.data.room_info.room_id}
-                      {roomInfo.data.room_info.short_id !== 0 && ` (short: ${roomInfo.data.room_info.short_id})`}
-                    </>
-                  }
-                />
-              </div>
+        <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+          <Field orientation='vertical'>
+            <FieldLabel htmlFor='ai-chatter-room-id'>Target Room ID</FieldLabel>
+            <Input
+              id='ai-chatter-room-id'
+              type='text'
+              inputMode='numeric'
+              placeholder='Enter Bilibili live room ID'
+              value={aiChatterRoomId}
+              onChange={e => setAiChatterRoomId(e.target.value.replace(/[^0-9]/g, ''))}
+              disabled={enabled}
+            />
+            {aiChatterRoomId && isRoomInfoLoading && <BilibiliUserWithRoomSkeleton />}
+            {aiChatterRoomId &&
+              roomInfo?.code === 0 &&
+              roomInfo.data?.room_info &&
+              roomInfo.data?.anchor_info?.base_info && (
+                <div className='text-green-600 text-sm'>
+                  <BilibiliUserWithRoom
+                    uid={roomInfo.data.room_info.uid}
+                    username={roomInfo.data.anchor_info.base_info.uname}
+                    roomId={
+                      <>
+                        {roomInfo.data.room_info.room_id}
+                        {roomInfo.data.room_info.short_id !== 0 && ` (short: ${roomInfo.data.room_info.short_id})`}
+                      </>
+                    }
+                  />
+                </div>
+              )}
+            {aiChatterRoomId && roomInfo?.code !== undefined && roomInfo.code > 0 && (
+              <p className='text-rose-500 text-sm'>Invalid room ID</p>
             )}
-          {aiChatterRoomId && roomInfo?.code !== undefined && roomInfo.code > 0 && (
-            <p className='text-rose-500 text-sm'>Invalid room ID</p>
-          )}
-        </Field>
+          </Field>
+        </div>
 
-        <div className='flex flex-col gap-4 border-fg/10 border-t pt-4'>
-          <FieldLabel>Viewer Chat Context (LEB)</FieldLabel>
+        <Separator>Viewer Chat Context</Separator>
 
-          <div className='flex gap-4'>
-            <Field orientation='vertical' className='max-w-sm flex-1'>
+        <FieldDescription>
+          This feature is powered by{' '}
+          <a href='https://subspace.institute/docs/laplace-chat/event-bridge' target='_blank' rel='noopener'>
+            LAPLACE Event Bridge
+          </a>
+        </FieldDescription>
+
+        <div className='space-y-4'>
+          <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+            <Field orientation='vertical'>
               <FieldLabel htmlFor='ai-chatter-leb-url'>LEB URL</FieldLabel>
               <Input
                 id='ai-chatter-leb-url'
@@ -340,7 +272,7 @@ export default function AiChatter() {
               />
             </Field>
 
-            <Field orientation='vertical' className='max-w-48'>
+            <Field orientation='vertical' className='max-w-xs'>
               <FieldLabel htmlFor='ai-chatter-leb-token'>Token</FieldLabel>
               <Input
                 id='ai-chatter-leb-token'
@@ -354,20 +286,22 @@ export default function AiChatter() {
             </Field>
           </div>
 
-          <Field orientation='vertical' className='max-w-sm'>
-            <FieldLabel htmlFor='ai-chatter-leb-room-ids'>LEB Context Room ID</FieldLabel>
-            <Input
-              id='ai-chatter-leb-room-ids'
-              type='text'
-              placeholder='e.g. 12345, 67890'
-              value={aiChatterLebRoomIds}
-              onChange={e => setAiChatterLebRoomIds(e.target.value.replace(/[^0-9,\s]/g, ''))}
-              disabled={lebConnected}
-            />
-            <FieldDescription>
-              Comma-separated room IDs to pull viewer chat from. Leave empty to receive from all rooms.
-            </FieldDescription>
-          </Field>
+          <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+            <Field orientation='vertical'>
+              <FieldLabel htmlFor='ai-chatter-leb-room-ids'>LEB Context Room ID</FieldLabel>
+              <Input
+                id='ai-chatter-leb-room-ids'
+                type='text'
+                placeholder='e.g. 12345, 67890'
+                value={aiChatterLebRoomIds}
+                onChange={e => setAiChatterLebRoomIds(e.target.value.replace(/[^0-9,\s]/g, ''))}
+                disabled={lebConnected}
+              />
+              <FieldDescription>
+                Comma-separated room IDs to pull viewer chat from. Leave empty to receive from all rooms.
+              </FieldDescription>
+            </Field>
+          </div>
 
           <div className='flex items-center gap-3'>
             {!lebConnected ? (

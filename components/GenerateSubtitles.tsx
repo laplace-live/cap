@@ -93,32 +93,37 @@ export default function GenerateSubtitles() {
   }
 
   return (
-    <div className='flex w-full flex-col gap-6'>
+    <div className='space-y-4'>
       {/* Settings */}
       {step === 'idle' && (
-        <div className='flex flex-wrap items-center gap-4'>
-          <Field orientation='vertical' className='w-full max-w-xs'>
-            <FieldLabel htmlFor='async-model'>Model</FieldLabel>
-            <ModelSelector
-              id='async-model'
-              endpoint={SONIOX_API_BASE}
-              apiKey={sonioxApiKey}
-              value={sonioxAsyncModel}
-              onChange={setSonioxAsyncModel}
-            />
-          </Field>
+        <div className='space-y-4'>
+          {/* Models */}
+          <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+            <Field orientation='vertical'>
+              <FieldLabel htmlFor='async-model'>Model</FieldLabel>
+              <ModelSelector
+                id='async-model'
+                endpoint={SONIOX_API_BASE}
+                apiKey={sonioxApiKey}
+                value={sonioxAsyncModel}
+                onChange={setSonioxAsyncModel}
+              />
+            </Field>
 
-          <Field orientation='horizontal'>
-            <Switch id='speaker-diarization' checked={speakerDiarization} onCheckedChange={setSpeakerDiarization} />
-            <FieldLabel htmlFor='speaker-diarization'>Speaker Diarization</FieldLabel>
-          </Field>
+            <LanguageHintsDropdown value={subtitleLanguageHints} onChange={setSubtitleLanguageHints} />
+          </div>
 
-          <Field orientation='horizontal'>
-            <Switch id='language-id' checked={languageId} onCheckedChange={setLanguageId} />
-            <FieldLabel htmlFor='language-id'>Language Identification</FieldLabel>
-          </Field>
+          <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
+            <Field orientation='horizontal'>
+              <Switch id='speaker-diarization' checked={speakerDiarization} onCheckedChange={setSpeakerDiarization} />
+              <FieldLabel htmlFor='speaker-diarization'>Speaker Diarization</FieldLabel>
+            </Field>
 
-          <LanguageHintsDropdown value={subtitleLanguageHints} onChange={setSubtitleLanguageHints} />
+            <Field orientation='horizontal'>
+              <Switch id='language-id' checked={languageId} onCheckedChange={setLanguageId} />
+              <FieldLabel htmlFor='language-id'>Language Identification</FieldLabel>
+            </Field>
+          </div>
         </div>
       )}
 

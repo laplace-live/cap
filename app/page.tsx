@@ -46,8 +46,14 @@ export default function Home() {
             <AiChatter />
           </Tabs>
 
-          <Separator className='mt-auto' />
-          <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
+          <Separator>About</Separator>
+
+          <div>
+            <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
+            <div className='font-bold font-logo'>
+              <a href='https://laplace.live'>LAPLACE</a>
+            </div>
+          </div>
         </main>
       </div>
       <Toaster />

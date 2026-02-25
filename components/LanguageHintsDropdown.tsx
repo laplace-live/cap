@@ -15,6 +15,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown'
 
+import { Field, FieldLabel } from './ui/field'
+
 type LanguageHintsDropdownProps = {
   value: string[]
   onChange: (hints: string[]) => void
@@ -29,36 +31,39 @@ export default function LanguageHintsDropdown({ value, onChange }: LanguageHints
   )
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant='outline'>
-          {value.length > 0 ? (
-            <>
-              Language Hints
-              <Badge size='sm' tint='accent'>
-                {value.length}
-              </Badge>
-            </>
-          ) : (
-            'Language Hints'
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='max-h-72'>
-        <DropdownMenuLabel>Bias toward expected languages</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {SONIOX_LANGUAGES.map(lang => (
-          <DropdownMenuCheckboxItem
-            key={lang.code}
-            checked={value.includes(lang.code)}
-            onCheckedChange={() => toggle(lang.code)}
-            onSelect={e => e.preventDefault()}
-          >
-            {lang.name}
-            <span className='ml-auto text-xs opacity-50'>{lang.code}</span>
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Field orientation='vertical'>
+      <FieldLabel htmlFor='language-hints'>Language Hints</FieldLabel>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant='outline' id='language-hints'>
+            {value.length > 0 ? (
+              <>
+                Language Hints
+                <Badge size='sm' tint='accent'>
+                  {value.length}
+                </Badge>
+              </>
+            ) : (
+              'Language Hints'
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='start' className='max-h-72'>
+          <DropdownMenuLabel>Bias toward expected languages</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {SONIOX_LANGUAGES.map(lang => (
+            <DropdownMenuCheckboxItem
+              key={lang.code}
+              checked={value.includes(lang.code)}
+              onCheckedChange={() => toggle(lang.code)}
+              onSelect={e => e.preventDefault()}
+            >
+              {lang.name}
+              <span className='ml-auto text-xs opacity-50'>{lang.code}</span>
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Field>
   )
 }
