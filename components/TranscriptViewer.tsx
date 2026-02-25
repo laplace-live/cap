@@ -279,7 +279,8 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
             </span>
           </SheetDescription>
         </SheetHeader>
-        <div className='flex-1 overflow-y-auto rounded-md border border-zinc-200 bg-white p-4'>
+
+        <div className='-mx-4 -mb-4 flex-1 overflow-y-auto border-t border-t-fg/30 bg-bg p-4'>
           {segments.length > 0 ? (
             <div className='space-y-4'>
               {segments.map((seg, idx) => {
@@ -291,7 +292,7 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
                 return (
                   <div key={seg.id}>
                     <div className='flex items-baseline gap-2'>
-                      <span className='font-mono text-xs text-zinc-400'>{formatTimestamp(seg.startMs, showHours)}</span>
+                      <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
                       {showLabel && seg.speaker && (
                         <SpeakerLabel
                           speaker={seg.speaker}
@@ -301,13 +302,13 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
                         />
                       )}
                     </div>
-                    <p className='text-sm text-zinc-800 leading-relaxed'>{seg.text.trim()}</p>
+                    <p className='text-sm leading-relaxed'>{seg.text.trim()}</p>
                   </div>
                 )
               })}
             </div>
           ) : (
-            <p className='whitespace-pre-wrap text-sm text-zinc-800 leading-relaxed'>{transcript.text}</p>
+            <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
           )}
         </div>
       </SheetContent>
