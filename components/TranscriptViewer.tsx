@@ -353,8 +353,9 @@ const SegmentRow = memo(function SegmentRow({
         className={cn(
           'text-sm leading-relaxed',
           isActive && !(allTokens && audioEl) && 'text-fg',
-          !isActive && 'text-fg/70'
+          !isActive && onSeek && 'text-fg/70'
         )}
+        onDoubleClick={!isActive && onSeek ? () => onSeek(seg.startMs) : undefined}
       >
         {isActive && allTokens && audioEl ? (
           <KaraokeText
