@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
+import { uploadToS3 } from '@/lib/s3'
 
-import { useSettings } from '@/app/hooks/useSettings'
+import { isS3Configured, useSettings } from '@/app/hooks/useSettings'
 
 const API_BASE = SONIOX_API_BASE
 const POLL_INTERVAL_MS = 2000
@@ -40,6 +41,7 @@ export type StartOptions = {
   enableLanguageIdentification?: boolean
   languageHints?: string[]
   context?: TranscriptionContext
+  useExternalStorage?: boolean
 }
 
 export type TranscriptionStatus = 'queued' | 'processing' | 'completed' | 'error'
@@ -200,6 +202,7 @@ export function useAsyncTranscription() {
   const [step, setStep] = useState<AsyncTranscriptionStep>('idle')
   const [error, setError] = useState<string | null>(null)
   const [transcript, setTranscript] = useState<TranscriptResult | null>(null)
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState('')
 
   const fileIdRef = useRef<string | null>(null)
@@ -230,7 +233,8 @@ export function useAsyncTranscription() {
   }, [cleanup])
 
   const start = useCallback(async (file: File, opts: StartOptions = {}) => {
-    const { sonioxApiKey: apiKey, sonioxAsyncModel } = useSettings.getState()
+    const settings = useSettings.getState()
+    const { sonioxApiKey: apiKey, sonioxAsyncModel } = settings
     if (!apiKey) {
       setError('Please enter your Soniox API key first.')
       setStep('error')
@@ -242,26 +246,56 @@ export function useAsyncTranscription() {
     abortRef.current = ac
     const signal = ac.signal
     const headers = authHeaders(apiKey)
+    const useS3 = (opts.useExternalStorage ?? true) && isS3Configured(settings)
 
     try {
-      // 1. Upload
       setStep('uploading')
       setError(null)
       setTranscript(null)
-      setProgress('Uploading file…')
+      setAudioUrl(null)
 
-      const form = new FormData()
-      form.append('file', file)
+      let transcriptionBody: Record<string, unknown>
 
-      const uploadRes = await fetch(`${API_BASE}/files`, {
-        method: 'POST',
-        headers,
-        body: form,
-        signal,
-      })
-      await throwOnApiError(uploadRes, 'Failed to upload file')
-      const uploadData = await uploadRes.json()
-      fileIdRef.current = uploadData.id
+      if (useS3) {
+        // S3 path: upload to external storage, use audio_url
+        setProgress('Uploading to external storage…')
+        const publicUrl = await uploadToS3(file, settings, signal)
+        setAudioUrl(publicUrl)
+
+        transcriptionBody = {
+          model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
+          audio_url: publicUrl,
+          enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
+          enable_language_identification: opts.enableLanguageIdentification ?? true,
+          ...(opts.languageHints?.length && { language_hints: opts.languageHints }),
+          ...(opts.context && { context: opts.context }),
+        }
+      } else {
+        // Default path: upload to Soniox Files API, use file_id
+        setProgress('Uploading file…')
+
+        const form = new FormData()
+        form.append('file', file)
+
+        const uploadRes = await fetch(`${API_BASE}/files`, {
+          method: 'POST',
+          headers,
+          body: form,
+          signal,
+        })
+        await throwOnApiError(uploadRes, 'Failed to upload file')
+        const uploadData = await uploadRes.json()
+        fileIdRef.current = uploadData.id
+
+        transcriptionBody = {
+          model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
+          file_id: uploadData.id,
+          enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
+          enable_language_identification: opts.enableLanguageIdentification ?? true,
+          ...(opts.languageHints?.length && { language_hints: opts.languageHints }),
+          ...(opts.context && { context: opts.context }),
+        }
+      }
 
       // 2. Create transcription
       setStep('transcribing')
@@ -270,14 +304,7 @@ export function useAsyncTranscription() {
       const createRes = await fetch(`${API_BASE}/transcriptions`, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
-          file_id: uploadData.id,
-          enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
-          enable_language_identification: opts.enableLanguageIdentification ?? true,
-          ...(opts.languageHints?.length && { language_hints: opts.languageHints }),
-          ...(opts.context && { context: opts.context }),
-        }),
+        body: JSON.stringify(transcriptionBody),
         signal,
       })
       await throwOnApiError(createRes, 'Failed to create transcription')
@@ -322,6 +349,7 @@ export function useAsyncTranscription() {
     setStep('idle')
     setError(null)
     setTranscript(null)
+    setAudioUrl(null)
     setProgress('')
   }, [cleanup])
 
@@ -330,8 +358,9 @@ export function useAsyncTranscription() {
     setStep('idle')
     setError(null)
     setTranscript(null)
+    setAudioUrl(null)
     setProgress('')
   }, [])
 
-  return { step, error, transcript, progress, start, cancel, reset }
+  return { step, error, transcript, audioUrl, progress, start, cancel, reset }
 }

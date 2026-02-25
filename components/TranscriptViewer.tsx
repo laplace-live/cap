@@ -188,6 +188,7 @@ const SegmentRow = memo(function SegmentRow({
   showHours,
   highlights,
   onRename,
+  onSeek,
 }: {
   seg: TranscriptSegment
   showLabel: boolean
@@ -196,11 +197,22 @@ const SegmentRow = memo(function SegmentRow({
   showHours: boolean
   highlights: string[]
   onRename: (speaker: string, name: string) => void
+  onSeek?: (ms: number) => void
 }) {
   return (
     <div className='[content-visibility:auto]'>
       <div className='flex h-5 items-center gap-2'>
-        <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
+        {onSeek ? (
+          <button
+            type='button'
+            onClick={() => onSeek(seg.startMs)}
+            className='cursor-pointer font-mono text-fg/60 text-xs underline-offset-2 hover:text-ac hover:underline'
+          >
+            {formatTimestamp(seg.startMs, showHours)}
+          </button>
+        ) : (
+          <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
+        )}
         {showLabel && seg.speaker && (
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
         )}
@@ -309,17 +321,32 @@ function SpeakerLabel({
 type TranscriptViewerProps = {
   transcript: TranscriptResult
   filename: string
+  audioUrl?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export default function TranscriptViewer({ transcript, filename, open, onOpenChange }: TranscriptViewerProps) {
+export default function TranscriptViewer({
+  transcript,
+  filename,
+  audioUrl,
+  open,
+  onOpenChange,
+}: TranscriptViewerProps) {
   const baseName = filename.replace(/\.[^.]+$/, '')
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
+  const audioRef = useRef<HTMLAudioElement>(null)
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
+
+  const seekTo = useCallback((ms: number) => {
+    const el = audioRef.current
+    if (!el) return
+    el.currentTime = ms / 1000
+    if (el.paused) el.play()
+  }, [])
 
   const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() => loadSpeakerNames(transcript.id))
 
@@ -428,6 +455,11 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
             </DropdownMenu>
           </span>
 
+          {audioUrl && (
+            // biome-ignore lint/a11y/useMediaCaption: transcript is displayed alongside the player
+            <audio ref={audioRef} controls src={audioUrl} preload='metadata' className='h-8 w-full' />
+          )}
+
           {segments.length > 0 && (
             <InputGroup>
               <InputGroupAddon>
@@ -481,6 +513,7 @@ export default function TranscriptViewer({ transcript, filename, open, onOpenCha
                       showHours={showHours}
                       highlights={highlights}
                       onRename={handleRenameSpeaker}
+                      onSeek={audioUrl ? seekTo : undefined}
                     />
                   )
                 })}

@@ -115,6 +115,26 @@ type CaptionSettingsState = {
   setAiChatterContextMaxChars: (chars: number) => void
   transcriptShowSpeakerPerChunk: boolean
   setTranscriptShowSpeakerPerChunk: (enabled: boolean) => void
+  s3Endpoint: string
+  setS3Endpoint: (endpoint: string) => void
+  s3AccessKeyId: string
+  setS3AccessKeyId: (key: string) => void
+  s3SecretAccessKey: string
+  setS3SecretAccessKey: (key: string) => void
+  s3BucketName: string
+  setS3BucketName: (bucket: string) => void
+  s3PublicUrl: string
+  setS3PublicUrl: (url: string) => void
+}
+
+export function isS3Configured(state: CaptionSettingsState): boolean {
+  return !!(
+    state.s3Endpoint &&
+    state.s3AccessKeyId &&
+    state.s3SecretAccessKey &&
+    state.s3BucketName &&
+    state.s3PublicUrl
+  )
 }
 
 export const useSettings = create<CaptionSettingsState>()(
@@ -200,6 +220,16 @@ export const useSettings = create<CaptionSettingsState>()(
       setAiChatterContextMaxChars: chars => set({ aiChatterContextMaxChars: chars }),
       transcriptShowSpeakerPerChunk: false,
       setTranscriptShowSpeakerPerChunk: enabled => set({ transcriptShowSpeakerPerChunk: enabled }),
+      s3Endpoint: '',
+      setS3Endpoint: endpoint => set({ s3Endpoint: endpoint }),
+      s3AccessKeyId: '',
+      setS3AccessKeyId: key => set({ s3AccessKeyId: key }),
+      s3SecretAccessKey: '',
+      setS3SecretAccessKey: key => set({ s3SecretAccessKey: key }),
+      s3BucketName: '',
+      setS3BucketName: bucket => set({ s3BucketName: bucket }),
+      s3PublicUrl: '',
+      setS3PublicUrl: url => set({ s3PublicUrl: url }),
     }),
     {
       name: 'caption-settings',

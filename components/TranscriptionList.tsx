@@ -1,6 +1,6 @@
 'use client'
 
-import { IconEye, IconLanguage, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
+import { IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -47,18 +47,19 @@ export default function TranscriptionList() {
   const [viewingTranscript, setViewingTranscript] = useState<{
     id: string
     filename: string
+    audioUrl: string | null
     data: TranscriptResult
   } | null>(null)
   const [viewLoading, setViewLoading] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
-  const handleViewTranscript = async (t: { id: string; filename: string }) => {
+  const handleViewTranscript = async (t: { id: string; filename: string; audio_url: string | null }) => {
     if (!sonioxApiKey) return
     setViewLoading(t.id)
     try {
       const data = await getTranscriptById(sonioxApiKey, t.id)
-      setViewingTranscript({ id: t.id, filename: t.filename, data })
+      setViewingTranscript({ id: t.id, filename: t.filename, audioUrl: t.audio_url, data })
     } catch {
     } finally {
       setViewLoading(null)
@@ -107,7 +108,20 @@ export default function TranscriptionList() {
           {transcriptions.map(t => (
             <div key={t.id} className='flex items-center gap-3 px-4 py-3'>
               <div className='min-w-0 flex-1 space-y-1'>
-                <p className='truncate font-medium text-sm'>{t.filename}</p>
+                <p className='truncate font-medium text-sm'>
+                  {t.status === 'completed' ? (
+                    <button
+                      type='button'
+                      className='flex cursor-pointer items-center gap-1.5 truncate hover:text-ac'
+                      onClick={() => handleViewTranscript(t)}
+                    >
+                      {t.filename}
+                      {viewLoading === t.id && <Loading className='size-3' />}
+                    </button>
+                  ) : (
+                    <span>{t.filename}</span>
+                  )}
+                </p>
                 <div className='flex items-center gap-2 text-fg/60 text-xs'>
                   <span>{new Date(t.created_at).toLocaleString()}</span>
                   {t.audio_duration_ms != null && t.audio_duration_ms > 0 && (
@@ -136,6 +150,12 @@ export default function TranscriptionList() {
                       Lang ID
                     </Badge>
                   )}
+                  {t.audio_url && (
+                    <Badge size='sm' tint='orange' className='border-transparent'>
+                      <IconPlayerPlay className='mr-1 size-2' />
+                      Audio
+                    </Badge>
+                  )}
                   {t.language_hints && t.language_hints.length > 0 && (
                     <span className='text-fg/60'>
                       Hints: {t.language_hints.map(c => getLanguageName(c)).join(', ')}
@@ -147,28 +167,15 @@ export default function TranscriptionList() {
                 )}
               </div>
 
-              <div className='flex shrink-0 items-center gap-1'>
-                {t.status === 'completed' && (
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    onClick={() => handleViewTranscript(t)}
-                    disabled={viewLoading === t.id}
-                  >
-                    {viewLoading === t.id ? <Loading /> : <IconEye />}
-                    View Transcript
-                  </Button>
-                )}
-                <Button
-                  variant='ghost'
-                  tint='red'
-                  size='icon-sm'
-                  onClick={() => setDeleteConfirmId(t.id)}
-                  disabled={deletingId === t.id || t.status === 'processing'}
-                >
-                  {deletingId === t.id ? <Loading /> : <IconTrash />}
-                </Button>
-              </div>
+              <Button
+                variant='ghost'
+                tint='red'
+                size='icon-sm'
+                onClick={() => setDeleteConfirmId(t.id)}
+                disabled={deletingId === t.id || t.status === 'processing'}
+              >
+                {deletingId === t.id ? <Loading /> : <IconTrash />}
+              </Button>
             </div>
           ))}
         </div>
@@ -178,6 +185,7 @@ export default function TranscriptionList() {
         <TranscriptViewer
           transcript={viewingTranscript.data}
           filename={viewingTranscript.filename}
+          audioUrl={viewingTranscript.audioUrl}
           open={true}
           onOpenChange={open => {
             if (!open) setViewingTranscript(null)

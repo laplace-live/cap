@@ -14,10 +14,11 @@ import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
 import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/app/hooks/useAsyncTranscription'
-import { useSettings } from '@/app/hooks/useSettings'
+import { isS3Configured, useSettings } from '@/app/hooks/useSettings'
 import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
 import Loading from './ui/loading'
 
@@ -41,7 +42,7 @@ export default function GenerateSubtitles() {
     subtitleContextText,
     setSubtitleContextText,
   } = useSettings()
-  const { step, error, transcript, progress, start, cancel, reset } = useAsyncTranscription()
+  const { step, error, transcript, audioUrl, progress, start, cancel, reset } = useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
 
   useEffect(() => {
@@ -50,6 +51,8 @@ export default function GenerateSubtitles() {
     }
   }, [step, mutateList])
 
+  const s3Ready = useSettings(isS3Configured)
+  const [useExternalStorage, setUseExternalStorage] = useState(true)
   const [file, setFile] = useState<File | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
@@ -77,6 +80,7 @@ export default function GenerateSubtitles() {
       enableSpeakerDiarization: speakerDiarization,
       enableLanguageIdentification: languageId,
       languageHints: subtitleLanguageHints,
+      useExternalStorage,
       context: buildTranscriptionContext({
         domain: subtitleContextDomain,
         topic: subtitleContextTopic,
@@ -183,9 +187,23 @@ export default function GenerateSubtitles() {
       {/* Actions */}
       <div className='flex items-center gap-3'>
         {step === 'idle' && (
-          <Button variant='solid' tint='accent' onClick={handleGenerate} disabled={!file || !sonioxApiKey}>
-            Generate Subtitles
-          </Button>
+          <>
+            <Button variant='solid' tint='accent' onClick={handleGenerate} disabled={!file || !sonioxApiKey}>
+              Generate Subtitles
+            </Button>
+            {s3Ready && (
+              <span className='flex items-center gap-1.5'>
+                <Switch
+                  id='use-external-storage'
+                  checked={useExternalStorage}
+                  onCheckedChange={setUseExternalStorage}
+                />
+                <Label htmlFor='use-external-storage' className='text-xs'>
+                  Use External Storage
+                </Label>
+              </span>
+            )}
+          </>
         )}
 
         {busy && (
@@ -231,6 +249,7 @@ export default function GenerateSubtitles() {
         <TranscriptViewer
           transcript={transcript}
           filename={file?.name ?? 'transcript'}
+          audioUrl={audioUrl}
           open={viewerOpen}
           onOpenChange={setViewerOpen}
         />

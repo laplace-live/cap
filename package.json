@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.997.0",
+    "@aws-sdk/lib-storage": "^3.997.0",
     "@laplace.live/event-bridge-sdk": "^1.0.7",
     "@soniox/react": "^1.0.2",
     "@tabler/icons-react": "^3.37.1",
