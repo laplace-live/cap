@@ -43,6 +43,7 @@ type TranscriptSegment = {
   text: string
   startMs: number
   id: number
+  tokenEndIdx: number
   speaker?: string
 }
 
@@ -101,9 +102,16 @@ function groupTokensIntoSegments(tokens: TranscriptToken[], splitOnSpeaker: bool
 
     if (shouldSplit) {
       if (current) segments.push(current)
-      current = { text: token.text, startMs: token.start_ms, id: i, ...(splitOnSpeaker && { speaker }) }
+      current = {
+        text: token.text,
+        startMs: token.start_ms,
+        id: i,
+        tokenEndIdx: i + 1,
+        ...(splitOnSpeaker && { speaker }),
+      }
     } else if (current) {
       current.text += token.text
+      current.tokenEndIdx = i + 1
     }
 
     prevEndMs = token.end_ms
@@ -180,6 +188,101 @@ function HighlightedText({ text, highlights }: { text: string; highlights: strin
   )
 }
 
+function KaraokeText({
+  allTokens,
+  startIdx,
+  endIdx,
+  audioEl,
+  highlights,
+}: {
+  allTokens: TranscriptToken[]
+  startIdx: number
+  endIdx: number
+  audioEl: HTMLAudioElement
+  highlights: string[]
+}) {
+  const tokens = useMemo(
+    () => allTokens.slice(startIdx, endIdx).filter(t => t.translation_status !== 'translation'),
+    [allTokens, startIdx, endIdx]
+  )
+
+  const [spokenCount, setSpokenCount] = useState(0)
+  const spokenCountRef = useRef(0)
+  const rafRef = useRef(0)
+
+  useEffect(() => {
+    const sync = () => {
+      const ms = audioEl.currentTime * 1000
+      let count = 0
+      for (let i = 0; i < tokens.length; i++) {
+        if (ms >= tokens[i].start_ms) count = i + 1
+        else break
+      }
+      if (count !== spokenCountRef.current) {
+        spokenCountRef.current = count
+        setSpokenCount(count)
+      }
+    }
+
+    const tick = () => {
+      sync()
+      rafRef.current = requestAnimationFrame(tick)
+    }
+
+    const startLoop = () => {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = requestAnimationFrame(tick)
+    }
+
+    const stopLoop = () => {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = 0
+    }
+
+    sync()
+    if (!audioEl.paused) startLoop()
+
+    const onPlay = () => startLoop()
+    const onStop = () => {
+      stopLoop()
+      sync()
+    }
+
+    audioEl.addEventListener('play', onPlay)
+    audioEl.addEventListener('playing', onPlay)
+    audioEl.addEventListener('pause', onStop)
+    audioEl.addEventListener('ended', onStop)
+    audioEl.addEventListener('timeupdate', sync)
+    audioEl.addEventListener('seeked', sync)
+    return () => {
+      stopLoop()
+      audioEl.removeEventListener('play', onPlay)
+      audioEl.removeEventListener('playing', onPlay)
+      audioEl.removeEventListener('pause', onStop)
+      audioEl.removeEventListener('ended', onStop)
+      audioEl.removeEventListener('timeupdate', sync)
+      audioEl.removeEventListener('seeked', sync)
+    }
+  }, [audioEl, tokens])
+
+  return (
+    <>
+      {tokens.map((token, i) => {
+        const spoken = i < spokenCount
+        const text = i === 0 ? token.text.trimStart() : i === tokens.length - 1 ? token.text.trimEnd() : token.text
+        return (
+          <span
+            key={`${token.start_ms}-${i}`}
+            className={cn('transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/40')}
+          >
+            {highlights.length > 0 ? <HighlightedText text={text} highlights={highlights} /> : text}
+          </span>
+        )
+      })}
+    </>
+  )
+}
+
 const SegmentRow = memo(function SegmentRow({
   seg,
   showLabel,
@@ -188,6 +291,8 @@ const SegmentRow = memo(function SegmentRow({
   showHours,
   highlights,
   isActive,
+  allTokens,
+  audioEl,
   onRename,
   onSeek,
 }: {
@@ -198,6 +303,8 @@ const SegmentRow = memo(function SegmentRow({
   showHours: boolean
   highlights: string[]
   isActive?: boolean
+  allTokens?: TranscriptToken[]
+  audioEl?: HTMLAudioElement | null
   onRename: (speaker: string, name: string) => void
   onSeek?: (ms: number) => void
 }) {
@@ -236,8 +343,24 @@ const SegmentRow = memo(function SegmentRow({
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
         )}
       </div>
-      <p className={cn('text-sm leading-relaxed', isActive ? 'text-fg' : 'text-fg/70')}>
-        <HighlightedText text={seg.text.trim()} highlights={highlights} />
+      <p
+        className={cn(
+          'text-sm leading-relaxed',
+          isActive && !(allTokens && audioEl) && 'text-fg',
+          !isActive && 'text-fg/70'
+        )}
+      >
+        {isActive && allTokens && audioEl ? (
+          <KaraokeText
+            allTokens={allTokens}
+            startIdx={seg.id}
+            endIdx={seg.tokenEndIdx}
+            audioEl={audioEl}
+            highlights={highlights}
+          />
+        ) : (
+          <HighlightedText text={seg.text.trim()} highlights={highlights} />
+        )}
       </p>
     </div>
   )
@@ -355,13 +478,18 @@ export default function TranscriptViewer({
   const baseName = filename.replace(/\.[^.]+$/, '')
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
-  const audioRef = useRef<HTMLAudioElement>(null)
+  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null)
+  const audioElRef = useRef<HTMLAudioElement | null>(null)
+  const handleAudioRef = useCallback((el: HTMLAudioElement | null) => {
+    audioElRef.current = el
+    setAudioEl(el)
+  }, [])
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
 
   const seekTo = useCallback((ms: number) => {
-    const el = audioRef.current
+    const el = audioElRef.current
     if (!el) return
     el.currentTime = ms / 1000
     if (el.paused) el.play()
@@ -400,11 +528,10 @@ export default function TranscriptViewer({
   const filteredIds = useMemo(() => new Set(filtered.map(s => s.id)), [filtered])
 
   useEffect(() => {
-    const el = audioRef.current
-    if (!el || !audioUrl) return
+    if (!audioEl) return
 
     const onTimeUpdate = () => {
-      const currentMs = el.currentTime * 1000
+      const currentMs = audioEl.currentTime * 1000
       let found: number | null = null
       for (let i = segments.length - 1; i >= 0; i--) {
         if (currentMs >= segments[i].startMs) {
@@ -422,21 +549,21 @@ export default function TranscriptViewer({
     }
 
     const onPause = () => {
-      if (!el.seeking) {
+      if (!audioEl.seeking) {
         activeSegIdRef.current = null
         setActiveSegId(null)
       }
     }
 
-    el.addEventListener('timeupdate', onTimeUpdate)
-    el.addEventListener('pause', onPause)
-    el.addEventListener('ended', onPause)
+    audioEl.addEventListener('timeupdate', onTimeUpdate)
+    audioEl.addEventListener('pause', onPause)
+    audioEl.addEventListener('ended', onPause)
     return () => {
-      el.removeEventListener('timeupdate', onTimeUpdate)
-      el.removeEventListener('pause', onPause)
-      el.removeEventListener('ended', onPause)
+      audioEl.removeEventListener('timeupdate', onTimeUpdate)
+      audioEl.removeEventListener('pause', onPause)
+      audioEl.removeEventListener('ended', onPause)
     }
-  }, [audioUrl, segments, filteredIds])
+  }, [audioEl, segments, filteredIds])
 
   const handleRenameSpeaker = useCallback(
     (speaker: string, name: string) => {
@@ -520,7 +647,7 @@ export default function TranscriptViewer({
 
           {audioUrl && (
             // biome-ignore lint/a11y/useMediaCaption: transcript is displayed alongside the player
-            <audio ref={audioRef} controls src={audioUrl} preload='metadata' className='h-8 w-full' />
+            <audio ref={handleAudioRef} controls src={audioUrl} preload='metadata' className='h-8 w-full' />
           )}
 
           {segments.length > 0 && (
@@ -576,6 +703,8 @@ export default function TranscriptViewer({
                       showHours={showHours}
                       highlights={highlights}
                       isActive={activeSegId === seg.id}
+                      allTokens={transcript.tokens}
+                      audioEl={audioEl}
                       onRename={handleRenameSpeaker}
                       onSeek={audioUrl ? seekTo : undefined}
                     />
