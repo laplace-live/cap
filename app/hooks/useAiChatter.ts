@@ -16,6 +16,13 @@ const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const DEFAULT_MAX_CONTEXT_CHARS = 2048
 
+export type AiChatterUsage = {
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  cost?: number
+}
+
 export type AiChatterLogEntry = {
   id: string
   timestamp: number
@@ -24,12 +31,15 @@ export type AiChatterLogEntry = {
   status: 'generating' | 'sending' | 'sent' | 'skipped' | 'error'
   reason?: string
   error?: string
+  durationMs?: number
+  usage?: AiChatterUsage
 }
 
 type LlmResult = {
   send: boolean
   message: string
   reason: string
+  usage?: AiChatterUsage
 }
 
 const RESPONSE_FORMAT = {
@@ -170,10 +180,20 @@ async function generateChatMessage(
     throw new Error('Invalid structured output')
   }
 
+  const usage: AiChatterUsage | undefined = data.usage
+    ? {
+        prompt_tokens: data.usage.prompt_tokens ?? 0,
+        completion_tokens: data.usage.completion_tokens ?? 0,
+        total_tokens: data.usage.total_tokens ?? 0,
+        cost: data.usage.cost,
+      }
+    : undefined
+
   return {
     send: parsed.send,
     message: parsed.message.slice(0, MAX_MESSAGE_LENGTH),
     reason: parsed.reason,
+    usage,
   }
 }
 
@@ -244,6 +264,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
     setLog(prev => [entry, ...prev].slice(0, MAX_LOG_ENTRIES))
 
     try {
+      const startTime = performance.now()
       const result = await generateChatMessage(
         text,
         conversationHistoryRef.current,
@@ -254,15 +275,28 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
         aiChatterContextMaxChars || DEFAULT_MAX_CONTEXT_CHARS,
         viewerChatsRef.current.length > 0 ? viewerChatsRef.current : undefined
       )
+      const durationMs = Math.round(performance.now() - startTime)
 
       if (!result.send) {
         conversationHistoryRef.current = [
           ...conversationHistoryRef.current,
           { transcript: text.trim(), chat: `[skipped: ${result.reason}]` },
         ]
-        updateLogEntry(entryId, { generatedMessage: '', status: 'skipped', reason: result.reason })
+        updateLogEntry(entryId, {
+          generatedMessage: '',
+          status: 'skipped',
+          reason: result.reason,
+          durationMs,
+          usage: result.usage,
+        })
       } else {
-        updateLogEntry(entryId, { generatedMessage: result.message, status: 'sending', reason: result.reason })
+        updateLogEntry(entryId, {
+          generatedMessage: result.message,
+          status: 'sending',
+          reason: result.reason,
+          durationMs,
+          usage: result.usage,
+        })
 
         await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
 
