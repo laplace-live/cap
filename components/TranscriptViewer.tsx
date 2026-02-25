@@ -554,20 +554,16 @@ export default function TranscriptViewer({
       }
     }
 
-    const onPause = () => {
-      if (!audioEl.seeking) {
-        activeSegIdRef.current = null
-        setActiveSegId(null)
-      }
+    const onEnded = () => {
+      activeSegIdRef.current = null
+      setActiveSegId(null)
     }
 
     audioEl.addEventListener('timeupdate', onTimeUpdate)
-    audioEl.addEventListener('pause', onPause)
-    audioEl.addEventListener('ended', onPause)
+    audioEl.addEventListener('ended', onEnded)
     return () => {
       audioEl.removeEventListener('timeupdate', onTimeUpdate)
-      audioEl.removeEventListener('pause', onPause)
-      audioEl.removeEventListener('ended', onPause)
+      audioEl.removeEventListener('ended', onEnded)
     }
   }, [audioEl, segments, filteredIds])
 
