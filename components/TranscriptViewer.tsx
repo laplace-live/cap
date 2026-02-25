@@ -147,7 +147,7 @@ function SpeakerLabel({
       <PopoverTrigger asChild>
         <button
           type='button'
-          className={cn('cursor-pointer font-bold text-xs tracking-wide hover:underline', colorClass)}
+          className={cn('focus-ring cursor-pointer font-bold text-xs tracking-wide hover:underline', colorClass)}
         >
           {displayName}
         </button>
