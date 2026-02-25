@@ -26,12 +26,14 @@ export default function Home() {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList>
-              <TabsTrigger value='general'>General</TabsTrigger>
-              <TabsTrigger value='stt'>STT</TabsTrigger>
-              <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
-              <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
-            </TabsList>
+            <div className='-mx-4 w-[calc(100%+2rem)]'>
+              <TabsList className='px-4'>
+                <TabsTrigger value='general'>General</TabsTrigger>
+                <TabsTrigger value='stt'>STT</TabsTrigger>
+                <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
+                <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value='general' className='pt-4'>
               <GeneralSettings />
