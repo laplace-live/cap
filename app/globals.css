@@ -36,8 +36,8 @@
     color: var(--color-fg);
     background-color: var(--color-bg);
   }
-}
 
-.vsc-controller {
-  display: none !important;
+  .vsc-controller {
+    display: none !important;
+  }
 }
