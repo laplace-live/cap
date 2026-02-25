@@ -4,6 +4,7 @@ import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, Icon
 import { useState } from 'react'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
+import { ModelSelector } from '@/components/ModelSelector'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -169,14 +170,13 @@ export default function AiChatter() {
 
           <Field orientation='vertical' className='max-w-sm'>
             <FieldLabel htmlFor='ai-chatter-model'>Model</FieldLabel>
-            <Input
+            <ModelSelector
               id='ai-chatter-model'
-              type='text'
-              placeholder='gpt-4o-mini'
+              endpoint={aiChatterLlmEndpoint}
+              apiKey={aiChatterLlmApiKey}
               value={aiChatterLlmModel}
-              onChange={e => setAiChatterLlmModel(e.target.value)}
+              onChange={setAiChatterLlmModel}
               disabled={enabled}
-              className='font-mono'
             />
           </Field>
 
