@@ -7,6 +7,7 @@ import SearchString from 'search-string'
 import { cn } from '@/lib/cn'
 
 import { AudioPlayer } from '@/components/AudioPlayer'
+import { LocalMediaPicker } from '@/components/LocalMediaPicker'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -28,6 +29,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/app/hooks/useAsyncTranscription'
 import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
+import { useLocalMedia } from '@/app/hooks/useLocalMedia'
 import { useSettings } from '@/app/hooks/useSettings'
 
 function downloadBlob(content: string, filename: string, mime: string) {
@@ -473,6 +475,7 @@ type TranscriptViewerProps = {
   transcript: TranscriptResult
   filename: string
   audioUrl?: string | null
+  localMediaUrl?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -481,6 +484,7 @@ export default function TranscriptViewer({
   transcript,
   filename,
   audioUrl,
+  localMediaUrl,
   open,
   onOpenChange,
 }: TranscriptViewerProps) {
@@ -493,6 +497,8 @@ export default function TranscriptViewer({
     audioElRef.current = el
     setAudioEl(el)
   }, [])
+
+  const { effectiveAudioUrl, hasManualMedia, loadFile, clearFile } = useLocalMedia(audioUrl, localMediaUrl)
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
@@ -642,6 +648,8 @@ export default function TranscriptViewer({
               </Button>
             )}
 
+            <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant='ghost' size='sm' className='ml-auto'>
@@ -663,7 +671,7 @@ export default function TranscriptViewer({
             </DropdownMenu>
           </span>
 
-          {audioUrl && <AudioPlayer src={audioUrl} audioRef={handleAudioRef} />}
+          {effectiveAudioUrl && <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />}
 
           {segments.length > 0 && (
             <InputGroup>
@@ -722,7 +730,7 @@ export default function TranscriptViewer({
                       audioEl={audioEl}
                       followActive={followActive}
                       onRename={handleRenameSpeaker}
-                      onSeek={audioUrl ? seekTo : undefined}
+                      onSeek={effectiveAudioUrl ? seekTo : undefined}
                     />
                   )
                 })}

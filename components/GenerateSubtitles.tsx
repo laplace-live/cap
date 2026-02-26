@@ -1,7 +1,7 @@
 'use client'
 
 import { IconEye, IconUpload, IconX } from '@tabler/icons-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 import { SONIOX_API_BASE } from '@/lib/const'
@@ -57,6 +57,13 @@ export default function GenerateSubtitles() {
   const [dragOver, setDragOver] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const localMediaUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => {
+    return () => {
+      if (localMediaUrl) URL.revokeObjectURL(localMediaUrl)
+    }
+  }, [localMediaUrl])
 
   const busy = step === 'uploading' || step === 'transcribing'
 
@@ -250,6 +257,7 @@ export default function GenerateSubtitles() {
           transcript={transcript}
           filename={file?.name ?? 'transcript'}
           audioUrl={audioUrl}
+          localMediaUrl={localMediaUrl}
           open={viewerOpen}
           onOpenChange={setViewerOpen}
         />
