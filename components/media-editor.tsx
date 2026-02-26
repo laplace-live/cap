@@ -35,7 +35,6 @@ import {
   InputGroupText,
 } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 type TranscriptSegment = {
   text: string
@@ -624,15 +623,29 @@ export default function MediaEditor({
 
   const isFiltering = debouncedQuery.trim().length > 0
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className='flex w-full max-w-2xl flex-col gap-0'>
-        <SheetHeader>
-          <SheetTitle className='truncate pr-8'>{filename}</SheetTitle>
-          <SheetDescription className='sr-only'>Media editor for {filename}</SheetDescription>
-        </SheetHeader>
+  useEffect(() => {
+    if (!open) return
+    document.body.dataset.scrollLocked = ''
+    return () => {
+      delete document.body.dataset.scrollLocked
+    }
+  }, [open])
 
-        <div className='mb-4 space-y-2'>
+  if (!open) return null
+
+  return (
+    <div className='fixed inset-0 z-50 flex flex-col bg-bg'>
+      {/* Header */}
+      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4 py-2'>
+        <h2 className='min-w-0 flex-1 truncate font-semibold text-sm'>{filename}</h2>
+        <Button variant='ghost' size='icon-sm' onClick={() => onOpenChange(false)} aria-label='Close editor'>
+          <IconX />
+        </Button>
+      </header>
+
+      <div className='mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-hidden px-6'>
+        {/* Toolbar */}
+        <div className='shrink-0 space-y-2 py-3'>
           <span className='flex items-center gap-2'>
             <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
               <IconDownload />
@@ -683,8 +696,10 @@ export default function MediaEditor({
             </DropdownMenu>
           </span>
 
+          {/* Audio player */}
           {effectiveAudioUrl && <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />}
 
+          {/* Search */}
           {segments.length > 0 && (
             <InputGroup>
               <InputGroupAddon>
@@ -714,7 +729,8 @@ export default function MediaEditor({
           )}
         </div>
 
-        <div className='-mx-4 -mb-4 flex-1 overflow-y-auto border-t border-t-fg/30 bg-bg p-4'>
+        {/* Transcript segments */}
+        <div className='flex-1 overflow-y-auto border-fg/10 border-t py-4'>
           {segments.length > 0 ? (
             isFiltering && filtered.length === 0 ? (
               <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
@@ -752,7 +768,7 @@ export default function MediaEditor({
             <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </div>
   )
 }
