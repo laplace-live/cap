@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
+import { downloadBlob } from '@/lib/download'
 import { formatTimestamp } from '@/lib/time'
 
 import { AudioPlayer } from '@/components/AudioPlayer'
@@ -32,16 +33,6 @@ import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/app/
 import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/app/hooks/useLocalMedia'
 import { useSettings } from '@/app/hooks/useSettings'
-
-function downloadBlob(content: string, filename: string, mime: string) {
-  const blob = new Blob([content], { type: mime })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 type TranscriptSegment = {
   text: string
@@ -73,7 +64,6 @@ function getSpeakerColorIndex(speaker: string): number {
   if (match) return Math.max(0, Number.parseInt(match[1], 10) - 1)
   return 0
 }
-
 
 const SENTENCE_END = /[.?!。？！]\s*$/
 const STARTS_WITH_PUNCT = /^\s*[.?!。？！，、；：,;:…—·]/
