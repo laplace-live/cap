@@ -37,10 +37,6 @@
     background-color: var(--color-bg);
   }
 
-  body[data-scroll-locked] {
-    overflow: hidden;
-  }
-
   .vsc-controller {
     display: none !important;
   }

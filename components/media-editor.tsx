@@ -35,6 +35,7 @@ import {
   InputGroupText,
 } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 
 type TranscriptSegment = {
   text: string
@@ -625,9 +626,11 @@ export default function MediaEditor({
 
   useEffect(() => {
     if (!open) return
-    document.body.dataset.scrollLocked = ''
+    const html = document.documentElement
+    const prevHtml = html.style.overflow
+    html.style.overflow = 'hidden'
     return () => {
-      delete document.body.dataset.scrollLocked
+      html.style.overflow = prevHtml
     }
   }, [open])
 
@@ -643,132 +646,142 @@ export default function MediaEditor({
         </Button>
       </header>
 
-      <div className='mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-hidden px-6'>
-        {/* Toolbar */}
-        <div className='shrink-0 space-y-2 py-3'>
-          <span className='flex items-center gap-2'>
-            <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
-              <IconDownload />
-              SRT
-            </Button>
-            <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
-              <IconDownload />
-              TXT
-            </Button>
-            {audioUrl && (
-              <Button variant='ghost' size='sm' asChild>
-                <a href={audioUrl} download={filename} target='_blank'>
-                  <IconDownload />
-                  Audio
-                </a>
-              </Button>
-            )}
-
-            {clipSource && (
-              <ClipDownload
-                clipSource={clipSource}
-                totalDurationSec={totalDurationSec}
-                baseName={baseName}
-                showHours={showHours}
-              />
-            )}
-
-            <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant='ghost' size='sm' className='ml-auto'>
-                  <IconSettings />
-                  Settings
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                <DropdownMenuLabel>Display</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
-                  Follow Active Segment
-                </DropdownMenuCheckboxItem>
-                {hasSpeakers && (
-                  <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
-                    Always Show Speaker Labels
-                  </DropdownMenuCheckboxItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
-
-          {/* Audio player */}
+      <ResizableGroup>
+        {/* Left: Media + Toolbar */}
+        <ResizablePanel defaultSize={50} minSize={25} className='overflow-y-auto p-4'>
+          {/* Audio/Video player */}
           {effectiveAudioUrl && <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />}
 
+          {/* Toolbar */}
+          <div className='mt-3 space-y-2'>
+            <span className='flex flex-wrap items-center gap-2'>
+              <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
+                <IconDownload />
+                SRT
+              </Button>
+              <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
+                <IconDownload />
+                TXT
+              </Button>
+              {audioUrl && (
+                <Button variant='ghost' size='sm' asChild>
+                  <a href={audioUrl} download={filename} target='_blank'>
+                    <IconDownload />
+                    Audio
+                  </a>
+                </Button>
+              )}
+
+              {clipSource && (
+                <ClipDownload
+                  clipSource={clipSource}
+                  totalDurationSec={totalDurationSec}
+                  baseName={baseName}
+                  showHours={showHours}
+                />
+              )}
+
+              <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant='ghost' size='sm' className='ml-auto'>
+                    <IconSettings />
+                    Settings
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  <DropdownMenuLabel>Display</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
+                    Follow Active Segment
+                  </DropdownMenuCheckboxItem>
+                  {hasSpeakers && (
+                    <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
+                      Always Show Speaker Labels
+                    </DropdownMenuCheckboxItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          </div>
+        </ResizablePanel>
+
+        <ResizableSeparator withHandle />
+
+        {/* Right: Search + Transcript */}
+        <ResizablePanel defaultSize={50} minSize={25} className='flex flex-col overflow-hidden'>
           {/* Search */}
           {segments.length > 0 && (
-            <InputGroup>
-              <InputGroupAddon>
-                <IconSearch />
-              </InputGroupAddon>
-              <InputGroupInput
-                placeholder={hasSpeakers ? 'Search text or speaker:name…' : 'Search transcript…'}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-              />
-              {isFiltering && (
-                <InputGroupAddon align='inline-end'>
-                  <InputGroupText>
-                    {filtered.length}/{segments.length}
-                  </InputGroupText>
+            <div className='shrink-0 border-fg/10 border-b p-4'>
+              <InputGroup>
+                <InputGroupAddon>
+                  <IconSearch />
                 </InputGroupAddon>
-              )}
+                <InputGroupInput
+                  placeholder={hasSpeakers ? 'Search text or speaker:name…' : 'Search transcript…'}
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                />
+                {isFiltering && (
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupText>
+                      {filtered.length}/{segments.length}
+                    </InputGroupText>
+                  </InputGroupAddon>
+                )}
 
-              {searchQuery && (
-                <InputGroupAddon align='inline-end'>
-                  <InputGroupButton size='icon-xs' onClick={() => setSearchQuery('')} aria-label='Clear search'>
-                    <IconX />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
+                {searchQuery && (
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupButton size='icon-xs' onClick={() => setSearchQuery('')} aria-label='Clear search'>
+                      <IconX />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+            </div>
           )}
-        </div>
 
-        {/* Transcript segments */}
-        <div className='flex-1 overflow-y-auto border-fg/10 border-t py-4'>
-          {segments.length > 0 ? (
-            isFiltering && filtered.length === 0 ? (
-              <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
+          {/* Transcript segments */}
+          <div className='flex-1 overflow-y-auto p-4'>
+            {segments.length > 0 ? (
+              isFiltering && filtered.length === 0 ? (
+                <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
+              ) : (
+                <div className='space-y-4'>
+                  {filtered.map((seg, idx) => {
+                    const showLabel =
+                      hasSpeakers &&
+                      seg.speaker != null &&
+                      (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
+                    const colorClass = seg.speaker
+                      ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
+                      : ''
+                    return (
+                      <SegmentRow
+                        key={seg.id}
+                        seg={seg}
+                        showLabel={showLabel}
+                        colorClass={colorClass}
+                        displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
+                        showHours={showHours}
+                        highlights={highlights}
+                        isActive={activeSegId === seg.id}
+                        allTokens={transcript.tokens}
+                        audioEl={audioEl}
+                        followActive={followActive}
+                        onRename={handleRenameSpeaker}
+                        onSeek={effectiveAudioUrl ? seekTo : undefined}
+                      />
+                    )
+                  })}
+                </div>
+              )
             ) : (
-              <div className='space-y-4'>
-                {filtered.map((seg, idx) => {
-                  const showLabel =
-                    hasSpeakers &&
-                    seg.speaker != null &&
-                    (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
-                  const colorClass = seg.speaker
-                    ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
-                    : ''
-                  return (
-                    <SegmentRow
-                      key={seg.id}
-                      seg={seg}
-                      showLabel={showLabel}
-                      colorClass={colorClass}
-                      displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
-                      showHours={showHours}
-                      highlights={highlights}
-                      isActive={activeSegId === seg.id}
-                      allTokens={transcript.tokens}
-                      audioEl={audioEl}
-                      followActive={followActive}
-                      onRename={handleRenameSpeaker}
-                      onSeek={effectiveAudioUrl ? seekTo : undefined}
-                    />
-                  )
-                })}
-              </div>
-            )
-          ) : (
-            <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
-          )}
-        </div>
-      </div>
+              <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
+            )}
+          </div>
+        </ResizablePanel>
+      </ResizableGroup>
     </div>
   )
 }
