@@ -78,7 +78,7 @@ export async function extractMp4Clip(
   // appendBuffer returns the file offset where mp4box expects data next
   // (i.e. right after the mdat body), so we read forward from there in
   // chunks until the full moov has been consumed.
-  if (!movieInfo && nextPos > probeSize && nextPos < fileSize) {
+  if (!movieInfo && nextPos >= probeSize && nextPos < fileSize) {
     const MOOV_CHUNK = 4 * 1024 * 1024
     let offset = nextPos
     while (!movieInfo && offset < fileSize) {
