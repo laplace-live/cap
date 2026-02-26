@@ -3,15 +3,15 @@
 import { IconSearch, IconTrash, IconX } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import useRoomInfo from '@/hooks/useRoomInfo'
+import { type RoomHistoryItem, useSettings } from '@/hooks/useSettings'
+
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
-
-import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
-import useRoomInfo from '@/app/hooks/useRoomInfo'
-import { type RoomHistoryItem, useSettings } from '@/app/hooks/useSettings'
 
 interface RoomSelectProps {
   value: string

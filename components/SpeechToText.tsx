@@ -5,6 +5,9 @@ import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
 
+import { BG_OPTIONS, useSettings } from '@/hooks/useSettings'
+import { LANGUAGES, useSpeechToText } from '@/hooks/useSpeechToText'
+
 import { CaptionBar } from '@/components/CaptionOverlay'
 import ContextSettings from '@/components/ContextSettings'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
@@ -14,9 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-
-import { BG_OPTIONS, useSettings } from '@/app/hooks/useSettings'
-import { LANGUAGES, useSpeechToText } from '@/app/hooks/useSpeechToText'
 
 // Async key resolver: the SDK calls this once per recording session,
 // reading the latest user-provided key from the Zustand store.

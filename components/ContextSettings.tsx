@@ -1,6 +1,6 @@
 'use client'
 
-import type { TranscriptionContext } from '@/app/hooks/useAsyncTranscription'
+import type { TranscriptionContext } from '@/hooks/useAsyncTranscription'
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'

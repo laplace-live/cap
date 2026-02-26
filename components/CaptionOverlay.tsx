@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react'
 
-import type { CaptionDisplay } from '@/app/hooks/useSpeechToText'
+import type { CaptionDisplay } from '@/hooks/useSpeechToText'
 
 // Finalized + pending rendered as one flat character list so characters keep
 // their key when text is finalized (no unmount → no re-animation flicker).

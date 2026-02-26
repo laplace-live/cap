@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
 
+import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/hooks/useAsyncTranscription'
+import { isS3Configured, useSettings } from '@/hooks/useSettings'
+import { useTranscriptionList } from '@/hooks/useTranscriptionList'
+
 import ContextSettings, { buildTranscriptionContext } from '@/components/ContextSettings'
 import { FileDropZone } from '@/components/FileDropZone'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
@@ -17,9 +21,6 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
-import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/app/hooks/useAsyncTranscription'
-import { isS3Configured, useSettings } from '@/app/hooks/useSettings'
-import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
 import Loading from './ui/loading'
 
 export default function GenerateSubtitles() {

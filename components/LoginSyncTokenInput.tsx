@@ -4,17 +4,17 @@ import { IconCopy, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/ico
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import useLoginSyncDryrun from '@/hooks/useLoginSyncDryrun'
+import { useSettings } from '@/hooks/useSettings'
+
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Loading } from '@/components/ui/loading'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip } from '@/components/ui/tooltip'
-
-import { useCopyToClipboard } from '@/app/hooks/use-copy-to-clipboard'
-import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
-import useLoginSyncDryrun from '@/app/hooks/useLoginSyncDryrun'
-import { useSettings } from '@/app/hooks/useSettings'
 
 export function LoginSyncTokenInput() {
   const [open, setOpen] = useState(false)

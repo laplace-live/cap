@@ -5,10 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 
-import { buildTranscriptionContext } from '@/components/ContextSettings'
+import { useSettings } from '@/hooks/useSettings'
+import { useTranscriptStore } from '@/hooks/useTranscriptStore'
 
-import { useSettings } from '@/app/hooks/useSettings'
-import { useTranscriptStore } from '@/app/hooks/useTranscriptStore'
+import { buildTranscriptionContext } from '@/components/ContextSettings'
 
 // ---------------------------------------------------------------------------
 // Types

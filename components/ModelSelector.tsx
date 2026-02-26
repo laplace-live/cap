@@ -5,11 +5,11 @@ import { useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 
+import { useModels } from '@/hooks/useModels'
+
 import { Input } from '@/components/ui/input'
 import Loading from '@/components/ui/loading'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-
-import { useModels } from '@/app/hooks/useModels'
 
 interface ModelSelectorProps {
   endpoint: string

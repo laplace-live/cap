@@ -3,6 +3,8 @@
 import { IconEye, IconEyeOff } from '@tabler/icons-react'
 import { useState } from 'react'
 
+import { isS3Configured, useSettings } from '@/hooks/useSettings'
+
 import { LoginSyncTokenInput } from '@/components/LoginSyncTokenInput'
 import { ModelSelector } from '@/components/ModelSelector'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -11,7 +13,6 @@ import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 
-import { isS3Configured, useSettings } from '@/app/hooks/useSettings'
 import { Badge } from './ui/badge'
 
 export default function GeneralSettings() {

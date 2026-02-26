@@ -7,6 +7,10 @@ import { cn } from '@/lib/cn'
 import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'
 
+import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } from '@/hooks/useAsyncTranscription'
+import { useSettings } from '@/hooks/useSettings'
+import { useTranscriptionList } from '@/hooks/useTranscriptionList'
+
 import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
 import {
@@ -21,12 +25,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
-import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } from '@/app/hooks/useAsyncTranscription'
-import { useSettings } from '@/app/hooks/useSettings'
-import { useTranscriptionList } from '@/app/hooks/useTranscriptionList'
 import { Badge, type badgeVariantsConfig } from './ui/badge'
 import Loading from './ui/loading'
-
 
 const STATUS_STYLES: Record<string, keyof typeof badgeVariantsConfig.tint> = {
   queued: 'yellow',

@@ -1,5 +1,7 @@
 'use client'
 
+import { useSettings } from '@/hooks/useSettings'
+
 import AiChatter from '@/components/AiChatter'
 import GeneralSettings from '@/components/GeneralSettings'
 import GenerateSubtitles from '@/components/GenerateSubtitles'
@@ -8,8 +10,6 @@ import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
-
-import { useSettings } from '@/app/hooks/useSettings'
 
 export default function Home() {
   const { activeTab, setActiveTab } = useSettings()

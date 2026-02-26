@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
 import { uploadToS3 } from '@/lib/s3'
 
-import { isS3Configured, useSettings } from '@/app/hooks/useSettings'
+import { isS3Configured, useSettings } from '@/hooks/useSettings'
 
 const API_BASE = SONIOX_API_BASE
 const POLL_INTERVAL_MS = 2000

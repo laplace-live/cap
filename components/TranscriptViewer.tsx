@@ -8,6 +8,11 @@ import { cn } from '@/lib/cn'
 import { downloadBlob } from '@/lib/download'
 import { formatTimestamp } from '@/lib/time'
 
+import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useLocalMedia } from '@/hooks/useLocalMedia'
+import { useSettings } from '@/hooks/useSettings'
+
 import { AudioPlayer } from '@/components/AudioPlayer'
 import { LocalMediaPicker } from '@/components/LocalMediaPicker'
 import { Button } from '@/components/ui/button'
@@ -28,11 +33,6 @@ import {
 } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-
-import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/app/hooks/useAsyncTranscription'
-import { useDebouncedValue } from '@/app/hooks/useDebouncedValue'
-import { useLocalMedia } from '@/app/hooks/useLocalMedia'
-import { useSettings } from '@/app/hooks/useSettings'
 
 type TranscriptSegment = {
   text: string

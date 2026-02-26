@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
 
-import { useSettings } from '@/app/hooks/useSettings'
-import { useTranscriptStore } from '@/app/hooks/useTranscriptStore'
+import { useSettings } from '@/hooks/useSettings'
+import { useTranscriptStore } from '@/hooks/useTranscriptStore'
 
 const DEBOUNCE_MS = 3000
 const ENDPOINT_DELAY_MS = 500

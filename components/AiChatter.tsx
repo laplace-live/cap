@@ -3,6 +3,10 @@
 import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 
+import { type AiChatterLogEntry, useAiChatter } from '@/hooks/useAiChatter'
+import { useSettings } from '@/hooks/useSettings'
+import { useViewerChat } from '@/hooks/useViewerChat'
+
 import { RoomSelect } from '@/components/RoomSelect'
 import { Alert } from '@/components/ui/alert'
 import {
@@ -24,10 +28,6 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-
-import { type AiChatterLogEntry, useAiChatter } from '@/app/hooks/useAiChatter'
-import { useSettings } from '@/app/hooks/useSettings'
-import { useViewerChat } from '@/app/hooks/useViewerChat'
 
 function statusBadge(status: AiChatterLogEntry['status']) {
   switch (status) {
