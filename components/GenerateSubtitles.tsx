@@ -1,12 +1,12 @@
 'use client'
 
-import { IconEye, IconUpload, IconX } from '@tabler/icons-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IconEye, IconX } from '@tabler/icons-react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { cn } from '@/lib/cn'
 import { SONIOX_API_BASE } from '@/lib/const'
 
 import ContextSettings, { buildTranscriptionContext } from '@/components/ContextSettings'
+import { FileDropZone } from '@/components/FileDropZone'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
 import { ModelSelector } from '@/components/ModelSelector'
 import TranscriptionList from '@/components/TranscriptionList'
@@ -54,9 +54,7 @@ export default function GenerateSubtitles() {
   const s3Ready = useSettings(isS3Configured)
   const [useExternalStorage, setUseExternalStorage] = useState(true)
   const [file, setFile] = useState<File | null>(null)
-  const [dragOver, setDragOver] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
 
   const localMediaUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => {
@@ -66,20 +64,6 @@ export default function GenerateSubtitles() {
   }, [localMediaUrl])
 
   const busy = step === 'uploading' || step === 'transcribing'
-
-  const handleFiles = useCallback((files: FileList | null) => {
-    if (!files?.length) return
-    setFile(files[0])
-  }, [])
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault()
-      setDragOver(false)
-      handleFiles(e.dataTransfer.files)
-    },
-    [handleFiles]
-  )
 
   const handleGenerate = async () => {
     if (!file) return
@@ -152,43 +136,14 @@ export default function GenerateSubtitles() {
         />
       )}
 
-      {/* File picker */}
       {step === 'idle' && (
-        <div>
-          <input
-            ref={inputRef}
-            type='file'
-            accept={ACCEPTED_AUDIO_FORMATS}
-            className='hidden'
-            onChange={e => handleFiles(e.target.files)}
-          />
-
-          <button
-            type='button'
-            onClick={() => inputRef.current?.click()}
-            onDragOver={e => {
-              e.preventDefault()
-              setDragOver(true)
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            className={cn(
-              'flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 transition-colors',
-              dragOver ? 'border-blue-400 bg-blue-50' : 'border-zinc-300 hover:border-zinc-400'
-            )}
-          >
-            <IconUpload className='size-8 text-zinc-400' />
-            {file ? (
-              <p className='text-sm text-zinc-700'>
-                <span className='font-medium'>{file.name}</span>{' '}
-                <span className='text-zinc-400'>({(file.size / 1_048_576).toFixed(1)} MB)</span>
-              </p>
-            ) : (
-              <p className='text-sm text-zinc-500'>Drop an audio file here, or click to browse</p>
-            )}
-            <p className='text-xs text-zinc-400'>Supported: AAC, AIFF, FLAC, MP3, OGG, WAV, WebM, M4A, MP4</p>
-          </button>
-        </div>
+        <FileDropZone
+          accept={ACCEPTED_AUDIO_FORMATS}
+          file={file}
+          onFileSelect={setFile}
+          description='Drop an audio file here, or click to browse'
+          hint='Supported: AAC, AIFF, FLAC, MP3, OGG, WAV, WebM, M4A, MP4'
+        />
       )}
 
       {/* Actions */}
