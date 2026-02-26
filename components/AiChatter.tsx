@@ -119,19 +119,19 @@ export default function AiChatter() {
   if (activeTab !== 'ai-chatter') return null
 
   return (
-    <div className='flex w-full flex-col gap-6 pt-4'>
-      {!loginSyncToken && (
-        <Alert tint='warning' label='Login Sync Token required'>
-          <p className='text-sm'>
-            Please set a Login Sync Token in the <strong>General</strong> tab to send chat messages.
-          </p>
-        </Alert>
-      )}
-
+    <div className='space-y-3 pt-4'>
       {!aiChatterLlmApiKey && (
         <Alert tint='warning' label='LLM API Key required'>
           <p className='text-sm'>
             Please set an LLM API Key in the <strong>General</strong> tab to use AI Chatter.
+          </p>
+        </Alert>
+      )}
+
+      {!loginSyncToken && (
+        <Alert tint='warning' label='Login Sync Token required'>
+          <p className='text-sm'>
+            Please set a Login Sync Token in the <strong>General</strong> tab to send chat messages.
           </p>
         </Alert>
       )}
