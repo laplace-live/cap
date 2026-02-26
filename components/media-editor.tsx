@@ -15,9 +15,9 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useSettings } from '@/hooks/useSettings'
 
-import { AudioPlayer } from '@/components/AudioPlayer'
-import { ClipDownload } from '@/components/ClipDownload'
-import { LocalMediaPicker } from '@/components/LocalMediaPicker'
+import { AudioPlayer } from '@/components/audio-player'
+import { ClipDownload } from '@/components/clip-download'
+import { LocalMediaPicker } from '@/components/local-media-picker'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,

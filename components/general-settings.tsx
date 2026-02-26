@@ -5,8 +5,8 @@ import { useState } from 'react'
 
 import { isS3Configured, useSettings } from '@/hooks/useSettings'
 
-import { LoginSyncTokenInput } from '@/components/LoginSyncTokenInput'
-import { ModelSelector } from '@/components/ModelSelector'
+import { LoginSyncTokenInput } from '@/components/login-sync-token-input'
+import { ModelSelector } from '@/components/model-selector'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'

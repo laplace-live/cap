@@ -2,10 +2,10 @@
 
 import { useSettings } from '@/hooks/useSettings'
 
-import AiChatter from '@/components/AiChatter'
-import GeneralSettings from '@/components/GeneralSettings'
-import GenerateSubtitles from '@/components/GenerateSubtitles'
-import SpeechToText from '@/components/SpeechToText'
+import AiChatter from '@/components/ai-chatter'
+import GeneralSettings from '@/components/general-settings'
+import GenerateSubtitles from '@/components/generate-subtitles'
+import SpeechToText from '@/components/speech-to-text'
 import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'

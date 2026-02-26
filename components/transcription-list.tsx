@@ -11,7 +11,7 @@ import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } fro
 import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 
-import MediaEditor from '@/components/MediaEditor'
+import MediaEditor from '@/components/media-editor'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,

@@ -7,7 +7,7 @@ import { type AiChatterLogEntry, useAiChatter } from '@/hooks/useAiChatter'
 import { useSettings } from '@/hooks/useSettings'
 import { useViewerChat } from '@/hooks/useViewerChat'
 
-import { RoomSelect } from '@/components/RoomSelect'
+import { RoomSelect } from '@/components/room-select'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,

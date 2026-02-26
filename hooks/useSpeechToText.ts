@@ -8,7 +8,7 @@ import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptStore } from '@/hooks/useTranscriptStore'
 
-import { buildTranscriptionContext } from '@/components/ContextSettings'
+import { buildTranscriptionContext } from '@/components/context-settings'
 
 // ---------------------------------------------------------------------------
 // Types
