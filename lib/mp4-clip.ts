@@ -138,6 +138,31 @@ export async function extractMp4Clip(
     throw new Error('No media samples found in the specified time range.')
   }
 
+  // Align track start times for A/V sync: the video track snaps back to its
+  // preceding keyframe (potentially seconds before startSec) while audio
+  // starts right at startSec. Extend audio backward to the earliest start
+  // across tracks so both cover the same span and rebase cleanly to DTS=0.
+  let refTimeSec = Number.POSITIVE_INFINITY
+  for (const { trackInfo, samples } of trackWork) {
+    const t = samples[0].dts / trackInfo.timescale
+    if (t < refTimeSec) refTimeSec = t
+  }
+  for (const tw of trackWork) {
+    if (tw.trackInfo.type !== 'audio') continue
+    const ts = tw.trackInfo.timescale
+    if (tw.samples[0].dts / ts <= refTimeSec) continue
+    const allSamples = tw.trak.samples
+    const firstIdx = allSamples.indexOf(tw.samples[0])
+    if (firstIdx <= 0) continue
+    const prepend: Sample[] = []
+    for (let i = firstIdx - 1; i >= 0; i--) {
+      prepend.push(allSamples[i])
+      if (allSamples[i].dts / ts <= refTimeSec) break
+    }
+    prepend.reverse()
+    tw.samples = [...prepend, ...tw.samples]
+  }
+
   onProgress?.(0.2)
 
   // --- Phase 3: download only the byte range that covers the needed samples ---
