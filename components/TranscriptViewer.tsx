@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
+import { formatTimestamp } from '@/lib/time'
 
 import { AudioPlayer } from '@/components/AudioPlayer'
 import { LocalMediaPicker } from '@/components/LocalMediaPicker'
@@ -73,14 +74,6 @@ function getSpeakerColorIndex(speaker: string): number {
   return 0
 }
 
-function formatTimestamp(ms: number, showHours: boolean): string {
-  const totalSec = Math.floor(ms / 1000)
-  const h = Math.floor(totalSec / 3600)
-  const m = Math.floor((totalSec % 3600) / 60)
-  const s = totalSec % 60
-  if (showHours) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  return `${m}:${String(s).padStart(2, '0')}`
-}
 
 const SENTENCE_END = /[.?!。？！]\s*$/
 const STARTS_WITH_PUNCT = /^\s*[.?!。？！，、；：,;:…—·]/
