@@ -4,16 +4,16 @@ overview: Add a client-side MP4 clip extraction feature to TranscriptViewer, all
 todos:
   - id: install-mp4box
     content: Install mp4box npm package and verify types
-    status: pending
+    status: completed
   - id: mp4-clip-util
     content: Create lib/mp4-clip.ts with extractMP4Clip() function using mp4box.js to parse, extract samples, and remux
-    status: pending
+    status: completed
   - id: clip-download-hook
     content: Create hooks/useClipDownload.ts wrapping the extraction utility with state management and progress
-    status: pending
+    status: completed
   - id: viewer-clip-ui
     content: Update TranscriptViewer with clip mode toggle, segment range selection, visual indicators, and download button
-    status: pending
+    status: completed
 isProject: false
 ---
 

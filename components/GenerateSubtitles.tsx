@@ -214,6 +214,7 @@ export default function GenerateSubtitles() {
           filename={file?.name ?? 'transcript'}
           audioUrl={audioUrl}
           localMediaUrl={localMediaUrl}
+          localMediaFile={file}
           open={viewerOpen}
           onOpenChange={setViewerOpen}
         />

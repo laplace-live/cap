@@ -1,12 +1,13 @@
 'use client'
 
-import { IconDownload, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
+import { IconDownload, IconScissors, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
 import { cn } from '@/lib/cn'
-import { downloadBlob } from '@/lib/download'
-import { formatTimestamp } from '@/lib/time'
+import { downloadBlob, downloadBlobData } from '@/lib/download'
+import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
+import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -24,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import {
   InputGroup,
   InputGroupAddon,
@@ -459,6 +461,7 @@ type TranscriptViewerProps = {
   filename: string
   audioUrl?: string | null
   localMediaUrl?: string | null
+  localMediaFile?: File | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -468,6 +471,7 @@ export default function TranscriptViewer({
   filename,
   audioUrl,
   localMediaUrl,
+  localMediaFile,
   open,
   onOpenChange,
 }: TranscriptViewerProps) {
@@ -481,7 +485,12 @@ export default function TranscriptViewer({
     setAudioEl(el)
   }, [])
 
-  const { effectiveAudioUrl, hasManualMedia, loadFile, clearFile } = useLocalMedia(audioUrl, localMediaUrl)
+  console.log(`localMediaFile`, localMediaFile)
+
+  const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
+    audioUrl,
+    localMediaUrl
+  )
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
@@ -602,6 +611,54 @@ export default function TranscriptViewer({
     downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
   }
 
+  // --- Clip download ---
+  const [clipStart, setClipStart] = useState('')
+  const [clipEnd, setClipEnd] = useState('')
+  const [clipProgress, setClipProgress] = useState<number | null>(null)
+  const [clipError, setClipError] = useState<string | null>(null)
+
+  const clipSource = useMemo<ClipSource | null>(() => {
+    if (manualMediaFile) return { type: 'local', file: manualMediaFile }
+    if (localMediaFile) return { type: 'local', file: localMediaFile }
+    if (audioUrl) return { type: 'remote', url: audioUrl }
+    return null
+  }, [manualMediaFile, localMediaFile, audioUrl])
+
+  const totalDurationSec = useMemo(() => {
+    const last = transcript.tokens.at(-1)
+    return last ? last.end_ms / 1000 : 0
+  }, [transcript.tokens])
+
+  const handleClipDownload = useCallback(async () => {
+    if (!clipSource) return
+
+    const startSec = clipStart.trim() ? parseTimeInput(clipStart) : 0
+    const endSec = clipEnd.trim() ? parseTimeInput(clipEnd) : totalDurationSec
+
+    if (startSec === null || endSec === null || endSec <= startSec) {
+      setClipError('Invalid time range. End must be after start.')
+      return
+    }
+    if (startSec < 0) {
+      setClipError('Start time cannot be negative.')
+      return
+    }
+
+    setClipError(null)
+    setClipProgress(0)
+
+    try {
+      const blob = await extractMp4Clip(clipSource, startSec, endSec, setClipProgress)
+      const startTag = (clipStart || '0').replace(/:/g, '')
+      const endTag = (clipEnd || String(Math.round(totalDurationSec))).replace(/:/g, '')
+      downloadBlobData(blob, `${baseName}_clip_${startTag}-${endTag}.mp4`)
+    } catch (err) {
+      setClipError(err instanceof Error ? err.message : 'Clip extraction failed.')
+    } finally {
+      setClipProgress(null)
+    }
+  }, [clipSource, clipStart, clipEnd, totalDurationSec, baseName])
+
   const isFiltering = debouncedQuery.trim().length > 0
 
   return (
@@ -629,6 +686,77 @@ export default function TranscriptViewer({
                   Audio
                 </a>
               </Button>
+            )}
+
+            {clipSource && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant='ghost' size='sm'>
+                    <IconScissors />
+                    Clip
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className='w-72' align='start'>
+                  <div className='space-y-3'>
+                    <p className='font-medium text-sm'>Download Video Clip</p>
+                    <div className='flex items-center gap-2'>
+                      <div className='flex-1'>
+                        <label htmlFor='clip-start' className='mb-1 block text-fg/60 text-xs'>
+                          Start
+                        </label>
+                        <Input
+                          id='clip-start'
+                          inputSize='sm'
+                          value={clipStart}
+                          onChange={e => {
+                            setClipStart(e.target.value)
+                            setClipError(null)
+                          }}
+                          placeholder='0:00'
+                        />
+                      </div>
+                      <span className='mt-4 text-fg/40'>–</span>
+                      <div className='flex-1'>
+                        <label htmlFor='clip-end' className='mb-1 block text-fg/60 text-xs'>
+                          End
+                        </label>
+                        <Input
+                          id='clip-end'
+                          inputSize='sm'
+                          value={clipEnd}
+                          onChange={e => {
+                            setClipEnd(e.target.value)
+                            setClipError(null)
+                          }}
+                          placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
+                        />
+                      </div>
+                    </div>
+
+                    {clipError && <p className='text-red-500 text-xs'>{clipError}</p>}
+
+                    {clipProgress !== null && (
+                      <div className='h-1.5 w-full overflow-hidden rounded-full bg-fg/10'>
+                        <div
+                          className='h-full rounded-full bg-ac transition-all duration-300'
+                          style={{ width: `${Math.round(clipProgress * 100)}%` }}
+                        />
+                      </div>
+                    )}
+
+                    <Button size='sm' className='w-full' onClick={handleClipDownload} disabled={clipProgress !== null}>
+                      {clipProgress !== null ? (
+                        `Processing… ${Math.round(clipProgress * 100)}%`
+                      ) : (
+                        <>
+                          <IconDownload />
+                          Download Clip
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
 
             <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />

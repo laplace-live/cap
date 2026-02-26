@@ -28,3 +28,23 @@ export function formatDuration(ms: number): string {
   const s = totalSec % 60
   return m > 0 ? `${m}m ${s}s` : `${s}s`
 }
+
+/**
+ * Parse a time string like "m:ss", "h:mm:ss", or raw seconds into total seconds.
+ * Supports decimal seconds (e.g., "1:30.5" → 90.5).
+ * Returns null for invalid input.
+ */
+export function parseTimeInput(input: string): number | null {
+  const trimmed = input.trim()
+  if (!trimmed) return null
+
+  const parts = trimmed.split(':')
+  if (parts.length === 0 || parts.length > 3) return null
+
+  const nums = parts.map(Number)
+  if (nums.some(n => !Number.isFinite(n) || n < 0)) return null
+
+  if (parts.length === 3) return nums[0] * 3600 + nums[1] * 60 + nums[2]
+  if (parts.length === 2) return nums[0] * 60 + nums[1]
+  return nums[0]
+}
