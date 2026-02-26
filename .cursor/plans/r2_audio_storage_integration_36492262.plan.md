@@ -1,6 +1,6 @@
 ---
 name: S3 Audio Storage Integration
-overview: Add S3-compatible object storage as an optional audio storage layer. When configured, files are uploaded to the user's bucket first, then the public URL is passed to Soniox via `audio_url` (instead of `file_id`). This enables audio playback in the transcript viewer. Works with any S3-compatible provider (Cloudflare R2, AWS S3, MinIO, Backblaze B2, DigitalOcean Spaces, etc.).
+overview: Add S3-compatible object storage as an optional audio storage layer. When configured, files are uploaded to the user's bucket first, then the public URL is passed to Soniox via `audio_url` (instead of `file_id`). This enables audio playback in the media editor. Works with any S3-compatible provider (Cloudflare R2, AWS S3, MinIO, Backblaze B2, DigitalOcean Spaces, etc.).
 todos:
   - id: settings-store
     content: Add 5 S3 fields (s3Endpoint, s3AccessKeyId, s3SecretAccessKey, s3BucketName, s3PublicUrl) to useSettings.ts
@@ -18,10 +18,10 @@ todos:
     content: "Modify useAsyncTranscription.ts start() to branch: S3 configured -> upload to S3 + use audio_url; otherwise keep current file_id flow"
     status: completed
   - id: audio-playback
-    content: Add audio player and click-to-seek to TranscriptViewer.tsx when audioUrl is provided
+    content: Add audio player and click-to-seek to MediaEditor.tsx when audioUrl is provided
     status: completed
   - id: pass-audio-url
-    content: Pass audio_url from Transcription data through TranscriptionList and GenerateSubtitles to TranscriptViewer
+    content: Pass audio_url from Transcription data through TranscriptionList and GenerateSubtitles to MediaEditor
     status: completed
 isProject: false
 ---
@@ -70,7 +70,7 @@ All default to `''`. A helper `isS3Configured` can be derived: all 5 fields non-
 
 **File:** [components/GeneralSettings.tsx](components/GeneralSettings.tsx)
 
-Add a new **"S3-Compatible Storage"** section below the existing "Soniox Settings" section with inputs for the 5 fields. The Access Key ID and Secret Access Key should use password-style inputs (matching the existing `sonioxApiKey` pattern). Include a note that this is optional and enables audio playback in the transcript viewer.
+Add a new **"S3-Compatible Storage"** section below the existing "Soniox Settings" section with inputs for the 5 fields. The Access Key ID and Secret Access Key should use password-style inputs (matching the existing `sonioxApiKey` pattern). Include a note that this is optional and enables audio playback in the media editor.
 
 ---
 
@@ -112,9 +112,9 @@ The `start()` function needs S3 settings passed in (or read from useSettings). T
 
 ---
 
-## 6. Add audio playback to TranscriptViewer
+## 6. Add audio playback to MediaEditor
 
-**File:** [components/TranscriptViewer.tsx](components/TranscriptViewer.tsx)
+**File:** [components/MediaEditor.tsx](components/MediaEditor.tsx)
 
 - Add an `audioUrl` prop (optional `string | null`)
 - When provided, render an `<audio>` element with controls in the toolbar area (between download buttons and settings dropdown)
@@ -127,8 +127,8 @@ The `start()` function needs S3 settings passed in (or read from useSettings). T
 
 **File:** [components/TranscriptionList.tsx](components/TranscriptionList.tsx)
 
-The `Transcription` object from Soniox already contains `audio_url`. When opening the viewer for a past transcription, pass `audio_url` through to `TranscriptViewer`.
+The `Transcription` object from Soniox already contains `audio_url`. When opening the viewer for a past transcription, pass `audio_url` through to `MediaEditor`.
 
 **File:** [components/GenerateSubtitles.tsx](components/GenerateSubtitles.tsx)
 
-Similarly, when viewing the just-completed transcription, pass the `audio_url` (from the transcription job metadata) to `TranscriptViewer`.
+Similarly, when viewing the just-completed transcription, pass the `audio_url` (from the transcription job metadata) to `MediaEditor`.

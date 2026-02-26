@@ -12,9 +12,9 @@ import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 import ContextSettings, { buildTranscriptionContext } from '@/components/ContextSettings'
 import { FileDropZone } from '@/components/FileDropZone'
 import LanguageHintsDropdown from '@/components/LanguageHintsDropdown'
+import MediaEditor from '@/components/MediaEditor'
 import { ModelSelector } from '@/components/ModelSelector'
 import TranscriptionList from '@/components/TranscriptionList'
-import TranscriptViewer from '@/components/TranscriptViewer'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -209,7 +209,7 @@ export default function GenerateSubtitles() {
       )}
 
       {transcript && (
-        <TranscriptViewer
+        <MediaEditor
           transcript={transcript}
           filename={file?.name ?? 'transcript'}
           audioUrl={audioUrl}

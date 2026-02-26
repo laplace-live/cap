@@ -4,9 +4,10 @@ import { IconDownload, IconSearch, IconSettings, IconX } from '@tabler/icons-rea
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
+import type { ClipSource } from '@/lib/mp4-clip'
+
 import { cn } from '@/lib/cn'
 import { downloadBlob } from '@/lib/download'
-import type { ClipSource } from '@/lib/mp4-clip'
 import { formatTimestamp } from '@/lib/time'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
@@ -456,7 +457,7 @@ function SpeakerLabel({
   )
 }
 
-type TranscriptViewerProps = {
+type MediaEditorProps = {
   transcript: TranscriptResult
   filename: string
   audioUrl?: string | null
@@ -466,7 +467,7 @@ type TranscriptViewerProps = {
   onOpenChange: (open: boolean) => void
 }
 
-export default function TranscriptViewer({
+export default function MediaEditor({
   transcript,
   filename,
   audioUrl,
@@ -474,7 +475,7 @@ export default function TranscriptViewer({
   localMediaFile,
   open,
   onOpenChange,
-}: TranscriptViewerProps) {
+}: MediaEditorProps) {
   const baseName = filename.replace(/\.[^.]+$/, '')
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
@@ -628,7 +629,7 @@ export default function TranscriptViewer({
       <SheetContent className='flex w-full max-w-2xl flex-col gap-0'>
         <SheetHeader>
           <SheetTitle className='truncate pr-8'>{filename}</SheetTitle>
-          <SheetDescription className='sr-only'>Transcription viewer for {filename}</SheetDescription>
+          <SheetDescription className='sr-only'>Media editor for {filename}</SheetDescription>
         </SheetHeader>
 
         <div className='mb-4 space-y-2'>

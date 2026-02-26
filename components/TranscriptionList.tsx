@@ -11,7 +11,7 @@ import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } fro
 import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 
-import TranscriptViewer from '@/components/TranscriptViewer'
+import MediaEditor from '@/components/MediaEditor'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -177,7 +177,7 @@ export default function TranscriptionList() {
       )}
 
       {viewingTranscript && (
-        <TranscriptViewer
+        <MediaEditor
           transcript={viewingTranscript.data}
           filename={viewingTranscript.filename}
           audioUrl={viewingTranscript.audioUrl}

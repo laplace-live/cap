@@ -1,6 +1,6 @@
 ---
 name: MP4 Clip Download Feature
-overview: Add a client-side MP4 clip extraction feature to TranscriptViewer, allowing users to select a time range from transcript segments and download just that portion of the video as an MP4 file using mp4box.js for parsing and remuxing.
+overview: Add a client-side MP4 clip extraction feature to MediaEditor, allowing users to select a time range from transcript segments and download just that portion of the video as an MP4 file using mp4box.js for parsing and remuxing.
 todos:
   - id: install-mp4box
     content: Install mp4box npm package and verify types
@@ -12,7 +12,7 @@ todos:
     content: Create hooks/useClipDownload.ts wrapping the extraction utility with state management and progress
     status: completed
   - id: viewer-clip-ui
-    content: Update TranscriptViewer with clip mode toggle, segment range selection, visual indicators, and download button
+    content: Update MediaEditor with clip mode toggle, segment range selection, visual indicators, and download button
     status: completed
 isProject: false
 ---
@@ -23,7 +23,7 @@ isProject: false
 
 ```mermaid
 flowchart LR
-    subgraph ui [TranscriptViewer UI]
+    subgraph ui [MediaEditor UI]
         SegClick["Segment clicks\n(start/end range)"]
         DownloadBtn[Download Clip button]
     end
@@ -93,7 +93,7 @@ export function useClipDownload() {
 - `download(filename)` calls `downloadBlob()` from [lib/download.ts](lib/download.ts) with the result blob
 - Cleans up blob URLs on unmount or reset
 
-## 4. Update `components/TranscriptViewer.tsx`
+## 4. Update `components/MediaEditor.tsx`
 
 ### Clip selection state
 
@@ -111,7 +111,7 @@ Add to the component:
 
 ### Toolbar additions
 
-Add to the existing button row (lines 616-655 of [TranscriptViewer.tsx](components/TranscriptViewer.tsx)):
+Add to the existing button row (lines 616-655 of [MediaEditor.tsx](components/MediaEditor.tsx)):
 
 - Scissors toggle button (`IconScissors` from tabler) to enter/exit clip mode
 - When a range is selected, show a "Download Clip" button with the time range label (e.g., "00:30 - 01:15")
