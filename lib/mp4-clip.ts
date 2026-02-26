@@ -106,6 +106,30 @@ export async function extractMp4Clip(
   type TrackWork = { trackInfo: Track; trak: (typeof moov.traks)[number]; samples: Sample[] }
   const trackWork: TrackWork[] = []
 
+  // All tracks must start from the same point in the original timeline so
+  // DTS=0 represents the same moment for every track. Without this, video
+  // snaps back to a keyframe (potentially seconds before startSec) while
+  // audio starts right at startSec — causing desync in players that ignore
+  // edit lists (Chrome, Firefox).
+  let anchorTimeSec = startSec
+  for (const trak of moov.traks) {
+    const trackId = trak.tkhd.track_id
+    const trackInfo = info.tracks.find(t => t.id === trackId)
+    if (!trackInfo || trackInfo.type !== 'video') continue
+
+    const allSamples = trak.samples
+    if (allSamples.length === 0) continue
+
+    const ts = trackInfo.timescale
+    let keyframeIdx = 0
+    for (let i = 0; i < allSamples.length; i++) {
+      if (allSamples[i].dts / ts > startSec) break
+      if (allSamples[i].is_sync) keyframeIdx = i
+    }
+    anchorTimeSec = allSamples[keyframeIdx].dts / ts
+    break
+  }
+
   for (const trak of moov.traks) {
     const trackId = trak.tkhd.track_id
     const trackInfo = info.tracks.find(t => t.id === trackId)
@@ -116,14 +140,12 @@ export async function extractMp4Clip(
 
     const ts = trackInfo.timescale
 
-    // Walk forward to find the last sync sample (keyframe) at or before startSec
     let startIdx = 0
     for (let i = 0; i < allSamples.length; i++) {
-      if (allSamples[i].dts / ts > startSec) break
+      if (allSamples[i].dts / ts > anchorTimeSec) break
       if (allSamples[i].is_sync) startIdx = i
     }
 
-    // Collect until we pass endSec (with a small DTS buffer for B‑frame reorder)
     const selected: Sample[] = []
     for (let i = startIdx; i < allSamples.length; i++) {
       if (allSamples[i].dts / ts > endSec + 1) break
