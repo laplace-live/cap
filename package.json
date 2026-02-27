@@ -9,8 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.997.0",
-    "@aws-sdk/lib-storage": "^3.997.0",
+    "@aws-sdk/client-s3": "^3.999.0",
+    "@aws-sdk/lib-storage": "^3.999.0",
     "@laplace.live/event-bridge-sdk": "^1.0.7",
     "@soniox/react": "^1.0.2",
     "@tabler/icons-react": "^3.37.1",
@@ -33,7 +33,7 @@
     "@biomejs/biome": "^2.4.4",
     "@laplace.live/internal": "^1.2.42",
     "@tailwindcss/postcss": "^4.2.1",
-    "@types/node": "^20.19.33",
+    "@types/node": "^20.19.35",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.3",
