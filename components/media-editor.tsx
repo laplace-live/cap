@@ -643,6 +643,7 @@ export default function MediaEditor({
 
   const [clips, setClips] = useState<Clip[]>([])
   const exportAllClipsRef = useRef<(() => void) | null>(null)
+  const [isExportingClips, setIsExportingClips] = useState(false)
 
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
@@ -751,14 +752,10 @@ export default function MediaEditor({
                   </MenubarItem>
                 </>
               )}
-              {clips.length > 0 && clipSource && (
-                <>
-                  <MenubarSeparator />
-                  <MenubarItem onClick={() => exportAllClipsRef.current?.()}>
-                    Export All Clips ({clips.length})
-                  </MenubarItem>
-                </>
-              )}
+              <MenubarSeparator />
+              <MenubarItem disabled={isExportingClips || !clipSource || clips.length === 0} onClick={() => exportAllClipsRef.current?.()}>
+                Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
+              </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -898,6 +895,7 @@ export default function MediaEditor({
             baseName={baseName}
             showHours={showHours}
             exportRef={exportAllClipsRef}
+            onExportingChange={setIsExportingClips}
           />
         </ResizablePanel>
       </ResizableGroup>
