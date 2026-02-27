@@ -1,10 +1,20 @@
 'use client'
 
-import { IconLoader2, IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react'
+import {
+  IconCaretLeftFilled,
+  IconCaretRightFilled,
+  IconLoader2,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+} from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
 import { formatTime } from '@/lib/time'
+
+import { Button } from '@/components/ui/button'
+
+import { Input } from './ui/input'
 
 type ClipRange = {
   id: string
@@ -30,9 +40,18 @@ type AudioPlayerProps = {
   audioRef?: (el: HTMLMediaElement | null) => void
   className?: string
   clips?: ClipRange[]
+  /** Frame rate used for frame stepping (default 30) */
+  frameRate?: number
 }
 
-export function AudioPlayer({ src, preload = 'metadata', audioRef, className, clips }: AudioPlayerProps) {
+export function AudioPlayer({
+  src,
+  preload = 'metadata',
+  audioRef,
+  className,
+  clips,
+  frameRate = 30,
+}: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
   const [hasVideo, setHasVideo] = useState(false)
@@ -51,6 +70,9 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className, cl
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [buffered, setBuffered] = useState(0)
+  const [editingFrame, setEditingFrame] = useState(false)
+  const [frameInputValue, setFrameInputValue] = useState('')
+  const frameInputRef = useRef<HTMLInputElement>(null)
   const rafRef = useRef(0)
   const barRef = useRef<HTMLDivElement>(null)
   const draggingRef = useRef(false)
@@ -150,6 +172,43 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className, cl
     else el.pause()
   }
 
+  const stepFrame = (direction: -1 | 1) => {
+    const el = elRef.current
+    if (!el) return
+    if (!el.paused) el.pause()
+    const step = 1 / frameRate
+    const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + direction * step))
+    el.currentTime = newTime
+    setCurrentTime(newTime)
+  }
+
+  const startEditingFrame = () => {
+    const frame = Math.floor(currentTime * frameRate)
+    setFrameInputValue(String(frame))
+    setEditingFrame(true)
+    requestAnimationFrame(() => {
+      frameInputRef.current?.select()
+    })
+  }
+
+  const commitFrameInput = () => {
+    setEditingFrame(false)
+    const el = elRef.current
+    if (!el) return
+    const frame = Number.parseInt(frameInputValue, 10)
+    if (Number.isNaN(frame)) return
+    const maxFrame = Math.floor((el.duration || 0) * frameRate)
+    const clamped = Math.max(0, Math.min(maxFrame, frame))
+    const newTime = clamped / frameRate
+    if (!el.paused) el.pause()
+    el.currentTime = newTime
+    setCurrentTime(newTime)
+  }
+
+  const cancelEditingFrame = () => {
+    setEditingFrame(false)
+  }
+
   const seekFromPointer = (e: React.PointerEvent) => {
     const bar = barRef.current
     const el = elRef.current
@@ -181,6 +240,8 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className, cl
 
   const progress = duration > 0 ? currentTime / duration : 0
   const bufferProgress = duration > 0 ? buffered / duration : 0
+  const currentFrame = Math.floor(currentTime * frameRate)
+  const totalFrames = Math.floor(duration * frameRate)
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -232,11 +293,11 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className, cl
         <div data-slot='audio-player-controls' className='flex items-center justify-center gap-2'>
           <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
 
-          <button
-            type='button'
-            onClick={togglePlay}
-            className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
-          >
+          <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
+            <IconCaretLeftFilled />
+          </Button>
+
+          <Button size='icon-sm' variant='ghost' onClick={togglePlay}>
             {buffering ? (
               <IconLoader2 className='size-4 animate-spin' />
             ) : playing ? (
@@ -244,9 +305,44 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className, cl
             ) : (
               <IconPlayerPlayFilled className='size-4' />
             )}
-          </button>
+          </Button>
+
+          <Button onClick={() => stepFrame(1)} size='icon-sm' variant='ghost' title='Next frame'>
+            <IconCaretRightFilled />
+          </Button>
 
           <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+
+          {hasVideo && (
+            <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>
+              {editingFrame ? (
+                <Input
+                  ref={frameInputRef}
+                  type='text'
+                  inputSize='sm'
+                  inputMode='numeric'
+                  value={frameInputValue}
+                  onChange={e => setFrameInputValue(e.target.value)}
+                  onBlur={commitFrameInput}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') commitFrameInput()
+                    if (e.key === 'Escape') cancelEditingFrame()
+                  }}
+                  className='h-5 w-20 text-right font-mono'
+                />
+              ) : (
+                <button
+                  type='button'
+                  onClick={startEditingFrame}
+                  className='cursor-pointer hover:text-ac'
+                  title='Click to jump to frame'
+                >
+                  {currentFrame}
+                </button>
+              )}{' '}
+              / {totalFrames}f
+            </span>
+          )}
         </div>
       </div>
     </div>
