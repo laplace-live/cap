@@ -2,6 +2,7 @@
 
 import { IconSearch, IconX } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useDefaultLayout } from 'react-resizable-panels'
 
 import type { ClipSource } from '@/lib/mp4-clip'
 
@@ -433,6 +434,11 @@ export default function MediaEditor({
   const followActive = useSettings(s => s.transcriptFollowActive)
   const setFollowActive = useSettings(s => s.setTranscriptFollowActive)
 
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: 'media-editor-layout',
+    storage: typeof window !== 'undefined' ? localStorage : undefined,
+  })
+
   const seekTo = useCallback((ms: number) => {
     const el = audioElRef.current
     if (!el) return
@@ -690,9 +696,9 @@ export default function MediaEditor({
         </Button>
       </header>
 
-      <ResizableGroup>
+      <ResizableGroup defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         {/* Left: Media + Toolbar */}
-        <ResizablePanel defaultSize={35} minSize={20} className='overflow-y-auto p-4'>
+        <ResizablePanel id='media' defaultSize={50} minSize={20} className='overflow-y-auto p-4'>
           {effectiveAudioUrl ? (
             <>
               {/* Audio/Video player */}
@@ -724,7 +730,7 @@ export default function MediaEditor({
         <ResizableSeparator />
 
         {/* Middle: Search + Transcript */}
-        <ResizablePanel defaultSize={40} minSize={20} className='flex flex-col overflow-hidden'>
+        <ResizablePanel id='transcript' defaultSize={25} minSize={15} className='flex flex-col overflow-hidden'>
           {/* Search */}
           {segments.length > 0 && (
             <div className='shrink-0 border-fg/10 border-b p-4'>
@@ -808,7 +814,7 @@ export default function MediaEditor({
         <ResizableSeparator withHandle />
 
         {/* Right: Clips Manager */}
-        <ResizablePanel defaultSize={25} minSize={15} className='flex flex-col overflow-hidden'>
+        <ResizablePanel id='clips' defaultSize={25} minSize={15} className='flex flex-col overflow-hidden'>
           <ClipsManager
             clips={clips}
             onClipsChange={setClips}
