@@ -175,7 +175,7 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
         className={hasVideo ? 'max-h-96 w-full self-center rounded-md object-contain' : 'hidden'}
         onClick={togglePlay}
       />
-      <div className='flex h-8 items-center gap-2'>
+      <div data-slot='audio-player' className='flex h-8 items-center gap-2'>
         <button
           type='button'
           onClick={togglePlay}
@@ -199,15 +199,13 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
         >
-          <div className='relative h-1 w-full overflow-hidden rounded-full bg-fg/10 transition-[height] duration-150 group-hover:h-1.5'>
-            <div
-              className='absolute inset-y-0 left-0 rounded-full bg-fg/20'
-              style={{ width: `${bufferProgress * 100}%` }}
-            />
-            <div className='absolute inset-y-0 left-0 rounded-full bg-ac' style={{ width: `${progress * 100}%` }} />
+          <div className='relative h-6 w-full overflow-hidden bg-fg/10'>
+            <div className='absolute inset-y-0 left-0 bg-fg/20' style={{ width: `${bufferProgress * 100}%` }} />
+            {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
           </div>
           <div
-            className='absolute size-3 -translate-x-1/2 rounded-full bg-ac opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100'
+            data-slot='audio-player-thumb'
+            className='absolute h-8 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
             style={{ left: `${progress * 100}%` }}
           />
         </div>
