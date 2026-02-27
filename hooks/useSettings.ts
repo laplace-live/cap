@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { SONIOX_DEFAULT_ASYNC_MODEL, SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
+import type { ClipStreamMode } from '@/lib/mp4-clip'
 
 export const BG_OPTIONS = [
   { id: 'green', label: 'Green', value: '#00ff00' },
@@ -129,6 +130,8 @@ type CaptionSettingsState = {
   setS3PublicUrl: (url: string) => void
   clipPreciseMode: boolean
   setClipPreciseMode: (enabled: boolean) => void
+  clipStreamMode: ClipStreamMode
+  setClipStreamMode: (mode: ClipStreamMode) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -238,6 +241,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setS3PublicUrl: url => set({ s3PublicUrl: url }),
       clipPreciseMode: false,
       setClipPreciseMode: enabled => set({ clipPreciseMode: enabled }),
+      clipStreamMode: 'both',
+      setClipStreamMode: mode => set({ clipStreamMode: mode }),
     }),
     {
       name: 'caption-settings',

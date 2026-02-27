@@ -14,6 +14,8 @@ import {
 
 export type ClipSource = { type: 'remote'; url: string } | { type: 'local'; file: File }
 
+export type ClipStreamMode = 'both' | 'video' | 'audio'
+
 interface SourceReader {
   readRange(start: number, end: number): Promise<ArrayBuffer>
   totalSize(): Promise<number>
@@ -124,7 +126,8 @@ async function prepareMp4Clip(
   endSec: number,
   onProgress?: (ratio: number) => void,
   signal?: AbortSignal,
-  preciseMode?: boolean
+  preciseMode?: boolean,
+  streamMode: ClipStreamMode = 'both'
 ): Promise<ClipPrepResult> {
   const reader = createReader(source, signal)
   const fileSize = await reader.totalSize()
@@ -175,29 +178,34 @@ async function prepareMp4Clip(
   // snaps back to a keyframe (potentially seconds before startSec) while
   // audio starts right at startSec — causing desync in players that ignore
   // edit lists (Chrome, Firefox).
+  // For audio-only exports, no keyframe snapping is needed.
   let anchorTimeSec = startSec
-  for (const trak of moov.traks) {
-    const trackId = trak.tkhd.track_id
-    const trackInfo = info.tracks.find(t => t.id === trackId)
-    if (!trackInfo || trackInfo.type !== 'video') continue
+  if (streamMode !== 'audio') {
+    for (const trak of moov.traks) {
+      const trackId = trak.tkhd.track_id
+      const trackInfo = info.tracks.find(t => t.id === trackId)
+      if (!trackInfo || trackInfo.type !== 'video') continue
 
-    const allSamples = trak.samples
-    if (allSamples.length === 0) continue
+      const allSamples = trak.samples
+      if (allSamples.length === 0) continue
 
-    const ts = trackInfo.timescale
-    let keyframeIdx = 0
-    for (let i = 0; i < allSamples.length; i++) {
-      if (allSamples[i].dts / ts > startSec) break
-      if (allSamples[i].is_sync) keyframeIdx = i
+      const ts = trackInfo.timescale
+      let keyframeIdx = 0
+      for (let i = 0; i < allSamples.length; i++) {
+        if (allSamples[i].dts / ts > startSec) break
+        if (allSamples[i].is_sync) keyframeIdx = i
+      }
+      anchorTimeSec = allSamples[keyframeIdx].dts / ts
+      break
     }
-    anchorTimeSec = allSamples[keyframeIdx].dts / ts
-    break
   }
 
   for (const trak of moov.traks) {
     const trackId = trak.tkhd.track_id
     const trackInfo = info.tracks.find(t => t.id === trackId)
     if (!trackInfo || (trackInfo.type !== 'video' && trackInfo.type !== 'audio')) continue
+    if (streamMode === 'video' && trackInfo.type !== 'video') continue
+    if (streamMode === 'audio' && trackInfo.type !== 'audio') continue
 
     const allSamples = trak.samples
     if (allSamples.length === 0) continue
@@ -222,6 +230,12 @@ async function prepareMp4Clip(
   }
 
   if (trackWork.length === 0) {
+    if (streamMode === 'video' && !info.tracks.some(t => t.type === 'video')) {
+      throw new Error('No video track found. The source file may be audio-only.')
+    }
+    if (streamMode === 'audio' && !info.tracks.some(t => t.type === 'audio')) {
+      throw new Error('No audio track found. The source file may be video-only.')
+    }
     throw new Error('No media samples found in the specified time range.')
   }
 
@@ -337,7 +351,8 @@ export async function extractMp4Clip(
   endSec: number,
   onProgress?: (ratio: number) => void,
   signal?: AbortSignal,
-  preciseMode?: boolean
+  preciseMode?: boolean,
+  streamMode: ClipStreamMode = 'both'
 ): Promise<Blob> {
   const { reader, output, trackBatches } = await prepareMp4Clip(
     source,
@@ -345,7 +360,8 @@ export async function extractMp4Clip(
     endSec,
     onProgress,
     signal,
-    preciseMode
+    preciseMode,
+    streamMode
   )
 
   // --- Phase 3: download only the byte range that covers the needed samples ---
@@ -418,7 +434,7 @@ export async function extractMp4Clip(
 
   onProgress?.(1)
 
-  return new Blob([result], { type: 'video/mp4' })
+  return new Blob([result], { type: streamMode === 'audio' ? 'audio/mp4' : 'video/mp4' })
 }
 
 /**
@@ -436,7 +452,8 @@ export async function extractMp4ClipToStream(
   writable: FileSystemWritableFileStream,
   onProgress?: (ratio: number) => void,
   signal?: AbortSignal,
-  preciseMode?: boolean
+  preciseMode?: boolean,
+  streamMode: ClipStreamMode = 'both'
 ): Promise<void> {
   try {
     const { reader, output, trackBatches } = await prepareMp4Clip(
@@ -445,7 +462,8 @@ export async function extractMp4ClipToStream(
       endSec,
       onProgress,
       signal,
-      preciseMode
+      preciseMode,
+      streamMode
     )
 
     for (const box of output.boxes) {

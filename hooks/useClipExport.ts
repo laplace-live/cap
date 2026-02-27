@@ -63,6 +63,7 @@ export function useClipExport(opts: {
 }) {
   const { clipSource, clips, baseName, showHours, totalDurationSec, mediaFileName, onExportingChange } = opts
   const clipPreciseMode = useSettings(s => s.clipPreciseMode)
+  const clipStreamMode = useSettings(s => s.clipStreamMode)
 
   const [exportState, setExportState] = useState<ExportState | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -73,9 +74,10 @@ export function useClipExport(opts: {
     (clip: Clip, index: number) => {
       const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
       const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.mp4`
+      const ext = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
+      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.${ext}`
     },
-    [baseName, showHours]
+    [baseName, showHours, clipStreamMode]
   )
 
   const exportClipStreaming = useCallback(
@@ -95,10 +97,11 @@ export function useClipExport(opts: {
         writable,
         ratio => setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null)),
         signal,
-        clipPreciseMode
+        clipPreciseMode,
+        clipStreamMode
       )
     },
-    [clipPreciseMode]
+    [clipPreciseMode, clipStreamMode]
   )
 
   const exportClipInMemory = useCallback(
@@ -125,12 +128,13 @@ export function useClipExport(opts: {
         clip.endSec,
         ratio => setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null)),
         signal,
-        clipPreciseMode
+        clipPreciseMode,
+        clipStreamMode
       )
       downloadBlobData(blob, filename)
       return true
     },
-    [totalDurationSec, clipPreciseMode]
+    [totalDurationSec, clipPreciseMode, clipStreamMode]
   )
 
   const withExportLifecycle = useCallback(
