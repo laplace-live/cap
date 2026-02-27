@@ -979,7 +979,12 @@ export default function MediaEditor({
               : 'None'}
         </span>
         {mediaFrameRate !== null && <span>Framerate: {mediaFrameRate} fps</span>}
-        {clips.length > 0 && <span>Clips: {nf.format(clips.length)}</span>}
+        {clips.length > 0 && (
+          <span>
+            Clips: {nf.format(clips.length)} — Total:{' '}
+            {formatTimestamp(clips.reduce((sum, c) => sum + (c.endSec - c.startSec), 0) * 1000, showHours)}
+          </span>
+        )}
       </footer>
     </div>
   )
