@@ -4,6 +4,7 @@ import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash } from '@tabler
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
+import { type Clip, db } from '@/lib/db'
 import { downloadBlob, downloadBlobData } from '@/lib/download'
 import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
@@ -12,24 +13,28 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Timestamp } from '@/components/ui/timestamp'
 
-export type Clip = {
-  id: string
-  name: string
-  startSec: number
-  endSec: number
-}
-
 type ClipsManagerProps = {
+  /** Clip list for the current media source, provided by the parent's `useLiveQuery`. */
   clips: Clip[]
-  onClipsChange: (clips: Clip[]) => void
+  /** IndexedDB key identifying the media source. `null` when no media is loaded. */
+  sourceKey: string | null
+  /** Remote URL or local File to extract clip data from. */
   clipSource: ClipSource | null
+  /** The active `<audio>`/`<video>` element used for playhead position and seeking. */
   audioEl: HTMLMediaElement | null
+  /** Total duration of the loaded media in seconds. */
   totalDurationSec: number
+  /** Original filename of the media (used in LosslessCut project export). */
   mediaFileName: string
+  /** Filename without extension, used as a prefix for exported clip filenames. */
   baseName: string
+  /** Whether to display timestamps with an hours component. */
   showHours: boolean
+  /** Ref that the parent can call to trigger "Export All Clips". */
   exportRef?: RefObject<(() => void) | null>
+  /** Ref that the parent can call to trigger "Export LosslessCut Project". */
   exportLosslessCutRef?: RefObject<(() => void) | null>
+  /** Callback fired when the export-all operation starts or finishes. */
   onExportingChange?: (exporting: boolean) => void
 }
 
@@ -46,7 +51,7 @@ const CLIP_COLORS = [
 
 export function ClipsManager({
   clips,
-  onClipsChange,
+  sourceKey,
   clipSource,
   audioEl,
   totalDurationSec,
@@ -72,29 +77,24 @@ export function ClipsManager({
   const exportingRef = useRef(false)
 
   const addClip = useCallback(() => {
+    if (!sourceKey) return
     const currentTime = audioElRef.current?.currentTime ?? 0
-    const newClip: Clip = {
+    db.clips.add({
       id: crypto.randomUUID(),
+      sourceKey,
       name: `Clip ${clips.length + 1}`,
       startSec: currentTime,
       endSec: totalDurationSec || currentTime + 10,
-    }
-    onClipsChange([...clips, newClip])
-  }, [clips, onClipsChange, totalDurationSec])
+    })
+  }, [clips.length, sourceKey, totalDurationSec])
 
-  const updateClip = useCallback(
-    (id: string, patch: Partial<Omit<Clip, 'id'>>) => {
-      onClipsChange(clips.map(c => (c.id === id ? { ...c, ...patch } : c)))
-    },
-    [clips, onClipsChange]
-  )
+  const updateClip = useCallback((id: string, patch: Partial<Omit<Clip, 'id'>>) => {
+    db.clips.update(id, patch)
+  }, [])
 
-  const removeClip = useCallback(
-    (id: string) => {
-      onClipsChange(clips.filter(c => c.id !== id))
-    },
-    [clips, onClipsChange]
-  )
+  const removeClip = useCallback((id: string) => {
+    db.clips.delete(id)
+  }, [])
 
   const seekTo = useCallback((sec: number) => {
     const el = audioElRef.current

@@ -1,6 +1,7 @@
 'use client'
 
 import { IconSearch, IconX } from '@tabler/icons-react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDefaultLayout } from 'react-resizable-panels'
 
@@ -8,6 +9,7 @@ import type { ClipSource } from '@/lib/mp4-clip'
 
 import { cn } from '@/lib/cn'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
+import { db } from '@/lib/db'
 import { downloadBlob } from '@/lib/download'
 import { nf } from '@/lib/numbers'
 import { parseSRT } from '@/lib/srt'
@@ -20,7 +22,7 @@ import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useSettings } from '@/hooks/useSettings'
 
 import { ClipDownload } from '@/components/clip-download'
-import { type Clip, ClipsManager } from '@/components/clips-manager'
+import { ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
 import { AudioPlayer } from '@/components/media-player'
 import { Button } from '@/components/ui/button'
@@ -562,7 +564,17 @@ export default function MediaEditor({
     return null
   }, [manualMediaFile, localMediaFile, audioUrl])
 
-  const [clips, setClips] = useState<Clip[]>([])
+  const sourceKey = useMemo(() => {
+    if (!clipSource) return null
+    if (clipSource.type === 'remote') return clipSource.url
+    return `${clipSource.file.name}:${clipSource.file.size}`
+  }, [clipSource])
+
+  const clips = useLiveQuery(
+    () => (sourceKey ? db.clips.where('sourceKey').equals(sourceKey).toArray() : []),
+    [sourceKey],
+    []
+  )
   const exportAllClipsRef = useRef<(() => void) | null>(null)
   const exportLosslessCutRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
@@ -817,7 +829,7 @@ export default function MediaEditor({
         <ResizablePanel id='clips' defaultSize={25} minSize={15} className='flex flex-col overflow-hidden'>
           <ClipsManager
             clips={clips}
-            onClipsChange={setClips}
+            sourceKey={sourceKey}
             clipSource={clipSource}
             audioEl={audioEl}
             totalDurationSec={totalDurationSec}
