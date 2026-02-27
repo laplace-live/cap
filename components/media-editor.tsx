@@ -17,10 +17,10 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useSettings } from '@/hooks/useSettings'
 
-import { AudioPlayer } from '@/components/audio-player'
 import { ClipDownload } from '@/components/clip-download'
 import { type Clip, ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
+import { AudioPlayer } from '@/components/media-player'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
