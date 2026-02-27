@@ -873,6 +873,28 @@ export default function MediaEditor({
           </div>
         </ResizablePanel>
       </ResizableGroup>
+
+      {/* Status bar */}
+      <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
+        <span>
+          Media:{' '}
+          {hasManualMedia
+            ? (manualMediaFile?.name ?? 'Local file')
+            : audioUrl
+              ? 'Remote URL'
+              : localMediaUrl
+                ? (localMediaFile?.name ?? 'Local file')
+                : 'None'}
+        </span>
+        <span>
+          Subtitles:{' '}
+          {externalTranscript
+            ? `Soniox (${tokens.length} tokens)`
+            : internalTranscript
+              ? `SRT — ${srtFile?.name} (${tokens.length} cues)`
+              : 'None'}
+        </span>
+      </footer>
     </div>
   )
 }
