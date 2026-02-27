@@ -259,7 +259,7 @@ const SegmentRow = memo(function SegmentRow({
               size='icon-sm'
               className='size-5'
               variant='ghost'
-              title='Set active clip start to this timestamp'
+              title='Set active clip start to this timestamp start'
               onClick={() => onSetActiveClipBound('startSec', seg.startMs / 1000)}
             >
               <IconArrowLeftDashed />
@@ -268,8 +268,11 @@ const SegmentRow = memo(function SegmentRow({
               size='icon-sm'
               className='size-5'
               variant='ghost'
-              title='Set active clip end to this timestamp'
-              onClick={() => onSetActiveClipBound('endSec', seg.startMs / 1000)}
+              title='Set active clip end to this timestamp end'
+              onClick={() => {
+                const endMs = allTokens?.[seg.tokenEndIdx - 1]?.end_ms ?? seg.startMs
+                onSetActiveClipBound('endSec', endMs / 1000)
+              }}
             >
               <IconArrowRightDashed />
             </Button>
