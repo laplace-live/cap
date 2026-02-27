@@ -982,7 +982,7 @@ export default function MediaEditor({
         {clips.length > 0 && (
           <span>
             Clips: {nf.format(clips.length)} — Total:{' '}
-            {formatTimestamp(clips.reduce((sum, c) => sum + (c.endSec - c.startSec), 0) * 1000, showHours)}
+            <Timestamp seconds={clips.reduce((sum, c) => sum + (c.endSec - c.startSec), 0)} />
           </span>
         )}
       </footer>
