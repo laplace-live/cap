@@ -815,7 +815,7 @@ export default function MediaEditor({
 
       <ResizableGroup defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         {/* Left: Media + Toolbar */}
-        <ResizablePanel id='media' defaultSize='50%' minSize='20%' className='overflow-y-auto p-3'>
+        <ResizablePanel id='media' defaultSize='55%' minSize='20%' className='overflow-y-auto p-3'>
           {effectiveAudioUrl ? (
             <>
               {/* Audio/Video player */}
@@ -936,7 +936,7 @@ export default function MediaEditor({
         <ResizableSeparator withHandle />
 
         {/* Right: Clips Manager */}
-        <ResizablePanel id='clips' defaultSize='25%' minSize='15%' className='flex flex-col overflow-hidden'>
+        <ResizablePanel id='clips' defaultSize='20%' minSize='15%' className='flex flex-col overflow-hidden'>
           <ClipsManager
             clips={clips}
             sourceKey={sourceKey}

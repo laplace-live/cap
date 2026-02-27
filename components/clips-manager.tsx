@@ -181,7 +181,7 @@ export function ClipsManager({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-3'>
+      <div className='flex shrink-0 items-center gap-1 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
         <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
           <IconPlus />
