@@ -1,41 +1,17 @@
 'use client'
 
-import {
-  IconDownload,
-  IconPlayerPlayFilled,
-  IconPlayerStopFilled,
-  IconPlus,
-  IconTrash,
-  IconViewportWide,
-} from '@tabler/icons-react'
-import { cva } from 'class-variance-authority'
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { IconDownload, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react'
+import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 import type { Clip } from '@/lib/db'
+import type { ClipSource } from '@/lib/mp4-clip'
 
-import { cn } from '@/lib/cn'
-import {
-  createFileInDirectory,
-  downloadBlob,
-  downloadBlobData,
-  pickSaveDirectory,
-  supportsDirectoryPicker,
-} from '@/lib/download'
-import {
-  type ClipSource,
-  estimateClipDataSize,
-  extractMp4Clip,
-  extractMp4ClipToStream,
-  FALLBACK_SIZE_LIMIT,
-} from '@/lib/mp4-clip'
-import { formatTimestamp, parseTimeInput } from '@/lib/time'
-
+import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
 
+import { ClipRow } from '@/components/clip-row'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
-import { Timestamp } from '@/components/ui/timestamp'
 
 type ClipsManagerProps = {
   /** Clip list for the current media source, provided by the parent's `useLiveQuery`. */
@@ -72,70 +48,12 @@ type ClipsManagerProps = {
   redoRef?: RefObject<(() => void) | null>
 }
 
-export const CLIP_COLOR_NAMES = ['sky', 'green', 'amber', 'purple', 'rose', 'teal', 'indigo', 'orange'] as const
-export type ClipColor = (typeof CLIP_COLOR_NAMES)[number]
-export const getClipColor = (index: number): ClipColor => CLIP_COLOR_NAMES[index % CLIP_COLOR_NAMES.length]
-
-export const clipBgVariants = cva('', {
-  variants: {
-    color: {
-      sky: 'bg-sky-500/40',
-      green: 'bg-green-500/40',
-      amber: 'bg-amber-500/40',
-      purple: 'bg-purple-500/40',
-      rose: 'bg-rose-500/40',
-      teal: 'bg-teal-500/40',
-      indigo: 'bg-indigo-500/40',
-      orange: 'bg-orange-500/40',
-    },
-  },
-})
-
-export const clipDotVariants = cva('', {
-  variants: {
-    color: {
-      sky: 'bg-sky-500/80',
-      green: 'bg-green-500/80',
-      amber: 'bg-amber-500/80',
-      purple: 'bg-purple-500/80',
-      rose: 'bg-rose-500/80',
-      teal: 'bg-teal-500/80',
-      indigo: 'bg-indigo-500/80',
-      orange: 'bg-orange-500/80',
-    },
-  },
-})
-
-export const clipOverlayVariants = cva('', {
-  variants: {
-    color: {
-      sky: 'bg-sky-500/30',
-      green: 'bg-green-500/30',
-      amber: 'bg-amber-500/30',
-      purple: 'bg-purple-500/30',
-      rose: 'bg-rose-500/30',
-      teal: 'bg-teal-500/30',
-      indigo: 'bg-indigo-500/30',
-      orange: 'bg-orange-500/30',
-    },
-  },
-})
-
-export const clipOverlayActiveVariants = cva('', {
-  variants: {
-    color: {
-      sky: 'bg-sky-500/60',
-      green: 'bg-green-500/60',
-      amber: 'bg-amber-500/60',
-      purple: 'bg-purple-500/60',
-      rose: 'bg-rose-500/60',
-      teal: 'bg-teal-500/60',
-      indigo: 'bg-indigo-500/60',
-      orange: 'bg-orange-500/60',
-    },
-  },
-})
-
+/**
+ * Sidebar panel that lists all clips for the current media source. Provides
+ * CRUD operations (add / rename / adjust times / remove), batch export via
+ * {@link useClipExport}, undo/redo via {@link useClipHistory}, and exposes
+ * imperative handles to the parent through refs.
+ */
 export function ClipsManager({
   clips,
   sourceKey,
@@ -159,15 +77,6 @@ export function ClipsManager({
     audioElRef.current = audioEl
   }, [audioEl])
 
-  const [exportState, setExportState] = useState<{
-    clipIdx: number
-    clipProgress: number
-    total: number
-  } | null>(null)
-  const [exportError, setExportError] = useState<string | null>(null)
-  const abortCtrlRef = useRef<AbortController | null>(null)
-  const exportingRef = useRef(false)
-
   const {
     addClip: historyAdd,
     updateClip: historyUpdate,
@@ -180,6 +89,17 @@ export function ClipsManager({
     onActiveClipChange,
     sourceKey,
   })
+
+  const { exportState, exportError, isExporting, handleExportAll, handleCancelExport, handleExportLosslessCut } =
+    useClipExport({
+      clipSource,
+      clips,
+      baseName,
+      showHours,
+      totalDurationSec,
+      mediaFileName,
+      onExportingChange,
+    })
 
   const addClip = useCallback(() => {
     if (!sourceKey) return
@@ -215,121 +135,6 @@ export function ClipsManager({
     if (el.paused) el.play()
   }, [])
 
-  const handleExportAll = useCallback(async () => {
-    if (!clipSource || clips.length === 0 || exportingRef.current) return
-    exportingRef.current = true
-    onExportingChange?.(true)
-    setExportError(null)
-
-    const ctrl = new AbortController()
-    abortCtrlRef.current = ctrl
-
-    try {
-      if (supportsDirectoryPicker()) {
-        let dir: FileSystemDirectoryHandle
-        try {
-          dir = await pickSaveDirectory()
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return
-          throw err
-        }
-
-        for (let i = 0; i < clips.length; i++) {
-          if (ctrl.signal.aborted) break
-          const clip = clips[i]
-          if (clip.endSec <= clip.startSec) continue
-
-          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
-
-          try {
-            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-            const filename = `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`
-
-            const writable = await createFileInDirectory(dir, filename)
-            await extractMp4ClipToStream(
-              clipSource,
-              clip.startSec,
-              clip.endSec,
-              writable,
-              ratio => {
-                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-              },
-              ctrl.signal
-            )
-          } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') break
-            if (ctrl.signal.aborted) break
-            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-            break
-          }
-        }
-      } else {
-        for (let i = 0; i < clips.length; i++) {
-          if (ctrl.signal.aborted) break
-          const clip = clips[i]
-          if (clip.endSec <= clip.startSec) continue
-
-          const est = estimateClipDataSize(clipSource, totalDurationSec, clip.startSec, clip.endSec)
-          if (est !== null && est > FALLBACK_SIZE_LIMIT) {
-            setExportError(
-              `Clip ${i + 1} is too large (~${Math.round(est / 1024 / 1024)} MB) for in-memory export. ` +
-                'Use Chrome or Edge for streaming export of large clips.'
-            )
-            break
-          }
-
-          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
-
-          try {
-            const blob = await extractMp4Clip(
-              clipSource,
-              clip.startSec,
-              clip.endSec,
-              ratio => {
-                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-              },
-              ctrl.signal
-            )
-            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-            downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
-          } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') break
-            if (ctrl.signal.aborted) break
-            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-            break
-          }
-        }
-      }
-    } finally {
-      abortCtrlRef.current = null
-      exportingRef.current = false
-      onExportingChange?.(false)
-      setExportState(null)
-    }
-  }, [clipSource, clips, baseName, showHours, onExportingChange, totalDurationSec])
-
-  const handleCancelExport = useCallback(() => {
-    abortCtrlRef.current?.abort()
-  }, [])
-
-  const handleExportLosslessCut = useCallback(() => {
-    if (clips.length === 0) return
-    const llcProject = {
-      version: 1,
-      mediaFileName,
-      cutSegments: clips
-        .filter(c => c.endSec > c.startSec)
-        .map(c => ({
-          start: c.startSec,
-          end: c.endSec,
-          name: c.name,
-        })),
-    }
-    downloadBlob(JSON.stringify(llcProject, null, 2), `${baseName}-proj.llc`, 'application/json')
-  }, [clips, mediaFileName, baseName])
-
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
     if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
@@ -355,8 +160,6 @@ export function ClipsManager({
     historyUndo,
     historyRedo,
   ])
-
-  const isExporting = exportState !== null
 
   return (
     <div className='flex h-full flex-col'>
@@ -434,175 +237,6 @@ export function ClipsManager({
           )}
         </div>
       )}
-    </div>
-  )
-}
-
-function ClipRow({
-  clip,
-  index,
-  showHours,
-  totalDurationSec,
-  isExporting,
-  isActive,
-  onActivate,
-  onUpdate,
-  onRemove,
-  onSeek,
-  onSetFromPlayhead,
-}: {
-  clip: Clip
-  index: number
-  showHours: boolean
-  totalDurationSec: number
-  isExporting: boolean
-  isActive: boolean
-  onActivate: () => void
-  onUpdate: (id: string, patch: Partial<Omit<Clip, 'id'>>) => void
-  onRemove: (id: string) => void
-  onSeek: (sec: number) => void
-  onSetFromPlayhead: (id: string, field: 'startSec' | 'endSec') => void
-}) {
-  const [editingName, setEditingName] = useState(false)
-  const nameRef = useRef<HTMLInputElement>(null)
-
-  const color = getClipColor(index)
-
-  const handleStartChange = (value: string) => {
-    const sec = parseTimeInput(value)
-    if (sec !== null && sec >= 0) onUpdate(clip.id, { startSec: sec })
-  }
-
-  const handleEndChange = (value: string) => {
-    const sec = parseTimeInput(value)
-    if (sec !== null && sec >= 0) onUpdate(clip.id, { endSec: sec })
-  }
-
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-select clip row
-    // biome-ignore lint/a11y/noStaticElementInteractions: click-to-select clip row
-    <div className={cn('cursor-pointer px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
-      <div className='mb-2 flex items-center gap-1.5'>
-        <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
-
-        {editingName ? (
-          <Input
-            ref={nameRef}
-            inputSize='sm'
-            className='flex-1'
-            defaultValue={clip.name}
-            autoFocus
-            onBlur={e => {
-              const v = e.target.value.trim()
-              if (v) onUpdate(clip.id, { name: v })
-              setEditingName(false)
-            }}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                const v = e.currentTarget.value.trim()
-                if (v) onUpdate(clip.id, { name: v })
-                setEditingName(false)
-              }
-              if (e.key === 'Escape') setEditingName(false)
-            }}
-          />
-        ) : (
-          <button
-            type='button'
-            className='flex-1 cursor-pointer truncate text-left font-medium text-sm hover:text-ac'
-            onClick={() => setEditingName(true)}
-          >
-            {clip.name}
-          </button>
-        )}
-
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          onClick={() => onSeek(clip.startSec)}
-          aria-label='Play clip'
-          disabled={isExporting}
-        >
-          <IconPlayerPlayFilled className='size-3' />
-        </Button>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          tint='red'
-          onClick={e => {
-            e.stopPropagation()
-            onRemove(clip.id)
-          }}
-          aria-label='Remove clip'
-          disabled={isExporting}
-        >
-          <IconTrash className='size-3' />
-        </Button>
-      </div>
-
-      <div className='flex items-center gap-1.5'>
-        <div className='flex-1 space-y-1'>
-          <div className='flex items-center gap-1'>
-            <Input
-              inputSize='sm'
-              className='flex-1 font-mono'
-              defaultValue={formatTimestamp(clip.startSec * 1000, showHours)}
-              key={`start-${clip.startSec}`}
-              placeholder='0:00'
-              onBlur={e => handleStartChange(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleStartChange(e.currentTarget.value)
-              }}
-            />
-            <Button
-              variant='ghost'
-              size='sm'
-              className='shrink-0 text-[10px]'
-              onClick={() => onSetFromPlayhead(clip.id, 'startSec')}
-              disabled={isExporting}
-              title='Set start to current playhead position'
-            >
-              Set
-            </Button>
-          </div>
-        </div>
-
-        <span className='text-fg/30 text-xs'>–</span>
-
-        <div className='flex-1 space-y-1'>
-          <div className='flex items-center gap-1'>
-            <Input
-              inputSize='sm'
-              className='flex-1 font-mono'
-              defaultValue={formatTimestamp(clip.endSec * 1000, showHours)}
-              key={`end-${clip.endSec}`}
-              placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
-              onBlur={e => handleEndChange(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleEndChange(e.currentTarget.value)
-              }}
-            />
-            <Button
-              variant='ghost'
-              size='sm'
-              className='shrink-0 text-[10px]'
-              onClick={() => onSetFromPlayhead(clip.id, 'endSec')}
-              disabled={isExporting}
-              title='Set end to current playhead position'
-            >
-              Set
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {clip.endSec > clip.startSec && (
-        <p className='mt-1.5 flex items-center gap-1 text-xs'>
-          <IconViewportWide className='size-3 opacity-50' />
-          <Timestamp ms={(clip.endSec - clip.startSec) * 1000} showHours={showHours} />
-        </p>
-      )}
-      {clip.endSec <= clip.startSec && <p className='mt-1.5 text-red-500 text-xs'>End must be after start</p>}
     </div>
   )
 }

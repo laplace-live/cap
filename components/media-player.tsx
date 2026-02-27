@@ -12,9 +12,9 @@ import { useHotkeys } from 'react-hotkeys-hook'
 
 import type { Clip } from '@/lib/db'
 
+import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
 
-import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/components/clips-manager'
 import { Button } from '@/components/ui/button'
 import { Timestamp } from '@/components/ui/timestamp'
 
