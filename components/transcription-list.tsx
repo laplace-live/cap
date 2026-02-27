@@ -148,7 +148,7 @@ export default function TranscriptionList() {
                   {t.audio_url && (
                     <Badge size='sm' tint='orange' className='border-transparent'>
                       <IconPlayerPlay className='mr-1 size-2' />
-                      Audio
+                      Media
                     </Badge>
                   )}
                   {t.language_hints && t.language_hints.length > 0 && (
