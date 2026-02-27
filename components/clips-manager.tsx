@@ -38,15 +38,15 @@ type ClipsManagerProps = {
   onExportingChange?: (exporting: boolean) => void
 }
 
-const CLIP_COLORS = [
-  { bg: 'bg-sky-500/40', dot: 'bg-sky-500/80' },
-  { bg: 'bg-green-500/40', dot: 'bg-green-500/80' },
-  { bg: 'bg-amber-500/40', dot: 'bg-amber-500/80' },
-  { bg: 'bg-purple-500/40', dot: 'bg-purple-500/80' },
-  { bg: 'bg-rose-500/40', dot: 'bg-rose-500/80' },
-  { bg: 'bg-teal-500/40', dot: 'bg-teal-500/80' },
-  { bg: 'bg-indigo-500/40', dot: 'bg-indigo-500/80' },
-  { bg: 'bg-orange-500/40', dot: 'bg-orange-500/80' },
+export const CLIP_COLORS = [
+  { bg: 'bg-sky-500/40', dot: 'bg-sky-500/80', overlay: 'bg-sky-500/30' },
+  { bg: 'bg-green-500/40', dot: 'bg-green-500/80', overlay: 'bg-green-500/30' },
+  { bg: 'bg-amber-500/40', dot: 'bg-amber-500/80', overlay: 'bg-amber-500/30' },
+  { bg: 'bg-purple-500/40', dot: 'bg-purple-500/80', overlay: 'bg-purple-500/30' },
+  { bg: 'bg-rose-500/40', dot: 'bg-rose-500/80', overlay: 'bg-rose-500/30' },
+  { bg: 'bg-teal-500/40', dot: 'bg-teal-500/80', overlay: 'bg-teal-500/30' },
+  { bg: 'bg-indigo-500/40', dot: 'bg-indigo-500/80', overlay: 'bg-indigo-500/30' },
+  { bg: 'bg-orange-500/40', dot: 'bg-orange-500/80', overlay: 'bg-orange-500/30' },
 ]
 
 export function ClipsManager({

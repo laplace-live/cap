@@ -10,29 +10,15 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 
+import type { Clip } from '@/lib/db'
+
 import { cn } from '@/lib/cn'
 
+import { CLIP_COLORS } from '@/components/clips-manager'
 import { Button } from '@/components/ui/button'
 import { Timestamp } from '@/components/ui/timestamp'
 
 import { Input } from './ui/input'
-
-type ClipRange = {
-  id: string
-  startSec: number
-  endSec: number
-}
-
-const CLIP_OVERLAY_COLORS = [
-  'bg-sky-500/30',
-  'bg-green-500/30',
-  'bg-amber-500/30',
-  'bg-purple-500/30',
-  'bg-rose-500/30',
-  'bg-teal-500/30',
-  'bg-indigo-500/30',
-  'bg-orange-500/30',
-]
 
 type AudioPlayerProps = {
   src: string
@@ -40,7 +26,7 @@ type AudioPlayerProps = {
   /** Callback ref to access the underlying media element */
   audioRef?: (el: HTMLMediaElement | null) => void
   className?: string
-  clips?: ClipRange[]
+  clips?: Clip[]
   /** Frame rate used for frame stepping (default 30) */
   frameRate?: number
 }
@@ -300,7 +286,7 @@ export function AudioPlayer({
                 return (
                   <div
                     key={clip.id}
-                    className={cn('absolute inset-y-0', CLIP_OVERLAY_COLORS[idx % CLIP_OVERLAY_COLORS.length])}
+                    className={cn('absolute inset-y-0', CLIP_COLORS[idx % CLIP_COLORS.length].overlay)}
                     style={{ left: `${left}%`, width: `${width}%` }}
                   />
                 )
