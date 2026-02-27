@@ -264,6 +264,29 @@ export function AudioPlayer({
     setCurrentTime(newTime)
   }, [])
 
+  const handleWheel = useCallback(
+    (e: WheelEvent) => {
+      e.preventDefault()
+      const el = elRef.current
+      if (!el) return
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      if (delta === 0) return
+      const direction = delta > 0 ? -1 : 1
+      const step = 1 / effectiveFps
+      const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + direction * step))
+      el.currentTime = newTime
+      setCurrentTime(newTime)
+    },
+    [effectiveFps]
+  )
+
+  useEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    bar.addEventListener('wheel', handleWheel, { passive: false })
+    return () => bar.removeEventListener('wheel', handleWheel)
+  }, [handleWheel])
+
   useHotkeys('left', () => seekBySeconds(-1), { preventDefault: true })
   useHotkeys('right', () => seekBySeconds(1), { preventDefault: true })
   useHotkeys('alt+left', () => stepFrame(-1), { preventDefault: true })
