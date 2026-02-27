@@ -175,26 +175,11 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
         className={hasVideo ? 'max-h-96 w-full self-center rounded-md object-contain' : 'hidden'}
         onClick={togglePlay}
       />
-      <div data-slot='audio-player' className='flex h-8 items-center gap-2'>
-        <button
-          type='button'
-          onClick={togglePlay}
-          className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
-        >
-          {buffering ? (
-            <IconLoader2 className='size-4 animate-spin' />
-          ) : playing ? (
-            <IconPlayerPauseFilled className='size-4' />
-          ) : (
-            <IconPlayerPlayFilled className='size-4' />
-          )}
-        </button>
-
-        <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
-
+      <div data-slot='audio-player' className='space-y-2'>
         <div
+          data-slot='audio-player-progress'
           ref={barRef}
-          className='group relative flex h-full flex-1 cursor-pointer touch-none select-none items-center'
+          className='group relative flex h-full flex-1 cursor-text touch-none select-none items-center'
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -210,7 +195,25 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
           />
         </div>
 
-        <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+        <div data-slot='audio-player-controls' className='flex items-center justify-center gap-2'>
+          <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
+
+          <button
+            type='button'
+            onClick={togglePlay}
+            className='focus-ring flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg hover:text-ac'
+          >
+            {buffering ? (
+              <IconLoader2 className='size-4 animate-spin' />
+            ) : playing ? (
+              <IconPlayerPauseFilled className='size-4' />
+            ) : (
+              <IconPlayerPlayFilled className='size-4' />
+            )}
+          </button>
+
+          <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+        </div>
       </div>
     </div>
   )
