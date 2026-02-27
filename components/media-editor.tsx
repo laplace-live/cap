@@ -621,7 +621,7 @@ export default function MediaEditor({
             )
             .filter(
               (s: { start: number; end: number; name?: string }) =>
-                !clips.some(c => c.startSec === s.start && c.endSec === s.end && c.name === (s.name || ''))
+                !clips.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
             )
             .map((s: { start: number; end: number; name?: string }) => ({
               id: crypto.randomUUID(),
