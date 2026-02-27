@@ -738,7 +738,7 @@ export default function MediaEditor({
               {hasManualMedia && (
                 <>
                   <MenubarSeparator />
-                  <MenubarItem onClick={clearFile}>Remove Media</MenubarItem>
+                  <MenubarItem onClick={clearFile}>Unload Media</MenubarItem>
                 </>
               )}
               <MenubarSeparator />
@@ -815,7 +815,7 @@ export default function MediaEditor({
 
       <ResizableGroup defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         {/* Left: Media + Toolbar */}
-        <ResizablePanel id='media' defaultSize='50%' minSize='20%' className='overflow-y-auto p-4'>
+        <ResizablePanel id='media' defaultSize='50%' minSize='20%' className='overflow-y-auto p-3'>
           {effectiveAudioUrl ? (
             <>
               {/* Audio/Video player */}
@@ -920,13 +920,15 @@ export default function MediaEditor({
             ) : transcript ? (
               <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
             ) : (
-              <FileDropZone
-                accept='.srt,text/srt,application/x-subrip'
-                file={srtFile}
-                onFileSelect={handleSrtFile}
-                description='Drop an SRT subtitle file here, or click to browse'
-                hint='Optional — load subtitles for the media'
-              />
+              <div className='p-3'>
+                <FileDropZone
+                  accept='.srt,text/srt,application/x-subrip'
+                  file={srtFile}
+                  onFileSelect={handleSrtFile}
+                  description='Drop an SRT subtitle file here, or click to browse'
+                  hint='Optional — load subtitles for the media'
+                />
+              </div>
             )}
           </div>
         </ResizablePanel>
