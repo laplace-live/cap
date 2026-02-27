@@ -289,31 +289,37 @@ async function prepareMp4Clip(
 
     trackBatches.push({ newTrackId, sampleObjs, originalSamples: samples, totalDataSize })
 
-    const outputMoov = output.getBox('moov')
-    if (outputMoov) {
-      const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
-      if (outTrakForEdts) {
-        const movieTimescale = outputMoov.mvhd?.timescale || trackInfo.timescale
-        const ts = trackInfo.timescale
-        const mediaTime = Math.round(startSec * ts - firstDts)
-        const segmentDuration = Math.round((endSec - startSec) * movieTimescale)
+    // NOTE: We intentionally do NOT add edit lists (edts/elst) here.
+    // The output uses fragmented MP4 (moof/mdat), and edit lists are
+    // incompatible with fragmented MP4 — most players (VLC, browsers)
+    // ignore them, causing audio/video desync or silent audio.
+    // The clip will start from the nearest keyframe, which is standard
+    // behavior for keyframe-aligned extraction.
+    // const outputMoov = output.getBox('moov')
+    // if (outputMoov) {
+    //   const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
+    //   if (outTrakForEdts) {
+    //     const movieTimescale = outputMoov.mvhd?.timescale || trackInfo.timescale
+    //     const ts = trackInfo.timescale
+    //     const mediaTime = Math.round(startSec * ts - firstDts)
+    //     const segmentDuration = Math.round((endSec - startSec) * movieTimescale)
 
-        const edts = new BoxParser.box.edts()
-        const elst = new BoxParser.box.elst()
-        elst.version = 0
-        elst.flags = 0
-        elst.entries = [
-          {
-            segment_duration: segmentDuration,
-            media_time: mediaTime,
-            media_rate_integer: 1,
-            media_rate_fraction: 0,
-          },
-        ]
-        edts.addBox(elst)
-        outTrakForEdts.addBox(edts)
-      }
-    }
+    //     const edts = new BoxParser.box.edts()
+    //     const elst = new BoxParser.box.elst()
+    //     elst.version = 0
+    //     elst.flags = 0
+    //     elst.entries = [
+    //       {
+    //         segment_duration: segmentDuration,
+    //         media_time: mediaTime,
+    //         media_rate_integer: 1,
+    //         media_rate_fraction: 0,
+    //       },
+    //     ]
+    //     edts.addBox(elst)
+    //     outTrakForEdts.addBox(edts)
+    //   }
+    // }
   }
 
   return { reader, output, trackBatches }
