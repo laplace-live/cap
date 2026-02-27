@@ -14,7 +14,7 @@ import type { Clip } from '@/lib/db'
 
 import { cn } from '@/lib/cn'
 
-import { CLIP_COLORS } from '@/components/clips-manager'
+import { clipOverlayVariants, getClipColor } from '@/components/clips-manager'
 import { Button } from '@/components/ui/button'
 import { Timestamp } from '@/components/ui/timestamp'
 
@@ -286,7 +286,7 @@ export function AudioPlayer({
                 return (
                   <div
                     key={clip.id}
-                    className={cn('absolute inset-y-0', CLIP_COLORS[idx % CLIP_COLORS.length].overlay)}
+                    className={cn('absolute inset-y-0', clipOverlayVariants({ color: getClipColor(idx) }))}
                     style={{ left: `${left}%`, width: `${width}%` }}
                   />
                 )

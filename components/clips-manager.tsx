@@ -1,6 +1,7 @@
 'use client'
 
 import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash } from '@tabler/icons-react'
+import { cva } from 'class-variance-authority'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
@@ -38,16 +39,54 @@ type ClipsManagerProps = {
   onExportingChange?: (exporting: boolean) => void
 }
 
-export const CLIP_COLORS = [
-  { bg: 'bg-sky-500/40', dot: 'bg-sky-500/80', overlay: 'bg-sky-500/30' },
-  { bg: 'bg-green-500/40', dot: 'bg-green-500/80', overlay: 'bg-green-500/30' },
-  { bg: 'bg-amber-500/40', dot: 'bg-amber-500/80', overlay: 'bg-amber-500/30' },
-  { bg: 'bg-purple-500/40', dot: 'bg-purple-500/80', overlay: 'bg-purple-500/30' },
-  { bg: 'bg-rose-500/40', dot: 'bg-rose-500/80', overlay: 'bg-rose-500/30' },
-  { bg: 'bg-teal-500/40', dot: 'bg-teal-500/80', overlay: 'bg-teal-500/30' },
-  { bg: 'bg-indigo-500/40', dot: 'bg-indigo-500/80', overlay: 'bg-indigo-500/30' },
-  { bg: 'bg-orange-500/40', dot: 'bg-orange-500/80', overlay: 'bg-orange-500/30' },
-]
+export const CLIP_COLOR_NAMES = ['sky', 'green', 'amber', 'purple', 'rose', 'teal', 'indigo', 'orange'] as const
+export type ClipColor = (typeof CLIP_COLOR_NAMES)[number]
+export const getClipColor = (index: number): ClipColor => CLIP_COLOR_NAMES[index % CLIP_COLOR_NAMES.length]
+
+export const clipBgVariants = cva('', {
+  variants: {
+    color: {
+      sky: 'bg-sky-500/40',
+      green: 'bg-green-500/40',
+      amber: 'bg-amber-500/40',
+      purple: 'bg-purple-500/40',
+      rose: 'bg-rose-500/40',
+      teal: 'bg-teal-500/40',
+      indigo: 'bg-indigo-500/40',
+      orange: 'bg-orange-500/40',
+    },
+  },
+})
+
+export const clipDotVariants = cva('', {
+  variants: {
+    color: {
+      sky: 'bg-sky-500/80',
+      green: 'bg-green-500/80',
+      amber: 'bg-amber-500/80',
+      purple: 'bg-purple-500/80',
+      rose: 'bg-rose-500/80',
+      teal: 'bg-teal-500/80',
+      indigo: 'bg-indigo-500/80',
+      orange: 'bg-orange-500/80',
+    },
+  },
+})
+
+export const clipOverlayVariants = cva('', {
+  variants: {
+    color: {
+      sky: 'bg-sky-500/30',
+      green: 'bg-green-500/30',
+      amber: 'bg-amber-500/30',
+      purple: 'bg-purple-500/30',
+      rose: 'bg-rose-500/30',
+      teal: 'bg-teal-500/30',
+      indigo: 'bg-indigo-500/30',
+      orange: 'bg-orange-500/30',
+    },
+  },
+})
 
 export function ClipsManager({
   clips,
@@ -266,7 +305,7 @@ function ClipRow({
   const [editingName, setEditingName] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
 
-  const clipColor = CLIP_COLORS[index % CLIP_COLORS.length]
+  const color = getClipColor(index)
 
   const handleStartChange = (value: string) => {
     const sec = parseTimeInput(value)
@@ -281,7 +320,7 @@ function ClipRow({
   return (
     <div className={cn('rounded-md border border-fg/10 p-2.5')}>
       <div className='mb-2 flex items-center gap-1.5'>
-        <div className={cn('size-2.5 shrink-0 rounded-full', clipColor.dot)} />
+        <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
 
         {editingName ? (
           <Input
