@@ -172,15 +172,10 @@ export function ClipsManager({
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          onClick={() => onClipsSettingsOpenChange?.(true)}
-          aria-label='Clips settings'
-        >
-          <IconSettings />
+        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
+          <IconPlus />
+          Add
         </Button>
-        <ClipsSettings open={!!clipsSettingsOpen} onOpenChange={open => onClipsSettingsOpenChange?.(open)} />
         <div className='flex-1' />
         {clips.length > 0 &&
           (isExporting ? (
@@ -194,10 +189,15 @@ export function ClipsManager({
               Export ({clips.length})
             </Button>
           ))}
-        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
-          <IconPlus />
-          Add
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          onClick={() => onClipsSettingsOpenChange?.(true)}
+          aria-label='Clips settings'
+        >
+          <IconSettings />
         </Button>
+        <ClipsSettings open={!!clipsSettingsOpen} onOpenChange={open => onClipsSettingsOpenChange?.(open)} />
       </div>
 
       <div className='flex-1 overflow-y-auto'>
