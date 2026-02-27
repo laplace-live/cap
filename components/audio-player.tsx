@@ -73,6 +73,7 @@ export function AudioPlayer({
   const [editingFrame, setEditingFrame] = useState(false)
   const [frameInputValue, setFrameInputValue] = useState('')
   const frameInputRef = useRef<HTMLInputElement>(null)
+  const frameCancelledRef = useRef(false)
   const rafRef = useRef(0)
   const barRef = useRef<HTMLDivElement>(null)
   const draggingRef = useRef(false)
@@ -192,6 +193,10 @@ export function AudioPlayer({
   }
 
   const commitFrameInput = () => {
+    if (frameCancelledRef.current) {
+      frameCancelledRef.current = false
+      return
+    }
     setEditingFrame(false)
     const el = elRef.current
     if (!el) return
@@ -206,6 +211,7 @@ export function AudioPlayer({
   }
 
   const cancelEditingFrame = () => {
+    frameCancelledRef.current = true
     setEditingFrame(false)
   }
 
