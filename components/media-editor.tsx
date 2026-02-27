@@ -453,6 +453,12 @@ export default function MediaEditor({
     setAudioEl(el)
   }, [])
 
+  const [mediaFrameRate, setMediaFrameRate] = useState<number | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when media source changes
+  useEffect(() => {
+    setMediaFrameRate(null)
+  }, [effectiveAudioUrl])
+
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
   const followActive = useSettings(s => s.transcriptFollowActive)
@@ -824,6 +830,7 @@ export default function MediaEditor({
                   if (!el || !activeClipId) return
                   updateClipRef.current?.(activeClipId, { [field]: el.currentTime })
                 }}
+                onFrameRateDetected={setMediaFrameRate}
               />
 
               {/* Toolbar */}
@@ -971,6 +978,7 @@ export default function MediaEditor({
               ? `SRT — ${srtFile?.name} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
+        {mediaFrameRate !== null && <span>Framerate: {mediaFrameRate} fps</span>}
         {clips.length > 0 && <span>Clips: {nf.format(clips.length)}</span>}
       </footer>
     </div>

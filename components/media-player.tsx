@@ -29,14 +29,14 @@ type AudioPlayerProps = {
   audioRef?: (el: HTMLMediaElement | null) => void
   className?: string
   clips?: Clip[]
-  /** Frame rate used for frame stepping (default 30) */
-  frameRate?: number
   /** The currently active (selected) clip ID. */
   activeClipId?: string | null
   /** Callback fired when the active clip changes (e.g. on seek into a clip range). */
   onActiveClipChange?: (id: string | null) => void
   /** Set the active clip's start or end to the current playhead position. */
   onSetClipBound?: (field: 'startSec' | 'endSec') => void
+  /** Called when the video framerate is detected during playback. */
+  onFrameRateDetected?: (fps: number) => void
 }
 
 export function AudioPlayer({
@@ -45,10 +45,10 @@ export function AudioPlayer({
   audioRef,
   className,
   clips,
-  frameRate = 30,
   activeClipId,
   onActiveClipChange,
   onSetClipBound,
+  onFrameRateDetected,
 }: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
@@ -75,6 +75,8 @@ export function AudioPlayer({
   const rafRef = useRef(0)
   const barRef = useRef<HTMLDivElement>(null)
   const draggingRef = useRef(false)
+  const [detectedFps, setDetectedFps] = useState<number | null>(null)
+  const effectiveFps = detectedFps ?? 30
 
   useEffect(() => {
     if (!audioEl) return
@@ -139,6 +141,7 @@ export function AudioPlayer({
       const dur = audioEl.duration
       if (Number.isFinite(dur)) setDuration(dur)
       setHasVideo(audioEl.videoWidth > 0 && audioEl.videoHeight > 0)
+      setDetectedFps(null)
     }
 
     audioEl.addEventListener('play', onPlay)
@@ -164,6 +167,46 @@ export function AudioPlayer({
     }
   }, [audioEl])
 
+  useEffect(() => {
+    if (!audioEl || !hasVideo || detectedFps !== null) return
+
+    if (typeof audioEl.requestVideoFrameCallback !== 'function') return
+
+    let cancelled = false
+    let lastMediaTime = -1
+    const deltas: number[] = []
+    let cbId: number
+
+    const sample: VideoFrameRequestCallback = (_now, meta) => {
+      if (cancelled) return
+
+      if (lastMediaTime >= 0) {
+        const dt = meta.mediaTime - lastMediaTime
+        if (dt > 0 && dt < 0.5) deltas.push(dt)
+      }
+      lastMediaTime = meta.mediaTime
+
+      if (deltas.length >= 10) {
+        const sorted = [...deltas].sort((a, b) => a - b)
+        const median = sorted[Math.floor(sorted.length / 2)]
+        const raw = 1 / median
+        const common = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120]
+        const snapped = common.reduce((prev, cur) => (Math.abs(cur - raw) < Math.abs(prev - raw) ? cur : prev))
+        setDetectedFps(snapped)
+        onFrameRateDetected?.(snapped)
+        return
+      }
+
+      cbId = audioEl.requestVideoFrameCallback(sample)
+    }
+
+    cbId = audioEl.requestVideoFrameCallback(sample)
+    return () => {
+      cancelled = true
+      audioEl.cancelVideoFrameCallback(cbId)
+    }
+  }, [audioEl, hasVideo, detectedFps, onFrameRateDetected])
+
   const togglePlay = () => {
     const el = elRef.current
     if (!el) return
@@ -175,14 +218,14 @@ export function AudioPlayer({
     const el = elRef.current
     if (!el) return
     if (!el.paused) el.pause()
-    const step = 1 / frameRate
+    const step = 1 / effectiveFps
     const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + direction * step))
     el.currentTime = newTime
     setCurrentTime(newTime)
   }
 
   const startEditingFrame = () => {
-    const frame = Math.floor(currentTime * frameRate)
+    const frame = Math.floor(currentTime * effectiveFps)
     setFrameInputValue(String(frame))
     setEditingFrame(true)
     requestAnimationFrame(() => {
@@ -200,9 +243,9 @@ export function AudioPlayer({
     if (!el) return
     const frame = Number.parseInt(frameInputValue, 10)
     if (Number.isNaN(frame)) return
-    const maxFrame = Math.floor((el.duration || 0) * frameRate)
+    const maxFrame = Math.floor((el.duration || 0) * effectiveFps)
     const clamped = Math.max(0, Math.min(maxFrame, frame))
-    const newTime = clamped / frameRate
+    const newTime = clamped / effectiveFps
     if (!el.paused) el.pause()
     el.currentTime = newTime
     setCurrentTime(newTime)
@@ -265,8 +308,8 @@ export function AudioPlayer({
 
   const progress = duration > 0 ? currentTime / duration : 0
   const bufferProgress = duration > 0 ? buffered / duration : 0
-  const currentFrame = Math.floor(currentTime * frameRate)
-  const totalFrames = Math.floor(duration * frameRate)
+  const currentFrame = Math.floor(currentTime * effectiveFps)
+  const totalFrames = Math.floor(duration * effectiveFps)
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
