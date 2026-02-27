@@ -4,11 +4,14 @@ import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash, IconViewportWi
 import { cva } from 'class-variance-authority'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
+import type { Clip } from '@/lib/db'
+
 import { cn } from '@/lib/cn'
-import { type Clip, db } from '@/lib/db'
 import { downloadBlob, downloadBlobData } from '@/lib/download'
 import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
+
+import { useClipHistory } from '@/hooks/useClipHistory'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -41,6 +44,12 @@ type ClipsManagerProps = {
   activeClipId?: string | null
   /** Callback fired when the active clip changes. */
   onActiveClipChange?: (id: string | null) => void
+  /** Ref exposing the history-aware updateClip for external callers. */
+  updateClipRef?: RefObject<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>
+  /** Ref exposing undo for the clip history. */
+  undoRef?: RefObject<(() => void) | null>
+  /** Ref exposing redo for the clip history. */
+  redoRef?: RefObject<(() => void) | null>
 }
 
 export const CLIP_COLOR_NAMES = ['sky', 'green', 'amber', 'purple', 'rose', 'teal', 'indigo', 'orange'] as const
@@ -121,6 +130,9 @@ export function ClipsManager({
   onExportingChange,
   activeClipId,
   onActiveClipChange,
+  updateClipRef,
+  undoRef,
+  redoRef,
 }: ClipsManagerProps) {
   const audioElRef = useRef(audioEl)
   useEffect(() => {
@@ -136,35 +148,44 @@ export function ClipsManager({
   const abortRef = useRef(false)
   const exportingRef = useRef(false)
 
+  const {
+    addClip: historyAdd,
+    updateClip: historyUpdate,
+    removeClip: historyRemove,
+    undo: historyUndo,
+    redo: historyRedo,
+  } = useClipHistory({
+    clips,
+    activeClipId: activeClipId ?? null,
+    onActiveClipChange,
+    sourceKey,
+  })
+
   const addClip = useCallback(() => {
     if (!sourceKey) return
     const currentTime = audioElRef.current?.currentTime ?? 0
-    const id = crypto.randomUUID()
-    db.clips.add({
-      id,
+    const clip: Clip = {
+      id: crypto.randomUUID(),
       sourceKey,
       name: `Clip ${clips.length + 1}`,
       startSec: currentTime,
       endSec: totalDurationSec || currentTime + 10,
       createdAt: Date.now(),
-    })
-    onActiveClipChange?.(id)
-  }, [clips.length, sourceKey, totalDurationSec, onActiveClipChange])
-
-  const updateClip = useCallback((id: string, patch: Partial<Omit<Clip, 'id'>>) => {
-    db.clips.update(id, patch)
-  }, [])
+    }
+    historyAdd(clip)
+    onActiveClipChange?.(clip.id)
+  }, [clips.length, sourceKey, totalDurationSec, onActiveClipChange, historyAdd])
 
   const removeClip = useCallback(
     (id: string) => {
-      db.clips.delete(id)
+      historyRemove(id)
       if (id === activeClipId) {
         const idx = clips.findIndex(c => c.id === id)
         const next = clips[idx + 1] ?? clips[idx - 1] ?? null
         onActiveClipChange?.(next?.id ?? null)
       }
     },
-    [activeClipId, clips, onActiveClipChange]
+    [activeClipId, clips, onActiveClipChange, historyRemove]
   )
 
   const seekTo = useCallback((sec: number) => {
@@ -227,11 +248,28 @@ export function ClipsManager({
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
     if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
+    if (updateClipRef) updateClipRef.current = historyUpdate
+    if (undoRef) undoRef.current = historyUndo
+    if (redoRef) redoRef.current = historyRedo
     return () => {
       if (exportRef) exportRef.current = null
       if (exportLosslessCutRef) exportLosslessCutRef.current = null
+      if (updateClipRef) updateClipRef.current = null
+      if (undoRef) undoRef.current = null
+      if (redoRef) redoRef.current = null
     }
-  }, [exportRef, handleExportAll, exportLosslessCutRef, handleExportLosslessCut])
+  }, [
+    exportRef,
+    handleExportAll,
+    exportLosslessCutRef,
+    handleExportLosslessCut,
+    updateClipRef,
+    undoRef,
+    redoRef,
+    historyUpdate,
+    historyUndo,
+    historyRedo,
+  ])
 
   const isExporting = exportState !== null
 
@@ -275,13 +313,13 @@ export function ClipsManager({
                 isExporting={isExporting}
                 isActive={activeClipId === clip.id}
                 onActivate={() => onActiveClipChange?.(clip.id)}
-                onUpdate={updateClip}
+                onUpdate={historyUpdate}
                 onRemove={removeClip}
                 onSeek={seekTo}
                 onSetFromPlayhead={(id, field) => {
                   const el = audioElRef.current
                   if (!el) return
-                  updateClip(id, { [field]: el.currentTime })
+                  historyUpdate(id, { [field]: el.currentTime })
                 }}
               />
             ))}

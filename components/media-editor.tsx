@@ -3,13 +3,14 @@
 import { IconArrowLeftDashed, IconArrowRightDashed, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
 
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { cn } from '@/lib/cn'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
-import { db } from '@/lib/db'
+import { type Clip, db } from '@/lib/db'
 import { downloadBlob } from '@/lib/download'
 import { nf } from '@/lib/numbers'
 import { parseSRT } from '@/lib/srt'
@@ -603,6 +604,12 @@ export default function MediaEditor({
   const exportLosslessCutRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
+  const undoClipRef = useRef<(() => void) | null>(null)
+  const redoClipRef = useRef<(() => void) | null>(null)
+  const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
+
+  useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true })
+  useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true })
 
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
@@ -612,7 +619,7 @@ export default function MediaEditor({
   const handleSetActiveClipBound = useCallback(
     (field: 'startSec' | 'endSec', sec: number) => {
       if (!activeClipId) return
-      db.clips.update(activeClipId, { [field]: sec })
+      updateClipRef.current?.(activeClipId, { [field]: sec })
     },
     [activeClipId]
   )
@@ -885,6 +892,9 @@ export default function MediaEditor({
             onExportingChange={setIsExportingClips}
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}
+            updateClipRef={updateClipRef}
+            undoRef={undoClipRef}
+            redoRef={redoClipRef}
           />
         </ResizablePanel>
       </ResizableGroup>
