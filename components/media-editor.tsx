@@ -1,6 +1,6 @@
 'use client'
 
-import { IconDownload, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
+import { IconSearch, IconX } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SearchString from 'search-string'
 
@@ -20,15 +20,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { AudioPlayer } from '@/components/audio-player'
 import { ClipDownload } from '@/components/clip-download'
 import { FileDropZone } from '@/components/file-dropzone'
-import { LocalMediaPicker } from '@/components/local-media-picker'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
   InputGroup,
@@ -37,6 +29,15 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@/components/ui/input-group'
+import {
+  Menubar,
+  MenubarCheckboxItem,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarTrigger,
+} from '@/components/ui/menubar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 
@@ -479,6 +480,9 @@ export default function MediaEditor({
   open,
   onOpenChange,
 }: MediaEditorProps) {
+  const mediaInputRef = useRef<HTMLInputElement>(null)
+  const srtInputRef = useRef<HTMLInputElement>(null)
+
   // Internal SRT state (standalone mode)
   const [srtFile, setSrtFile] = useState<File | null>(null)
   const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
@@ -657,9 +661,98 @@ export default function MediaEditor({
 
   return (
     <div className='fixed inset-0 z-50 flex flex-col bg-bg'>
+      {/* Hidden file inputs for menubar actions */}
+      <input
+        ref={mediaInputRef}
+        type='file'
+        accept={ACCEPTED_MEDIA_FORMATS}
+        className='hidden'
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) loadFile(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={srtInputRef}
+        type='file'
+        accept='.srt,text/srt,application/x-subrip'
+        className='hidden'
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) handleSrtFile(f)
+          e.target.value = ''
+        }}
+      />
+
       {/* Header */}
-      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4 py-2'>
-        <h2 className='min-w-0 flex-1 truncate font-semibold text-sm'>{filename}</h2>
+      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b pr-4 pl-2'>
+        <Menubar className='border-none'>
+          <MenubarMenu>
+            <MenubarTrigger>File</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Open Media…</MenubarItem>
+              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load Subtitles…</MenubarItem>
+              {hasManualMedia && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem onClick={clearFile}>Remove Media</MenubarItem>
+                </>
+              )}
+              {srtFile && (
+                <MenubarItem
+                  onClick={() => {
+                    setSrtFile(null)
+                    setInternalTranscript(null)
+                  }}
+                >
+                  Remove Subtitles
+                </MenubarItem>
+              )}
+              <MenubarSeparator />
+              <MenubarItem onClick={() => onOpenChange(false)}>Close Editor</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+
+          <MenubarMenu>
+            <MenubarTrigger>View</MenubarTrigger>
+            <MenubarContent>
+              <MenubarCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
+                Follow Active Segment
+              </MenubarCheckboxItem>
+              {hasSpeakers && (
+                <MenubarCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
+                  Always Show Speaker Labels
+                </MenubarCheckboxItem>
+              )}
+            </MenubarContent>
+          </MenubarMenu>
+
+          <MenubarMenu>
+            <MenubarTrigger>Export</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadSRT}>
+                Export SRT
+              </MenubarItem>
+              <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadTXT}>
+                Export TXT
+              </MenubarItem>
+              {audioUrl && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem asChild>
+                    <a href={audioUrl} download={filename} target='_blank'>
+                      Download Audio
+                    </a>
+                  </MenubarItem>
+                </>
+              )}
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
+
+        <h2 className='min-w-0 flex-1 truncate text-fg/60 text-sm'>{filename}</h2>
+
         <Button variant='ghost' size='icon-sm' onClick={() => onOpenChange(false)} aria-label='Close editor'>
           <IconX />
         </Button>
@@ -674,64 +767,16 @@ export default function MediaEditor({
               <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />
 
               {/* Toolbar */}
-              <div className='mt-3 space-y-2'>
-                <span className='flex flex-wrap items-center gap-2'>
-                  {tokens.length > 0 && (
-                    <>
-                      <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
-                        <IconDownload />
-                        SRT
-                      </Button>
-                      <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
-                        <IconDownload />
-                        TXT
-                      </Button>
-                    </>
-                  )}
-                  {audioUrl && (
-                    <Button variant='ghost' size='sm' asChild>
-                      <a href={audioUrl} download={filename} target='_blank'>
-                        <IconDownload />
-                        Audio
-                      </a>
-                    </Button>
-                  )}
-
-                  {clipSource && (
-                    <ClipDownload
-                      clipSource={clipSource}
-                      totalDurationSec={totalDurationSec}
-                      baseName={baseName}
-                      showHours={showHours}
-                    />
-                  )}
-
-                  <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant='ghost' size='sm' className='ml-auto'>
-                        <IconSettings />
-                        Settings
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align='end'>
-                      <DropdownMenuLabel>Display</DropdownMenuLabel>
-                      <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
-                        Follow Active Segment
-                      </DropdownMenuCheckboxItem>
-                      {hasSpeakers && (
-                        <DropdownMenuCheckboxItem
-                          checked={showSpeakerPerChunk}
-                          onCheckedChange={setShowSpeakerPerChunk}
-                        >
-                          Always Show Speaker Labels
-                        </DropdownMenuCheckboxItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </span>
-              </div>
+              {clipSource && (
+                <div className='mt-3'>
+                  <ClipDownload
+                    clipSource={clipSource}
+                    totalDurationSec={totalDurationSec}
+                    baseName={baseName}
+                    showHours={showHours}
+                  />
+                </div>
+              )}
             </>
           ) : (
             <FileDropZone
