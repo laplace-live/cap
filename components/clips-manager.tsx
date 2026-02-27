@@ -3,6 +3,7 @@
 import { IconDownload, IconPlayerStopFilled, IconPlus, IconSettings } from '@tabler/icons-react'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
+import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
@@ -31,6 +32,8 @@ type ClipsManagerProps = {
   baseName: string
   /** Whether to display timestamps with an hours component. */
   showHours: boolean
+  /** Transcript tokens used for AI title generation per clip. */
+  tokens: TranscriptToken[]
   /** Ref that the parent can call to trigger "Export All Clips". */
   exportRef?: RefObject<(() => void) | null>
   /** Ref that the parent can call to trigger "Export LosslessCut Project". */
@@ -68,6 +71,7 @@ export function ClipsManager({
   mediaFileName,
   baseName,
   showHours,
+  tokens,
   exportRef,
   exportLosslessCutRef,
   onExportingChange,
@@ -223,6 +227,7 @@ export function ClipsManager({
                 totalDurationSec={totalDurationSec}
                 isExporting={isExporting}
                 isActive={activeClipId === clip.id}
+                tokens={tokens}
                 onActivate={() => onActiveClipChange?.(clip.id)}
                 onUpdate={historyUpdate}
                 onRemove={removeClip}

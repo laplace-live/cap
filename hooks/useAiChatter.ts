@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
+import { chatCompletion, type LlmUsage } from '@/lib/llm'
 
 import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptStore } from '@/hooks/useTranscriptStore'
@@ -16,13 +17,6 @@ const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const DEFAULT_MAX_CONTEXT_CHARS = 2048
 
-export type AiChatterUsage = {
-  prompt_tokens: number
-  completion_tokens: number
-  total_tokens: number
-  cost?: number
-}
-
 export type AiChatterLogEntry = {
   id: string
   timestamp: number
@@ -32,14 +26,14 @@ export type AiChatterLogEntry = {
   reason?: string
   error?: string
   durationMs?: number
-  usage?: AiChatterUsage
+  usage?: LlmUsage
 }
 
 type LlmResult = {
   send: boolean
   message: string
   reason: string
-  usage?: AiChatterUsage
+  usage?: LlmUsage
 }
 
 const RESPONSE_FORMAT = {
@@ -140,54 +134,21 @@ async function generateChatMessage(
     `Set "send" to false only if, even after considering the full context, there is genuinely nothing ` +
     `meaningful to react to (e.g. prolonged silence, pure filler sounds like "嗯", "啊", or identical repetition).`
 
-  const resp = await fetch(`${endpoint}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: 'system',
-          content: systemContent,
-        },
-        {
-          role: 'user',
-          content: userContent,
-        },
-      ],
-      response_format: RESPONSE_FORMAT,
-    }),
+  const { content, usage } = await chatCompletion({
+    endpoint,
+    apiKey,
+    model,
+    messages: [
+      { role: 'system', content: systemContent },
+      { role: 'user', content: userContent },
+    ],
+    responseFormat: RESPONSE_FORMAT,
   })
-
-  if (!resp.ok) {
-    let message = `LLM API error: ${resp.status}`
-    try {
-      const body = await resp.json()
-      if (body.error?.message) message = body.error.message
-    } catch {}
-    throw new Error(message)
-  }
-
-  const data = await resp.json()
-  const content = data.choices?.[0]?.message?.content
-  if (!content) throw new Error('No content in LLM response')
 
   const parsed = JSON.parse(content)
   if (typeof parsed?.send !== 'boolean' || typeof parsed?.message !== 'string' || typeof parsed?.reason !== 'string') {
     throw new Error('Invalid structured output')
   }
-
-  const usage: AiChatterUsage | undefined = data.usage
-    ? {
-        prompt_tokens: data.usage.prompt_tokens ?? 0,
-        completion_tokens: data.usage.completion_tokens ?? 0,
-        total_tokens: data.usage.total_tokens ?? 0,
-        cost: data.usage.cost,
-      }
-    : undefined
 
   return {
     send: parsed.send,

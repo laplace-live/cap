@@ -6,18 +6,30 @@
  * @module ClipRow
  */
 
-import { IconDownload, IconPlayerPlayFilled, IconTrash, IconViewportWide } from '@tabler/icons-react'
-import { useRef, useState } from 'react'
+import {
+  IconDownload,
+  IconLoader2,
+  IconPlayerPlayFilled,
+  IconSparkles,
+  IconTrash,
+  IconViewportWide,
+} from '@tabler/icons-react'
+import { useMemo, useRef, useState } from 'react'
 
+import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 
 import { clipDotVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
+import { generateClipTitle } from '@/lib/llm'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
+
+import { useSettings } from '@/hooks/useSettings'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Timestamp } from '@/components/ui/timestamp'
+import { Tooltip } from '@/components/ui/tooltip'
 
 export type ClipRowProps = {
   /** The clip data to render. */
@@ -32,6 +44,8 @@ export type ClipRowProps = {
   isExporting: boolean
   /** Whether this row is the currently selected clip. */
   isActive: boolean
+  /** Transcript tokens for extracting subtitle text within the clip range. */
+  tokens: TranscriptToken[]
   /** Fired when the row is clicked to select it. */
   onActivate: () => void
   /** Fired when the clip's name or time range is edited. */
@@ -53,6 +67,7 @@ export function ClipRow({
   totalDurationSec,
   isExporting,
   isActive,
+  tokens,
   onActivate,
   onUpdate,
   onRemove,
@@ -61,9 +76,42 @@ export function ClipRow({
   canExport,
 }: ClipRowProps) {
   const [editingName, setEditingName] = useState(false)
+  const [generatingTitle, setGeneratingTitle] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
 
   const color = getClipColor(index)
+  const hasLlm = useSettings(s => !!s.aiChatterLlmApiKey)
+
+  const subtitleTextContext = useMemo(() => {
+    if (tokens.length === 0) return ''
+    const startMs = clip.startSec * 1000
+    const endMs = clip.endSec * 1000
+    return tokens
+      .filter(t => t.start_ms < endMs && t.end_ms > startMs && t.translation_status !== 'translation')
+      .map(t => t.text)
+      .join('')
+      .trim()
+  }, [tokens, clip.startSec, clip.endSec])
+
+  const handleGenerateTitle = async () => {
+    if (!subtitleTextContext || generatingTitle) return
+    setGeneratingTitle(true)
+    try {
+      const {
+        aiChatterLlmApiKey: apiKey,
+        aiChatterLlmEndpoint: endpoint,
+        aiChatterLlmModel: model,
+      } = useSettings.getState()
+      if (!apiKey) return
+
+      const title = await generateClipTitle(subtitleTextContext, { endpoint, apiKey, model })
+      if (title) onUpdate(clip.id, { name: title })
+    } catch (error) {
+      console.error('Failed to generate AI title:', error)
+    } finally {
+      setGeneratingTitle(false)
+    }
+  }
 
   const handleStartChange = (value: string) => {
     const sec = parseTimeInput(value)
@@ -113,40 +161,62 @@ export function ClipRow({
           </button>
         )}
 
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          onClick={() => onSeek(clip.startSec)}
-          aria-label='Play clip'
-          disabled={isExporting}
-        >
-          <IconPlayerPlayFilled className='size-3' />
-        </Button>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          onClick={e => {
-            e.stopPropagation()
-            onExport(clip, index)
-          }}
-          aria-label='Export clip'
-          disabled={isExporting || !canExport || clip.endSec <= clip.startSec}
-        >
-          <IconDownload className='size-3' />
-        </Button>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          tint='red'
-          onClick={e => {
-            e.stopPropagation()
-            onRemove(clip.id)
-          }}
-          aria-label='Remove clip'
-          disabled={isExporting}
-        >
-          <IconTrash className='size-3' />
-        </Button>
+        {subtitleTextContext && (
+          <Tooltip label={hasLlm ? 'Generate title from subtitles' : 'LLM API Key not configured'}>
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              onClick={e => {
+                e.stopPropagation()
+                handleGenerateTitle()
+              }}
+              aria-label='Generate title from subtitles'
+              disabled={isExporting || generatingTitle || !hasLlm}
+            >
+              {generatingTitle ? <IconLoader2 className='animate-spin' /> : <IconSparkles className='size-3' />}
+            </Button>
+          </Tooltip>
+        )}
+        <Tooltip label='Play clip'>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => onSeek(clip.startSec)}
+            aria-label='Play clip'
+            disabled={isExporting}
+          >
+            <IconPlayerPlayFilled />
+          </Button>
+        </Tooltip>
+        <Tooltip label='Export clip'>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={e => {
+              e.stopPropagation()
+              onExport(clip, index)
+            }}
+            aria-label='Export clip'
+            disabled={isExporting || !canExport || clip.endSec <= clip.startSec}
+          >
+            <IconDownload />
+          </Button>
+        </Tooltip>
+        <Tooltip label='Remove clip'>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            tint='red'
+            onClick={e => {
+              e.stopPropagation()
+              onRemove(clip.id)
+            }}
+            aria-label='Remove clip'
+            disabled={isExporting}
+          >
+            <IconTrash />
+          </Button>
+        </Tooltip>
       </div>
 
       <div className='flex items-center gap-1.5'>

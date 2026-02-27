@@ -946,6 +946,7 @@ export default function MediaEditor({
             mediaFileName={filename}
             baseName={baseName}
             showHours={showHours}
+            tokens={tokens}
             exportRef={exportAllClipsRef}
             exportLosslessCutRef={exportLosslessCutRef}
             onExportingChange={setIsExportingClips}
