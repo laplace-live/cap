@@ -1,5 +1,6 @@
 'use client'
 
+import type OpenAI from 'openai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
@@ -36,20 +37,20 @@ type LlmResult = {
   usage?: LlmUsage
 }
 
-const RESPONSE_FORMAT = {
-  type: 'json_schema' as const,
+const RESPONSE_FORMAT: OpenAI.ResponseFormatJSONSchema = {
+  type: 'json_schema',
   json_schema: {
     name: 'chat_message',
     strict: true,
     schema: {
-      type: 'object' as const,
+      type: 'object',
       properties: {
-        send: { type: 'boolean' as const, description: 'Whether the message should be sent' },
+        send: { type: 'boolean', description: 'Whether the message should be sent' },
         message: {
-          type: 'string' as const,
+          type: 'string',
           description: 'The chat message to send (max 40 characters). Empty string if send is false.',
         },
-        reason: { type: 'string' as const, description: 'Brief reason for sending or not sending the message' },
+        reason: { type: 'string', description: 'Brief reason for sending or not sending the message' },
       },
       required: ['send', 'message', 'reason'],
       additionalProperties: false,

@@ -1,12 +1,9 @@
-export type LlmMessage = {
-  role: 'system' | 'user' | 'assistant'
-  content: string
-}
+import type OpenAI from 'openai'
 
-export type LlmUsage = {
-  prompt_tokens: number
-  completion_tokens: number
-  total_tokens: number
+export type LlmUsage = OpenAI.CompletionUsage & {
+  /**
+   * Available in OpenRouter
+   */
   cost?: number
 }
 
@@ -19,8 +16,8 @@ export type ChatCompletionOptions = {
   endpoint: string
   apiKey: string
   model: string
-  messages: LlmMessage[]
-  responseFormat?: object
+  messages: OpenAI.ChatCompletionMessageParam[]
+  responseFormat?: OpenAI.ChatCompletionCreateParams['response_format']
 }
 
 export async function chatCompletion(opts: ChatCompletionOptions): Promise<LlmResponse> {
@@ -46,18 +43,11 @@ export async function chatCompletion(opts: ChatCompletionOptions): Promise<LlmRe
     throw new Error(message)
   }
 
-  const data = await resp.json()
+  const data: OpenAI.ChatCompletion = await resp.json()
   const content = data.choices?.[0]?.message?.content
   if (!content) throw new Error('No content in LLM response')
 
-  const usage: LlmUsage | undefined = data.usage
-    ? {
-        prompt_tokens: data.usage.prompt_tokens ?? 0,
-        completion_tokens: data.usage.completion_tokens ?? 0,
-        total_tokens: data.usage.total_tokens ?? 0,
-        cost: data.usage.cost,
-      }
-    : undefined
+  const usage: LlmUsage | undefined = data.usage ? { ...data.usage, cost: (data.usage as LlmUsage).cost } : undefined
 
   return { content, usage }
 }
