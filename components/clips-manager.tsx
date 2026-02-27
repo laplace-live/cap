@@ -85,6 +85,7 @@ export function ClipsManager({
       name: `Clip ${clips.length + 1}`,
       startSec: currentTime,
       endSec: totalDurationSec || currentTime + 10,
+      createdAt: Date.now(),
     })
   }, [clips.length, sourceKey, totalDurationSec])
 
@@ -166,8 +167,21 @@ export function ClipsManager({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex shrink-0 items-center justify-between border-fg/10 border-b p-4'>
+      <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-4'>
         <span className='font-medium text-sm'>Clips</span>
+        <div className='flex-1' />
+        {clips.length > 0 && (
+          <Button variant='outline' size='sm' onClick={handleExportAll} disabled={isExporting || !clipSource}>
+            {isExporting && exportState ? (
+              `${Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}%`
+            ) : (
+              <>
+                <IconDownload />
+                Export ({clips.length})
+              </>
+            )}
+          </Button>
+        )}
         <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
           <IconPlus />
           Add
@@ -203,7 +217,7 @@ export function ClipsManager({
         )}
       </div>
 
-      {clips.length > 0 && (
+      {(exportState || exportError) && (
         <div className='shrink-0 space-y-2 border-fg/10 border-t p-4'>
           {exportError && <p className='text-red-500 text-xs'>{exportError}</p>}
 
@@ -222,28 +236,6 @@ export function ClipsManager({
               </div>
             </div>
           )}
-
-          <Button size='sm' className='w-full' onClick={handleExportAll} disabled={isExporting || !clipSource}>
-            {isExporting ? (
-              `Exporting… ${Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}%`
-            ) : (
-              <>
-                <IconDownload />
-                Export All Clips ({clips.length})
-              </>
-            )}
-          </Button>
-
-          <Button
-            variant='outline'
-            size='sm'
-            className='w-full'
-            onClick={handleExportLosslessCut}
-            disabled={isExporting}
-          >
-            <IconDownload />
-            Export LosslessCut Project
-          </Button>
         </div>
       )}
     </div>
@@ -305,7 +297,7 @@ function ClipRow({
             }}
             onKeyDown={e => {
               if (e.key === 'Enter') {
-                const v = (e.target as HTMLInputElement).value.trim()
+                const v = e.currentTarget.value.trim()
                 if (v) onUpdate(clip.id, { name: v })
                 setEditingName(false)
               }
@@ -354,7 +346,7 @@ function ClipRow({
               placeholder='0:00'
               onBlur={e => handleStartChange(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') handleStartChange((e.target as HTMLInputElement).value)
+                if (e.key === 'Enter') handleStartChange(e.currentTarget.value)
               }}
             />
             <Button
@@ -382,7 +374,7 @@ function ClipRow({
               placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
               onBlur={e => handleEndChange(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') handleEndChange((e.target as HTMLInputElement).value)
+                if (e.key === 'Enter') handleEndChange(e.currentTarget.value)
               }}
             />
             <Button

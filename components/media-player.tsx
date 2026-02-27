@@ -286,8 +286,8 @@ export function AudioPlayer({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
         >
-          <div className='relative h-6 w-full overflow-hidden bg-fg/10'>
-            <div className='absolute inset-y-0 left-0 bg-fg/20' style={{ width: `${bufferProgress * 100}%` }} />
+          <div className='relative h-6 w-full overflow-hidden bg-fg/5'>
+            <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
             {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
 
             {/* Clip ranges */}

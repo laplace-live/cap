@@ -6,6 +6,7 @@ export interface Clip {
   name: string
   startSec: number
   endSec: number
+  createdAt: number
 }
 
 const db = new Dexie('laplace-cap') as Dexie & {
@@ -15,5 +16,18 @@ const db = new Dexie('laplace-cap') as Dexie & {
 db.version(1).stores({
   clips: 'id, sourceKey',
 })
+
+db.version(2)
+  .stores({
+    clips: 'id, sourceKey, createdAt',
+  })
+  .upgrade(tx =>
+    tx
+      .table('clips')
+      .toCollection()
+      .modify(clip => {
+        if (clip.createdAt === undefined) clip.createdAt = 0
+      })
+  )
 
 export { db }

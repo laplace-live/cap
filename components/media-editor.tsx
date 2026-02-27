@@ -571,7 +571,7 @@ export default function MediaEditor({
   }, [clipSource])
 
   const clips = useLiveQuery(
-    () => (sourceKey ? db.clips.where('sourceKey').equals(sourceKey).toArray() : []),
+    () => (sourceKey ? db.clips.where('sourceKey').equals(sourceKey).sortBy('createdAt') : []),
     [sourceKey],
     []
   )
@@ -631,23 +631,19 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Open Media…</MenubarItem>
-              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load Subtitles…</MenubarItem>
+              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Media…</MenubarItem>
+              {audioUrl && (
+                <MenubarItem asChild>
+                  <a href={audioUrl} download={filename} target='_blank'>
+                    Download Media
+                  </a>
+                </MenubarItem>
+              )}
               {hasManualMedia && (
                 <>
                   <MenubarSeparator />
                   <MenubarItem onClick={clearFile}>Remove Media</MenubarItem>
                 </>
-              )}
-              {srtFile && (
-                <MenubarItem
-                  onClick={() => {
-                    setSrtFile(null)
-                    setInternalTranscript(null)
-                  }}
-                >
-                  Remove Subtitles
-                </MenubarItem>
               )}
               <MenubarSeparator />
               <MenubarItem onClick={() => onOpenChange(false)}>Close Editor</MenubarItem>
@@ -669,33 +665,41 @@ export default function MediaEditor({
           </MenubarMenu>
 
           <MenubarMenu>
-            <MenubarTrigger>Export</MenubarTrigger>
+            <MenubarTrigger>Subtitles</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load Subtitles…</MenubarItem>
+              {srtFile && (
+                <MenubarItem
+                  onClick={() => {
+                    setSrtFile(null)
+                    setInternalTranscript(null)
+                  }}
+                >
+                  Remove Subtitles
+                </MenubarItem>
+              )}
+              <MenubarSeparator />
               <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadSRT}>
                 Export SRT
               </MenubarItem>
               <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadTXT}>
                 Export TXT
               </MenubarItem>
-              {audioUrl && (
-                <>
-                  <MenubarSeparator />
-                  <MenubarItem asChild>
-                    <a href={audioUrl} download={filename} target='_blank'>
-                      Download Audio
-                    </a>
-                  </MenubarItem>
-                </>
-              )}
-              <MenubarSeparator />
+            </MenubarContent>
+          </MenubarMenu>
+
+          <MenubarMenu>
+            <MenubarTrigger>Clips</MenubarTrigger>
+            <MenubarContent>
               <MenubarItem
                 disabled={isExportingClips || !clipSource || clips.length === 0}
                 onClick={() => exportAllClipsRef.current?.()}
               >
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
               </MenubarItem>
+              <MenubarSeparator />
               <MenubarItem disabled={clips.length === 0} onClick={() => exportLosslessCutRef.current?.()}>
-                Export LosslessCut Project
+                Export as LosslessCut Project
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
