@@ -146,7 +146,7 @@ export function ClipsManager({
         .map(c => ({
           start: c.startSec,
           end: c.endSec,
-          name: '',
+          name: c.name,
         })),
     }
     downloadBlob(JSON.stringify(llcProject, null, 2), `${baseName}-proj.llc`, 'application/json')
