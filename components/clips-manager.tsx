@@ -1,6 +1,6 @@
 'use client'
 
-import { IconDownload, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react'
+import { IconDownload, IconPlayerStopFilled, IconPlus, IconSettings } from '@tabler/icons-react'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 import type { Clip } from '@/lib/db'
@@ -10,6 +10,7 @@ import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
 
 import { ClipRow } from '@/components/clip-row'
+import { ClipsSettings } from '@/components/clips-settings'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 
@@ -46,6 +47,10 @@ type ClipsManagerProps = {
   undoRef?: RefObject<(() => void) | null>
   /** Ref exposing redo for the clip history. */
   redoRef?: RefObject<(() => void) | null>
+  /** Whether the clips settings dialog is open. */
+  clipsSettingsOpen?: boolean
+  /** Callback to toggle the clips settings dialog. */
+  onClipsSettingsOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -71,6 +76,8 @@ export function ClipsManager({
   updateClipRef,
   undoRef,
   redoRef,
+  clipsSettingsOpen,
+  onClipsSettingsOpenChange,
 }: ClipsManagerProps) {
   const audioElRef = useRef(audioEl)
   useEffect(() => {
@@ -165,6 +172,15 @@ export function ClipsManager({
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          onClick={() => onClipsSettingsOpenChange?.(true)}
+          aria-label='Clips settings'
+        >
+          <IconSettings />
+        </Button>
+        <ClipsSettings open={!!clipsSettingsOpen} onOpenChange={open => onClipsSettingsOpenChange?.(open)} />
         <div className='flex-1' />
         {clips.length > 0 &&
           (isExporting ? (

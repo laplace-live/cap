@@ -127,6 +127,8 @@ type CaptionSettingsState = {
   setS3BucketName: (bucket: string) => void
   s3PublicUrl: string
   setS3PublicUrl: (url: string) => void
+  clipPreciseMode: boolean
+  setClipPreciseMode: (enabled: boolean) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -234,6 +236,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setS3BucketName: bucket => set({ s3BucketName: bucket }),
       s3PublicUrl: '',
       setS3PublicUrl: url => set({ s3PublicUrl: url }),
+      clipPreciseMode: false,
+      setClipPreciseMode: enabled => set({ clipPreciseMode: enabled }),
     }),
     {
       name: 'caption-settings',

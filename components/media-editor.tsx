@@ -600,6 +600,7 @@ export default function MediaEditor({
   const exportAllClipsRef = useRef<(() => void) | null>(null)
   const exportLosslessCutRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
+  const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
   const undoClipRef = useRef<(() => void) | null>(null)
   const redoClipRef = useRef<(() => void) | null>(null)
@@ -793,6 +794,8 @@ export default function MediaEditor({
               <MenubarItem disabled={clips.length === 0} onClick={() => exportLosslessCutRef.current?.()}>
                 Export as LosslessCut Project
               </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onClick={() => setClipsSettingsOpen(true)}>Clips Settings…</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -937,6 +940,8 @@ export default function MediaEditor({
             updateClipRef={updateClipRef}
             undoRef={undoClipRef}
             redoRef={redoClipRef}
+            clipsSettingsOpen={clipsSettingsOpen}
+            onClipsSettingsOpenChange={setClipsSettingsOpen}
           />
         </ResizablePanel>
       </ResizableGroup>

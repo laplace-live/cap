@@ -123,7 +123,8 @@ async function prepareMp4Clip(
   startSec: number,
   endSec: number,
   onProgress?: (ratio: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preciseMode?: boolean
 ): Promise<ClipPrepResult> {
   const reader = createReader(source, signal)
   const fileSize = await reader.totalSize()
@@ -289,37 +290,36 @@ async function prepareMp4Clip(
 
     trackBatches.push({ newTrackId, sampleObjs, originalSamples: samples, totalDataSize })
 
-    // NOTE: We intentionally do NOT add edit lists (edts/elst) here.
-    // The output uses fragmented MP4 (moof/mdat), and edit lists are
-    // incompatible with fragmented MP4 — most players (VLC, browsers)
-    // ignore them, causing audio/video desync or silent audio.
-    // The clip will start from the nearest keyframe, which is standard
-    // behavior for keyframe-aligned extraction.
-    // const outputMoov = output.getBox('moov')
-    // if (outputMoov) {
-    //   const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
-    //   if (outTrakForEdts) {
-    //     const movieTimescale = outputMoov.mvhd?.timescale || trackInfo.timescale
-    //     const ts = trackInfo.timescale
-    //     const mediaTime = Math.round(startSec * ts - firstDts)
-    //     const segmentDuration = Math.round((endSec - startSec) * movieTimescale)
+    // Edit lists (edts/elst) trim clips to the exact requested start time
+    // but are incompatible with fragmented MP4 in some players (VLC, older
+    // browsers). Only added when the user opts in via "Precise Trim".
+    if (preciseMode) {
+      const outputMoov = output.getBox('moov')
+      if (outputMoov) {
+        const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
+        if (outTrakForEdts) {
+          const movieTimescale = outputMoov.mvhd?.timescale || trackInfo.timescale
+          const ts = trackInfo.timescale
+          const mediaTime = Math.round(startSec * ts - firstDts)
+          const segmentDuration = Math.round((endSec - startSec) * movieTimescale)
 
-    //     const edts = new BoxParser.box.edts()
-    //     const elst = new BoxParser.box.elst()
-    //     elst.version = 0
-    //     elst.flags = 0
-    //     elst.entries = [
-    //       {
-    //         segment_duration: segmentDuration,
-    //         media_time: mediaTime,
-    //         media_rate_integer: 1,
-    //         media_rate_fraction: 0,
-    //       },
-    //     ]
-    //     edts.addBox(elst)
-    //     outTrakForEdts.addBox(edts)
-    //   }
-    // }
+          const edts = new BoxParser.box.edts()
+          const elst = new BoxParser.box.elst()
+          elst.version = 0
+          elst.flags = 0
+          elst.entries = [
+            {
+              segment_duration: segmentDuration,
+              media_time: mediaTime,
+              media_rate_integer: 1,
+              media_rate_fraction: 0,
+            },
+          ]
+          edts.addBox(elst)
+          outTrakForEdts.addBox(edts)
+        }
+      }
+    }
   }
 
   return { reader, output, trackBatches }
@@ -336,9 +336,17 @@ export async function extractMp4Clip(
   startSec: number,
   endSec: number,
   onProgress?: (ratio: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preciseMode?: boolean
 ): Promise<Blob> {
-  const { reader, output, trackBatches } = await prepareMp4Clip(source, startSec, endSec, onProgress, signal)
+  const { reader, output, trackBatches } = await prepareMp4Clip(
+    source,
+    startSec,
+    endSec,
+    onProgress,
+    signal,
+    preciseMode
+  )
 
   // --- Phase 3: download only the byte range that covers the needed samples ---
   let minOffset = Number.POSITIVE_INFINITY
@@ -427,10 +435,18 @@ export async function extractMp4ClipToStream(
   endSec: number,
   writable: FileSystemWritableFileStream,
   onProgress?: (ratio: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preciseMode?: boolean
 ): Promise<void> {
   try {
-    const { reader, output, trackBatches } = await prepareMp4Clip(source, startSec, endSec, onProgress, signal)
+    const { reader, output, trackBatches } = await prepareMp4Clip(
+      source,
+      startSec,
+      endSec,
+      onProgress,
+      signal,
+      preciseMode
+    )
 
     for (const box of output.boxes) {
       await writable.write(serializeBox(box))

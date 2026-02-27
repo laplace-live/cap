@@ -26,6 +26,8 @@ import {
 } from '@/lib/mp4-clip'
 import { formatTimestamp } from '@/lib/time'
 
+import { useSettings } from '@/hooks/useSettings'
+
 /** Progress state for the batch export operation. */
 export type ExportState = {
   /** Zero-based index of the clip currently being exported. */
@@ -54,6 +56,7 @@ export function useClipExport(opts: {
   onExportingChange?: (exporting: boolean) => void
 }) {
   const { clipSource, clips, baseName, showHours, totalDurationSec, mediaFileName, onExportingChange } = opts
+  const clipPreciseMode = useSettings(s => s.clipPreciseMode)
 
   const [exportState, setExportState] = useState<ExportState | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -100,7 +103,8 @@ export function useClipExport(opts: {
               ratio => {
                 setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
               },
-              ctrl.signal
+              ctrl.signal,
+              clipPreciseMode
             )
           } catch (err) {
             if (err instanceof DOMException && err.name === 'AbortError') break
@@ -134,7 +138,8 @@ export function useClipExport(opts: {
               ratio => {
                 setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
               },
-              ctrl.signal
+              ctrl.signal,
+              clipPreciseMode
             )
             const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
             const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
@@ -153,7 +158,7 @@ export function useClipExport(opts: {
       onExportingChange?.(false)
       setExportState(null)
     }
-  }, [clipSource, clips, baseName, showHours, onExportingChange, totalDurationSec])
+  }, [clipSource, clips, baseName, showHours, onExportingChange, totalDurationSec, clipPreciseMode])
 
   const handleCancelExport = useCallback(() => {
     abortCtrlRef.current?.abort()
