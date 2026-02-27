@@ -604,7 +604,8 @@ export default function MediaEditor({
       />
 
       {/* Header */}
-      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b pr-4 pl-2'>
+      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4'>
+        <h1 className='font-logo font-semibold text-xl tracking-tight'>LAPLACE Cap</h1>
         <Menubar className='border-none'>
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
