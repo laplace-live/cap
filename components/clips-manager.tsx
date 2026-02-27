@@ -395,7 +395,7 @@ function ClipRow({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-select clip row
     // biome-ignore lint/a11y/noStaticElementInteractions: click-to-select clip row
-    <div className={cn('cursor-pointer border-b px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
+    <div className={cn('cursor-pointer px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
       <div className='mb-2 flex items-center gap-1.5'>
         <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
 
