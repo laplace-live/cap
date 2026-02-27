@@ -197,8 +197,13 @@ export async function extractMp4Clip(
 
   onProgress?.(0.85)
 
-  // --- Phase 4: build the output MP4 via addTrack / addSample ---
+  // --- Phase 4: build the output MP4 ---
+  // Instead of calling addSample() per sample (which creates a moof+mdat pair
+  // for EACH sample, causing stack overflow with large sample counts), we batch
+  // all samples per track into a single moof+mdat fragment.
   const output = createFile()
+
+  const trackBatches: { newTrackId: number; sampleObjs: Sample[]; mdatData: Uint8Array }[] = []
 
   for (const { trackInfo, trak, samples } of trackWork) {
     const stsd = trak.mdia.minf.stbl.stsd
@@ -227,24 +232,51 @@ export async function extractMp4Clip(
     const newTrackId = output.addTrack(opts)
     const firstDts = samples[0].dts
 
-    for (const sample of samples) {
-      const off = sample.offset - minOffset
-      const bytes = allData.slice(off, off + sample.size)
+    const outTrak = output.getTrackById(newTrackId)
+    outTrak.first_dts = 0
 
-      output.addSample(newTrackId, bytes, {
+    const description = outTrak.mdia.minf.stbl.stsd.entries[0]
+    const sampleObjs: Sample[] = []
+    let totalDataSize = 0
+    for (const sample of samples) {
+      sampleObjs.push({
+        number: sampleObjs.length,
+        track_id: newTrackId,
+        timescale: trackInfo.timescale,
+        description_index: 0,
+        description,
+        size: sample.size,
+        alreadyRead: sample.size,
         duration: sample.duration,
         dts: sample.dts - firstDts,
         cts: sample.cts - firstDts,
         is_sync: sample.is_sync,
+        is_leading: 0,
+        depends_on: 0,
+        is_depended_on: 0,
+        has_redundancy: 0,
+        degradation_priority: 0,
+        offset: 0,
       })
+      totalDataSize += sample.size
     }
+
+    const mdatData = new Uint8Array(totalDataSize)
+    let pos = 0
+    for (const sample of samples) {
+      const off = sample.offset - minOffset
+      mdatData.set(allData.subarray(off, off + sample.size), pos)
+      pos += sample.size
+    }
+
+    trackBatches.push({ newTrackId, sampleObjs, mdatData })
 
     // Add edit list so the player only presents the exact requested range,
     // skipping pre-roll keyframe samples needed for decoding.
     const outputMoov = output.getBox('moov')
     if (outputMoov) {
-      const trak = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
-      if (trak) {
+      const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
+      if (outTrakForEdts) {
         const movieTimescale = outputMoov.mvhd?.timescale || trackInfo.timescale
         const ts = trackInfo.timescale
         const mediaTime = Math.round(startSec * ts - firstDts)
@@ -263,9 +295,19 @@ export async function extractMp4Clip(
           },
         ]
         edts.addBox(elst)
-        trak.addBox(edts)
+        outTrakForEdts.addBox(edts)
       }
     }
+  }
+
+  // Create one moof+mdat per track instead of per sample.
+  for (const { sampleObjs, mdatData } of trackBatches) {
+    const moof = output.addBox(output.createMoof(sampleObjs))
+    moof.computeSize()
+    moof.trafs[0].truns[0].data_offset = moof.size + 8
+
+    const mdat = output.addBox(new BoxParser.box.mdat())
+    mdat.data = mdatData
   }
 
   onProgress?.(0.95)
