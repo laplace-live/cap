@@ -8,6 +8,7 @@ import {
   IconPlayerPlayFilled,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 
 import { cn } from '@/lib/cn'
 import { formatTime } from '@/lib/time'
@@ -214,6 +215,22 @@ export function AudioPlayer({
     frameCancelledRef.current = true
     setEditingFrame(false)
   }
+
+  const seekBySeconds = useCallback((seconds: number) => {
+    const el = elRef.current
+    if (!el) return
+    const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + seconds))
+    el.currentTime = newTime
+    setCurrentTime(newTime)
+  }, [])
+
+  useHotkeys('left', () => seekBySeconds(-1), { preventDefault: true })
+  useHotkeys('right', () => seekBySeconds(1), { preventDefault: true })
+  useHotkeys('alt+left', () => stepFrame(-1), { preventDefault: true })
+  useHotkeys('alt+right', () => stepFrame(1), { preventDefault: true })
+  useHotkeys('ctrl+left, meta+left', () => seekBySeconds(-5), { preventDefault: true })
+  useHotkeys('ctrl+right, meta+right', () => seekBySeconds(5), { preventDefault: true })
+  useHotkeys('space', () => togglePlay(), { preventDefault: true })
 
   const seekFromPointer = (e: React.PointerEvent) => {
     const bar = barRef.current
