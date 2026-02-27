@@ -416,6 +416,7 @@ export default function MediaEditor({
 }: MediaEditorProps) {
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const srtInputRef = useRef<HTMLInputElement>(null)
+  const llcInputRef = useRef<HTMLInputElement>(null)
 
   // Internal SRT state (standalone mode)
   const [srtFile, setSrtFile] = useState<File | null>(null)
@@ -602,6 +603,42 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
+  const handleImportLosslessCut = useCallback(
+    (file: File) => {
+      if (!sourceKey) return
+      file.text().then(text => {
+        try {
+          const project = JSON.parse(text)
+          const segments = project.cutSegments
+          if (!Array.isArray(segments)) return
+
+          const now = Date.now()
+          const newClips: Clip[] = segments
+            .filter(
+              (s: { start?: unknown; end?: unknown }) =>
+                typeof s.start === 'number' && typeof s.end === 'number' && s.end > s.start
+            )
+            .map((s: { start: number; end: number; name?: string }, i: number) => ({
+              id: crypto.randomUUID(),
+              sourceKey,
+              name: s.name || `Clip ${clips.length + i + 1}`,
+              startSec: s.start,
+              endSec: s.end,
+              createdAt: now + i,
+            }))
+
+          if (newClips.length > 0) {
+            db.clips.bulkAdd(newClips)
+            setActiveClipId(newClips[0].id)
+          }
+        } catch {
+          // invalid project file
+        }
+      })
+    },
+    [sourceKey, clips.length]
+  )
+
   useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true, enabled: open })
 
@@ -654,6 +691,17 @@ export default function MediaEditor({
         onChange={e => {
           const f = e.target.files?.[0]
           if (f) handleSrtFile(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={llcInputRef}
+        type='file'
+        accept='.llc,application/json'
+        className='hidden'
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) handleImportLosslessCut(f)
           e.target.value = ''
         }}
       />
@@ -732,6 +780,9 @@ export default function MediaEditor({
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
               </MenubarItem>
               <MenubarSeparator />
+              <MenubarItem disabled={!sourceKey} onClick={() => llcInputRef.current?.click()}>
+                Import LosslessCut Project…
+              </MenubarItem>
               <MenubarItem disabled={clips.length === 0} onClick={() => exportLosslessCutRef.current?.()}>
                 Export as LosslessCut Project
               </MenubarItem>
