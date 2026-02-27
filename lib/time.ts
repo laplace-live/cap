@@ -4,8 +4,9 @@
  * The millisecond fraction is always shown (e.g. 0:12.847).
  */
 export function formatTimestamp(ms: number, showHours?: boolean): string {
-  const totalSec = Math.floor(ms / 1000)
-  const frac = Math.round(ms % 1000)
+  const rounded = Math.round(ms)
+  const totalSec = Math.floor(rounded / 1000)
+  const frac = rounded % 1000
   const h = Math.floor(totalSec / 3600)
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
@@ -19,8 +20,9 @@ export function formatTimestamp(ms: number, showHours?: boolean): string {
  * so callers can style them independently.
  */
 export function formatTimestampParts(ms: number, showHours?: boolean): { time: string; ms: string } {
-  const totalSec = Math.floor(ms / 1000)
-  const frac = Math.round(ms % 1000)
+  const rounded = Math.round(ms)
+  const totalSec = Math.floor(rounded / 1000)
+  const frac = rounded % 1000
   const h = Math.floor(totalSec / 3600)
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
