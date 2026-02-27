@@ -8,6 +8,7 @@ import type { ClipSource } from '@/lib/mp4-clip'
 import { cn } from '@/lib/cn'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { downloadBlob } from '@/lib/download'
+import { nf } from '@/lib/numbers'
 import { parseSRT } from '@/lib/srt'
 import { formatTimestamp } from '@/lib/time'
 import { filterSegments, groupTokensIntoSegments, type TranscriptSegment } from '@/lib/transcript'
@@ -838,12 +839,12 @@ export default function MediaEditor({
         <span>
           Subtitles:{' '}
           {externalTranscript
-            ? `Soniox (${tokens.length} tokens)`
+            ? `Soniox (${nf.format(tokens.length)} tokens)`
             : internalTranscript
-              ? `SRT — ${srtFile?.name} (${tokens.length} cues)`
+              ? `SRT — ${srtFile?.name} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
-        {clips.length > 0 && <span>Clips: {clips.length}</span>}
+        {clips.length > 0 && <span>Clips: {nf.format(clips.length)}</span>}
       </footer>
     </div>
   )
