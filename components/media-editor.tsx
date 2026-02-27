@@ -235,13 +235,7 @@ const SegmentRow = memo(function SegmentRow({
   }, [isActive, followActive])
 
   return (
-    <div
-      ref={rowRef}
-      className={cn(
-        '-mx-2 rounded-md px-2 py-1 transition-colors duration-400',
-        isActive && 'bg-ac/10 transition-none'
-      )}
-    >
+    <div ref={rowRef} className={cn('p-3 transition-colors duration-400', isActive && 'bg-ac/10 transition-none')}>
       <div className='flex h-6 items-center gap-2'>
         {onSeek ? (
           <button
@@ -608,8 +602,8 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true })
-  useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true })
+  useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
+  useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true, enabled: open })
 
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
@@ -795,7 +789,7 @@ export default function MediaEditor({
         <ResizablePanel id='transcript' defaultSize='25%' minSize='15%' className='flex flex-col overflow-hidden'>
           {/* Search */}
           {segments.length > 0 && (
-            <div className='shrink-0 border-fg/10 border-b p-4'>
+            <div className='shrink-0 border-fg/10 border-b p-3'>
               <InputGroup>
                 <InputGroupAddon>
                   <IconSearch />
@@ -825,12 +819,12 @@ export default function MediaEditor({
           )}
 
           {/* Transcript segments */}
-          <div className='flex-1 overflow-y-auto p-4'>
+          <div className='flex-1 overflow-y-auto'>
             {segments.length > 0 ? (
               isFiltering && filtered.length === 0 ? (
                 <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
               ) : (
-                <div className='space-y-2'>
+                <div>
                   {filtered.map((seg, idx) => {
                     const showLabel =
                       hasSpeakers &&

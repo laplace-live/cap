@@ -275,7 +275,7 @@ export function ClipsManager({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-4'>
+      <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
         <div className='flex-1' />
         {clips.length > 0 && (
@@ -296,13 +296,13 @@ export function ClipsManager({
         </Button>
       </div>
 
-      <div className='flex-1 overflow-y-auto p-4'>
+      <div className='flex-1 overflow-y-auto'>
         {clips.length === 0 ? (
           <p className='py-8 text-center text-fg/40 text-sm'>
             No clips yet. Add a clip to define a time range for export.
           </p>
         ) : (
-          <div className='space-y-3'>
+          <div data-slot='clips-list' className='divide-fg/10'>
             {clips.map((clip, idx) => (
               <ClipRow
                 key={clip.id}
@@ -395,13 +395,7 @@ function ClipRow({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-select clip row
     // biome-ignore lint/a11y/noStaticElementInteractions: click-to-select clip row
-    <div
-      className={cn(
-        'cursor-pointer rounded-md border p-2.5 transition-colors',
-        isActive ? 'border-ac/60 ring-1 ring-ac/30' : 'border-fg/10'
-      )}
-      onClick={onActivate}
-    >
+    <div className={cn('cursor-pointer border-b px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
       <div className='mb-2 flex items-center gap-1.5'>
         <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
 
