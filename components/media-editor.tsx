@@ -2,7 +2,6 @@
 
 import { IconSearch, IconX } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import SearchString from 'search-string'
 
 import type { ClipSource } from '@/lib/mp4-clip'
 
@@ -11,6 +10,7 @@ import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { downloadBlob } from '@/lib/download'
 import { parseSRT } from '@/lib/srt'
 import { formatTimestamp } from '@/lib/time'
+import { filterSegments, groupTokensIntoSegments, type TranscriptSegment } from '@/lib/transcript'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -42,14 +42,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 
-type TranscriptSegment = {
-  text: string
-  startMs: number
-  id: number
-  tokenEndIdx: number
-  speaker?: string
-}
-
 const SPEAKER_COLORS = [
   'text-sky-600',
   'text-green-600',
@@ -73,91 +65,8 @@ function getSpeakerColorIndex(speaker: string): number {
   return 0
 }
 
-const SENTENCE_END = /[.?!。？！]\s*$/
-const STARTS_WITH_PUNCT = /^\s*[.?!。？！，、；：,;:…—·]/
-
-function groupTokensIntoSegments(tokens: TranscriptToken[], splitOnSpeaker: boolean): TranscriptSegment[] {
-  const segments: TranscriptSegment[] = []
-  let current: TranscriptSegment | null = null
-  let prevEndMs = 0
-
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i]
-    if (token.translation_status === 'translation') continue
-    const speaker = token.speaker ?? ''
-    const gap = current ? token.start_ms - prevEndMs : 0
-    const isPunct = STARTS_WITH_PUNCT.test(token.text)
-
-    const shouldSplit =
-      !current ||
-      (splitOnSpeaker && current.speaker !== speaker) ||
-      (!isPunct && gap > 2000) ||
-      (!isPunct && gap > 600 && current.text.length > 60 && SENTENCE_END.test(current.text))
-
-    if (shouldSplit) {
-      if (current) segments.push(current)
-      current = {
-        text: token.text,
-        startMs: token.start_ms,
-        id: i,
-        tokenEndIdx: i + 1,
-        ...(splitOnSpeaker && { speaker }),
-      }
-    } else if (current) {
-      current.text += token.text
-      current.tokenEndIdx = i + 1
-    }
-
-    prevEndMs = token.end_ms
-  }
-
-  if (current) segments.push(current)
-  return segments
-}
-
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function filterSegments(
-  segments: TranscriptSegment[],
-  query: string,
-  getDisplayName: (speaker: string) => string
-): { filtered: TranscriptSegment[]; highlights: string[] } {
-  if (!query.trim()) return { filtered: segments, highlights: [] }
-
-  const parsed = SearchString.parse(query)
-  const textSegs = parsed.getTextSegments()
-  const conditions = parsed.getConditionArray()
-
-  const positiveTexts = textSegs.filter(t => !t.negated).map(t => t.text.toLowerCase())
-  const negativeTexts = textSegs.filter(t => t.negated).map(t => t.text.toLowerCase())
-
-  const speakerConds = conditions.filter(c => c.keyword === 'speaker')
-  const positiveSpeakers = speakerConds.filter(c => !c.negated).map(c => c.value.toLowerCase())
-  const negativeSpeakers = speakerConds.filter(c => c.negated).map(c => c.value.toLowerCase())
-
-  const filtered = segments.filter(seg => {
-    const textLower = seg.text.toLowerCase()
-    const speakerDisplay = seg.speaker ? getDisplayName(seg.speaker).toLowerCase() : ''
-    const speakerRaw = seg.speaker?.toLowerCase() ?? ''
-
-    for (const neg of negativeTexts) {
-      if (textLower.includes(neg)) return false
-    }
-    for (const neg of negativeSpeakers) {
-      if (speakerDisplay.includes(neg) || speakerRaw.includes(neg)) return false
-    }
-    if (positiveSpeakers.length > 0) {
-      if (!positiveSpeakers.some(s => speakerDisplay.includes(s) || speakerRaw.includes(s))) return false
-    }
-    for (const pos of positiveTexts) {
-      if (!textLower.includes(pos)) return false
-    }
-    return true
-  })
-
-  return { filtered, highlights: positiveTexts.filter(t => t.length > 0) }
 }
 
 function HighlightedText({ text, highlights }: { text: string; highlights: string[] }) {
@@ -540,7 +449,11 @@ export default function MediaEditor({
 
   const hasSpeakers = useMemo(() => tokens.some(t => t.speaker != null && t.speaker !== ''), [tokens])
 
-  const segments = useMemo(() => groupTokensIntoSegments(tokens, hasSpeakers), [hasSpeakers, tokens])
+  const isLocalSrt = !externalTranscript && !!internalTranscript
+  const segments = useMemo(
+    () => groupTokensIntoSegments(tokens, hasSpeakers, isLocalSrt),
+    [hasSpeakers, tokens, isLocalSrt]
+  )
 
   const showHours = useMemo(() => {
     const last = tokens.at(-1)
@@ -753,7 +666,10 @@ export default function MediaEditor({
                 </>
               )}
               <MenubarSeparator />
-              <MenubarItem disabled={isExportingClips || !clipSource || clips.length === 0} onClick={() => exportAllClipsRef.current?.()}>
+              <MenubarItem
+                disabled={isExportingClips || !clipSource || clips.length === 0}
+                onClick={() => exportAllClipsRef.current?.()}
+              >
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
               </MenubarItem>
             </MenubarContent>
