@@ -27,6 +27,7 @@ type ClipsManagerProps = {
   baseName: string
   showHours: boolean
   exportRef?: RefObject<(() => void) | null>
+  onExportingChange?: (exporting: boolean) => void
 }
 
 const CLIP_COLORS = [
@@ -49,6 +50,7 @@ export function ClipsManager({
   baseName,
   showHours,
   exportRef,
+  onExportingChange,
 }: ClipsManagerProps) {
   const audioElRef = useRef(audioEl)
   useEffect(() => {
@@ -62,6 +64,7 @@ export function ClipsManager({
   } | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const abortRef = useRef(false)
+  const exportingRef = useRef(false)
 
   const addClip = useCallback(() => {
     const currentTime = audioElRef.current?.currentTime ?? 0
@@ -96,32 +99,38 @@ export function ClipsManager({
   }, [])
 
   const handleExportAll = useCallback(async () => {
-    if (!clipSource || clips.length === 0) return
+    if (!clipSource || clips.length === 0 || exportingRef.current) return
+    exportingRef.current = true
+    onExportingChange?.(true)
     abortRef.current = false
     setExportError(null)
 
-    for (let i = 0; i < clips.length; i++) {
-      if (abortRef.current) break
-      const clip = clips[i]
-      if (clip.endSec <= clip.startSec) continue
+    try {
+      for (let i = 0; i < clips.length; i++) {
+        if (abortRef.current) break
+        const clip = clips[i]
+        if (clip.endSec <= clip.startSec) continue
 
-      setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
+        setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
 
-      try {
-        const blob = await extractMp4Clip(clipSource, clip.startSec, clip.endSec, ratio => {
-          setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-        })
-        const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/:/g, '')
-        const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/:/g, '')
-        downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
-      } catch (err) {
-        setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-        break
+        try {
+          const blob = await extractMp4Clip(clipSource, clip.startSec, clip.endSec, ratio => {
+            setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
+          })
+          const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/:/g, '')
+          const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/:/g, '')
+          downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
+        } catch (err) {
+          setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+          break
+        }
       }
+    } finally {
+      exportingRef.current = false
+      onExportingChange?.(false)
+      setExportState(null)
     }
-
-    setExportState(null)
-  }, [clipSource, clips, baseName, showHours])
+  }, [clipSource, clips, baseName, showHours, onExportingChange])
 
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
