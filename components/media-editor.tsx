@@ -613,18 +613,23 @@ export default function MediaEditor({
           if (!Array.isArray(segments)) return
 
           const now = Date.now()
+          let addedCount = 0
           const newClips: Clip[] = segments
             .filter(
               (s: { start?: unknown; end?: unknown }) =>
                 typeof s.start === 'number' && typeof s.end === 'number' && s.end > s.start
             )
-            .map((s: { start: number; end: number; name?: string }, i: number) => ({
+            .filter(
+              (s: { start: number; end: number; name?: string }) =>
+                !clips.some(c => c.startSec === s.start && c.endSec === s.end && c.name === (s.name || ''))
+            )
+            .map((s: { start: number; end: number; name?: string }) => ({
               id: crypto.randomUUID(),
               sourceKey,
-              name: s.name || `Clip ${clips.length + i + 1}`,
+              name: s.name || `Clip ${clips.length + ++addedCount}`,
               startSec: s.start,
               endSec: s.end,
-              createdAt: now + i,
+              createdAt: now + addedCount,
             }))
 
           if (newClips.length > 0) {
@@ -636,7 +641,7 @@ export default function MediaEditor({
         }
       })
     },
-    [sourceKey, clips.length]
+    [sourceKey, clips]
   )
 
   useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
