@@ -11,9 +11,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 
 import { cn } from '@/lib/cn'
-import { formatTime } from '@/lib/time'
 
 import { Button } from '@/components/ui/button'
+import { Timestamp } from '@/components/ui/timestamp'
 
 import { Input } from './ui/input'
 
@@ -314,7 +314,7 @@ export function AudioPlayer({
         </div>
 
         <div data-slot='audio-player-controls' className='flex items-center justify-center gap-2'>
-          <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(currentTime)}</span>
+          <Timestamp seconds={currentTime} className='shrink-0 font-mono text-xs' />
 
           <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
             <IconCaretLeftFilled />
@@ -334,7 +334,7 @@ export function AudioPlayer({
             <IconCaretRightFilled />
           </Button>
 
-          <span className='shrink-0 font-mono text-fg/60 text-xs tabular-nums'>{formatTime(duration)}</span>
+          <Timestamp seconds={duration} className='shrink-0 font-mono text-xs' />
 
           {hasVideo && (
             <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>

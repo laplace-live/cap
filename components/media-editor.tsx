@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/menubar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
+import { Timestamp } from '@/components/ui/timestamp'
 
 const SPEAKER_COLORS = [
   'text-sky-600',
@@ -242,13 +243,13 @@ const SegmentRow = memo(function SegmentRow({
             onClick={() => onSeek(seg.startMs)}
             className={cn(
               'focus-ring cursor-pointer font-mono text-xs underline-offset-2 hover:text-ac hover:underline',
-              isActive ? 'text-ac' : 'text-fg/60'
+              isActive ? 'text-ac' : 'text-fg'
             )}
           >
-            {formatTimestamp(seg.startMs, showHours)}
+            <Timestamp ms={seg.startMs} showHours={showHours} />
           </button>
         ) : (
-          <span className='font-mono text-fg/60 text-xs'>{formatTimestamp(seg.startMs, showHours)}</span>
+          <Timestamp ms={seg.startMs} showHours={showHours} className='font-mono text-xs' />
         )}
         {showLabel && seg.speaker && (
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />

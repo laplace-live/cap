@@ -10,6 +10,7 @@ import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Timestamp } from '@/components/ui/timestamp'
 
 export type Clip = {
   id: string
@@ -121,8 +122,8 @@ export function ClipsManager({
           const blob = await extractMp4Clip(clipSource, clip.startSec, clip.endSec, ratio => {
             setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
           })
-          const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/:/g, '')
-          const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/:/g, '')
+          const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
+          const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
           downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
         } catch (err) {
           setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -399,8 +400,8 @@ function ClipRow({
       </div>
 
       {clip.endSec > clip.startSec && (
-        <p className='mt-1.5 text-fg/40 text-xs'>
-          Duration: {formatTimestamp((clip.endSec - clip.startSec) * 1000, showHours)}
+        <p className='mt-1.5 text-xs'>
+          Duration: <Timestamp ms={(clip.endSec - clip.startSec) * 1000} showHours={showHours} />
         </p>
       )}
       {clip.endSec <= clip.startSec && <p className='mt-1.5 text-red-500 text-xs'>End must be after start</p>}
