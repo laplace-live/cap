@@ -109,6 +109,7 @@ export default function TranscriptionList() {
                       type='button'
                       className='flex cursor-pointer items-center gap-1.5 truncate hover:text-ac'
                       onClick={() => handleViewTranscript(t)}
+                      disabled={viewLoading === t.id}
                     >
                       {t.filename}
                       {viewLoading === t.id && <Loading className='size-3' />}
