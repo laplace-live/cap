@@ -14,7 +14,7 @@ import type { Clip } from '@/lib/db'
 
 import { cn } from '@/lib/cn'
 
-import { clipOverlayVariants, getClipColor } from '@/components/clips-manager'
+import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/components/clips-manager'
 import { Button } from '@/components/ui/button'
 import { Timestamp } from '@/components/ui/timestamp'
 
@@ -29,6 +29,10 @@ type AudioPlayerProps = {
   clips?: Clip[]
   /** Frame rate used for frame stepping (default 30) */
   frameRate?: number
+  /** The currently active (selected) clip ID. */
+  activeClipId?: string | null
+  /** Callback fired when the active clip changes (e.g. on seek into a clip range). */
+  onActiveClipChange?: (id: string | null) => void
 }
 
 export function AudioPlayer({
@@ -38,6 +42,8 @@ export function AudioPlayer({
   className,
   clips,
   frameRate = 30,
+  activeClipId,
+  onActiveClipChange,
 }: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
@@ -218,7 +224,7 @@ export function AudioPlayer({
   useHotkeys('ctrl+right, meta+right', () => seekBySeconds(5), { preventDefault: true })
   useHotkeys('space', () => togglePlay(), { preventDefault: true })
 
-  const seekFromPointer = (e: React.PointerEvent) => {
+  const seekFromPointer = (e: React.PointerEvent, activateClip = false) => {
     const bar = barRef.current
     const el = elRef.current
     if (!bar || !el || !duration) return
@@ -227,13 +233,18 @@ export function AudioPlayer({
     const time = fraction * duration
     el.currentTime = time
     setCurrentTime(time)
+
+    if (activateClip && onActiveClipChange && clips) {
+      const hit = clips.find(c => time >= c.startSec && time <= c.endSec)
+      if (hit) onActiveClipChange(hit.id)
+    }
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!duration) return
     draggingRef.current = true
     e.currentTarget.setPointerCapture(e.pointerId)
-    seekFromPointer(e)
+    seekFromPointer(e, true)
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -283,10 +294,15 @@ export function AudioPlayer({
                 const right = Math.min(100, (clip.endSec / duration) * 100)
                 const width = right - left
                 if (width <= 0) return null
+                const color = getClipColor(idx)
+                const isActive = clip.id === activeClipId
                 return (
                   <div
                     key={clip.id}
-                    className={cn('absolute inset-y-0', clipOverlayVariants({ color: getClipColor(idx) }))}
+                    className={cn(
+                      'absolute inset-y-0',
+                      isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
+                    )}
                     style={{ left: `${left}%`, width: `${width}%` }}
                   />
                 )

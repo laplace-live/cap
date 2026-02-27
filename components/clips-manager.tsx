@@ -1,6 +1,6 @@
 'use client'
 
-import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash, IconViewportWide } from '@tabler/icons-react'
 import { cva } from 'class-variance-authority'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -37,6 +37,10 @@ type ClipsManagerProps = {
   exportLosslessCutRef?: RefObject<(() => void) | null>
   /** Callback fired when the export-all operation starts or finishes. */
   onExportingChange?: (exporting: boolean) => void
+  /** The currently active (selected) clip ID. */
+  activeClipId?: string | null
+  /** Callback fired when the active clip changes. */
+  onActiveClipChange?: (id: string | null) => void
 }
 
 export const CLIP_COLOR_NAMES = ['sky', 'green', 'amber', 'purple', 'rose', 'teal', 'indigo', 'orange'] as const
@@ -88,6 +92,21 @@ export const clipOverlayVariants = cva('', {
   },
 })
 
+export const clipOverlayActiveVariants = cva('', {
+  variants: {
+    color: {
+      sky: 'bg-sky-500/60',
+      green: 'bg-green-500/60',
+      amber: 'bg-amber-500/60',
+      purple: 'bg-purple-500/60',
+      rose: 'bg-rose-500/60',
+      teal: 'bg-teal-500/60',
+      indigo: 'bg-indigo-500/60',
+      orange: 'bg-orange-500/60',
+    },
+  },
+})
+
 export function ClipsManager({
   clips,
   sourceKey,
@@ -100,6 +119,8 @@ export function ClipsManager({
   exportRef,
   exportLosslessCutRef,
   onExportingChange,
+  activeClipId,
+  onActiveClipChange,
 }: ClipsManagerProps) {
   const audioElRef = useRef(audioEl)
   useEffect(() => {
@@ -118,23 +139,33 @@ export function ClipsManager({
   const addClip = useCallback(() => {
     if (!sourceKey) return
     const currentTime = audioElRef.current?.currentTime ?? 0
+    const id = crypto.randomUUID()
     db.clips.add({
-      id: crypto.randomUUID(),
+      id,
       sourceKey,
       name: `Clip ${clips.length + 1}`,
       startSec: currentTime,
       endSec: totalDurationSec || currentTime + 10,
       createdAt: Date.now(),
     })
-  }, [clips.length, sourceKey, totalDurationSec])
+    onActiveClipChange?.(id)
+  }, [clips.length, sourceKey, totalDurationSec, onActiveClipChange])
 
   const updateClip = useCallback((id: string, patch: Partial<Omit<Clip, 'id'>>) => {
     db.clips.update(id, patch)
   }, [])
 
-  const removeClip = useCallback((id: string) => {
-    db.clips.delete(id)
-  }, [])
+  const removeClip = useCallback(
+    (id: string) => {
+      db.clips.delete(id)
+      if (id === activeClipId) {
+        const idx = clips.findIndex(c => c.id === id)
+        const next = clips[idx + 1] ?? clips[idx - 1] ?? null
+        onActiveClipChange?.(next?.id ?? null)
+      }
+    },
+    [activeClipId, clips, onActiveClipChange]
+  )
 
   const seekTo = useCallback((sec: number) => {
     const el = audioElRef.current
@@ -242,6 +273,8 @@ export function ClipsManager({
                 showHours={showHours}
                 totalDurationSec={totalDurationSec}
                 isExporting={isExporting}
+                isActive={activeClipId === clip.id}
+                onActivate={() => onActiveClipChange?.(clip.id)}
                 onUpdate={updateClip}
                 onRemove={removeClip}
                 onSeek={seekTo}
@@ -287,6 +320,8 @@ function ClipRow({
   showHours,
   totalDurationSec,
   isExporting,
+  isActive,
+  onActivate,
   onUpdate,
   onRemove,
   onSeek,
@@ -297,6 +332,8 @@ function ClipRow({
   showHours: boolean
   totalDurationSec: number
   isExporting: boolean
+  isActive: boolean
+  onActivate: () => void
   onUpdate: (id: string, patch: Partial<Omit<Clip, 'id'>>) => void
   onRemove: (id: string) => void
   onSeek: (sec: number) => void
@@ -318,7 +355,15 @@ function ClipRow({
   }
 
   return (
-    <div className={cn('rounded-md border border-fg/10 p-2.5')}>
+    // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-select clip row
+    // biome-ignore lint/a11y/noStaticElementInteractions: click-to-select clip row
+    <div
+      className={cn(
+        'cursor-pointer rounded-md border p-2.5 transition-colors',
+        isActive ? 'border-ac/60 ring-1 ring-ac/30' : 'border-fg/10'
+      )}
+      onClick={onActivate}
+    >
       <div className='mb-2 flex items-center gap-1.5'>
         <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
 
@@ -366,7 +411,10 @@ function ClipRow({
           variant='ghost'
           size='icon-sm'
           tint='red'
-          onClick={() => onRemove(clip.id)}
+          onClick={e => {
+            e.stopPropagation()
+            onRemove(clip.id)
+          }}
           aria-label='Remove clip'
           disabled={isExporting}
         >
@@ -431,8 +479,9 @@ function ClipRow({
       </div>
 
       {clip.endSec > clip.startSec && (
-        <p className='mt-1.5 text-xs'>
-          Duration: <Timestamp ms={(clip.endSec - clip.startSec) * 1000} showHours={showHours} />
+        <p className='mt-1.5 flex items-center gap-1 text-xs'>
+          <IconViewportWide className='size-3 opacity-50' />
+          <Timestamp ms={(clip.endSec - clip.startSec) * 1000} showHours={showHours} />
         </p>
       )}
       {clip.endSec <= clip.startSec && <p className='mt-1.5 text-red-500 text-xs'>End must be after start</p>}

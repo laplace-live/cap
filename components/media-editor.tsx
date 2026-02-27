@@ -1,6 +1,6 @@
 'use client'
 
-import { IconSearch, IconX } from '@tabler/icons-react'
+import { IconArrowLeftDashed, IconArrowRightDashed, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDefaultLayout } from 'react-resizable-panels'
@@ -182,7 +182,7 @@ function KaraokeText({
           // biome-ignore lint/a11y/noStaticElementInteractions: inline karaoke text seek
           <span
             key={`${token.start_ms}-${i}`}
-            className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/40')}
+            className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/50')}
             onDoubleClick={() => {
               audioEl.currentTime = token.start_ms / 1000
               if (audioEl.paused) audioEl.play()
@@ -209,6 +209,7 @@ const SegmentRow = memo(function SegmentRow({
   followActive,
   onRename,
   onSeek,
+  onSetActiveClipBound,
 }: {
   seg: TranscriptSegment
   showLabel: boolean
@@ -222,6 +223,7 @@ const SegmentRow = memo(function SegmentRow({
   followActive?: boolean
   onRename: (speaker: string, name: string) => void
   onSeek?: (ms: number) => void
+  onSetActiveClipBound?: (field: 'startSec' | 'endSec', sec: number) => void
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
 
@@ -239,28 +241,50 @@ const SegmentRow = memo(function SegmentRow({
         isActive && 'bg-ac/10 transition-none'
       )}
     >
-      <div className='flex h-5 items-center gap-2'>
+      <div className='flex h-6 items-center gap-2'>
         {onSeek ? (
           <button
             type='button'
             onClick={() => onSeek(seg.startMs)}
             className={cn(
-              'focus-ring cursor-pointer font-mono text-xs underline-offset-2 hover:text-ac hover:underline',
+              'focus-ring cursor-pointer font-mono text-sm underline-offset-2 hover:text-ac hover:underline',
               isActive ? 'text-ac' : 'text-fg'
             )}
           >
             <Timestamp ms={seg.startMs} showHours={showHours} />
           </button>
         ) : (
-          <Timestamp ms={seg.startMs} showHours={showHours} className='font-mono text-xs' />
+          <Timestamp ms={seg.startMs} showHours={showHours} className='font-mono text-sm' />
         )}
         {showLabel && seg.speaker && (
           <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
         )}
+        {onSetActiveClipBound && (
+          <div className='flex items-center gap-1'>
+            <Button
+              size='icon-sm'
+              className='size-5'
+              variant='ghost'
+              title='Set active clip start to this timestamp'
+              onClick={() => onSetActiveClipBound('startSec', seg.startMs / 1000)}
+            >
+              <IconArrowLeftDashed />
+            </Button>
+            <Button
+              size='icon-sm'
+              className='size-5'
+              variant='ghost'
+              title='Set active clip end to this timestamp'
+              onClick={() => onSetActiveClipBound('endSec', seg.startMs / 1000)}
+            >
+              <IconArrowRightDashed />
+            </Button>
+          </div>
+        )}
       </div>
       <p
         className={cn(
-          'text-sm leading-relaxed',
+          'leading-relaxed',
           isActive && !(allTokens && audioEl) && 'text-fg',
           !isActive && onSeek && 'text-fg/70'
         )}
@@ -578,11 +602,20 @@ export default function MediaEditor({
   const exportAllClipsRef = useRef<(() => void) | null>(null)
   const exportLosslessCutRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
+  const [activeClipId, setActiveClipId] = useState<string | null>(null)
 
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
     return last ? last.end_ms / 1000 : 0
   }, [tokens])
+
+  const handleSetActiveClipBound = useCallback(
+    (field: 'startSec' | 'endSec', sec: number) => {
+      if (!activeClipId) return
+      db.clips.update(activeClipId, { [field]: sec })
+    },
+    [activeClipId]
+  )
 
   const isFiltering = debouncedQuery.trim().length > 0
 
@@ -718,7 +751,13 @@ export default function MediaEditor({
           {effectiveAudioUrl ? (
             <>
               {/* Audio/Video player */}
-              <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} clips={clips} />
+              <AudioPlayer
+                src={effectiveAudioUrl}
+                audioRef={handleAudioRef}
+                clips={clips}
+                activeClipId={activeClipId}
+                onActiveClipChange={setActiveClipId}
+              />
 
               {/* Toolbar */}
               {clipSource && (
@@ -784,7 +823,7 @@ export default function MediaEditor({
               isFiltering && filtered.length === 0 ? (
                 <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
               ) : (
-                <div className='space-y-4'>
+                <div className='space-y-2'>
                   {filtered.map((seg, idx) => {
                     const showLabel =
                       hasSpeakers &&
@@ -808,6 +847,7 @@ export default function MediaEditor({
                         followActive={followActive}
                         onRename={handleRenameSpeaker}
                         onSeek={effectiveAudioUrl ? seekTo : undefined}
+                        onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
                       />
                     )
                   })}
@@ -843,6 +883,8 @@ export default function MediaEditor({
             exportRef={exportAllClipsRef}
             exportLosslessCutRef={exportLosslessCutRef}
             onExportingChange={setIsExportingClips}
+            activeClipId={activeClipId}
+            onActiveClipChange={setActiveClipId}
           />
         </ResizablePanel>
       </ResizableGroup>
