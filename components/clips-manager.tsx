@@ -14,8 +14,20 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { Clip } from '@/lib/db'
 
 import { cn } from '@/lib/cn'
-import { downloadBlob, downloadBlobData } from '@/lib/download'
-import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
+import {
+  createFileInDirectory,
+  downloadBlob,
+  downloadBlobData,
+  pickSaveDirectory,
+  supportsDirectoryPicker,
+} from '@/lib/download'
+import {
+  type ClipSource,
+  estimateClipDataSize,
+  extractMp4Clip,
+  extractMp4ClipToStream,
+  FALLBACK_SIZE_LIMIT,
+} from '@/lib/mp4-clip'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
 import { useClipHistory } from '@/hooks/useClipHistory'
@@ -213,31 +225,81 @@ export function ClipsManager({
     abortCtrlRef.current = ctrl
 
     try {
-      for (let i = 0; i < clips.length; i++) {
-        if (ctrl.signal.aborted) break
-        const clip = clips[i]
-        if (clip.endSec <= clip.startSec) continue
-
-        setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
-
+      if (supportsDirectoryPicker()) {
+        let dir: FileSystemDirectoryHandle
         try {
-          const blob = await extractMp4Clip(
-            clipSource,
-            clip.startSec,
-            clip.endSec,
-            ratio => {
-              setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-            },
-            ctrl.signal
-          )
-          const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-          const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-          downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
+          dir = await pickSaveDirectory()
         } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') break
+          if (err instanceof DOMException && err.name === 'AbortError') return
+          throw err
+        }
+
+        for (let i = 0; i < clips.length; i++) {
           if (ctrl.signal.aborted) break
-          setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-          break
+          const clip = clips[i]
+          if (clip.endSec <= clip.startSec) continue
+
+          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
+
+          try {
+            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
+            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
+            const filename = `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`
+
+            const writable = await createFileInDirectory(dir, filename)
+            await extractMp4ClipToStream(
+              clipSource,
+              clip.startSec,
+              clip.endSec,
+              writable,
+              ratio => {
+                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
+              },
+              ctrl.signal
+            )
+          } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') break
+            if (ctrl.signal.aborted) break
+            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+            break
+          }
+        }
+      } else {
+        for (let i = 0; i < clips.length; i++) {
+          if (ctrl.signal.aborted) break
+          const clip = clips[i]
+          if (clip.endSec <= clip.startSec) continue
+
+          const est = estimateClipDataSize(clipSource, totalDurationSec, clip.startSec, clip.endSec)
+          if (est !== null && est > FALLBACK_SIZE_LIMIT) {
+            setExportError(
+              `Clip ${i + 1} is too large (~${Math.round(est / 1024 / 1024)} MB) for in-memory export. ` +
+                'Use Chrome or Edge for streaming export of large clips.'
+            )
+            break
+          }
+
+          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
+
+          try {
+            const blob = await extractMp4Clip(
+              clipSource,
+              clip.startSec,
+              clip.endSec,
+              ratio => {
+                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
+              },
+              ctrl.signal
+            )
+            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
+            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
+            downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
+          } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') break
+            if (ctrl.signal.aborted) break
+            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+            break
+          }
         }
       }
     } finally {
@@ -246,7 +308,7 @@ export function ClipsManager({
       onExportingChange?.(false)
       setExportState(null)
     }
-  }, [clipSource, clips, baseName, showHours, onExportingChange])
+  }, [clipSource, clips, baseName, showHours, onExportingChange, totalDurationSec])
 
   const handleCancelExport = useCallback(() => {
     abortCtrlRef.current?.abort()

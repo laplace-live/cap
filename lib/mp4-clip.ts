@@ -49,21 +49,82 @@ function createReader(source: ClipSource, signal?: AbortSignal): SourceReader {
 
 const MOOV_PROBE_SIZE = 2 * 1024 * 1024
 const DATA_CHUNK_SIZE = 1024 * 1024
+const STREAM_BATCH_SIZE = 16 * 1024 * 1024
+
+export const FALLBACK_SIZE_LIMIT = 500 * 1024 * 1024
+
+type TrackBatch = {
+  newTrackId: number
+  sampleObjs: Sample[]
+  originalSamples: Sample[]
+  totalDataSize: number
+}
+
+type ClipPrepResult = {
+  reader: SourceReader
+  output: ReturnType<typeof createFile>
+  trackBatches: TrackBatch[]
+}
 
 /**
- * Extract a time-range clip from an MP4 source using only the bytes needed.
- *
- * For remote sources, HTTP Range requests fetch the moov atom first, then only
- * the mdat bytes covering the requested interval. For local files, Blob.slice()
- * provides the same efficiency with zero network cost.
+ * Rough estimate of how many bytes a clip will contain, derived from
+ * the source file size and the ratio of clip duration to total duration.
+ * Returns `null` for remote sources (file size not cheaply available).
  */
-export async function extractMp4Clip(
+export function estimateClipDataSize(
+  source: ClipSource,
+  totalDurationSec: number,
+  startSec: number,
+  endSec: number
+): number | null {
+  if (source.type !== 'local' || totalDurationSec <= 0) return null
+  return Math.round(((endSec - startSec) / totalDurationSec) * source.file.size)
+}
+
+function serializeBox(box: { write(ds: DataStream): void }): ArrayBuffer {
+  const ds = new DataStream()
+  ds.endianness = Endianness.BIG_ENDIAN
+  box.write(ds)
+  const pos = ds.getPosition()
+  const buf: ArrayBuffer = ds._buffer ?? ds.buffer
+  return buf.slice(0, pos)
+}
+
+function makeMdatHeader(dataSize: number): ArrayBuffer {
+  const totalBoxSize = dataSize + 8
+  if (totalBoxSize <= 0xffffffff) {
+    const buf = new ArrayBuffer(8)
+    const view = new DataView(buf)
+    view.setUint32(0, totalBoxSize)
+    view.setUint8(4, 0x6d) // m
+    view.setUint8(5, 0x64) // d
+    view.setUint8(6, 0x61) // a
+    view.setUint8(7, 0x74) // t
+    return buf
+  }
+  const buf = new ArrayBuffer(16)
+  const view = new DataView(buf)
+  view.setUint32(0, 1)
+  view.setUint8(4, 0x6d)
+  view.setUint8(5, 0x64)
+  view.setUint8(6, 0x61)
+  view.setUint8(7, 0x74)
+  view.setBigUint64(8, BigInt(dataSize + 16))
+  return buf
+}
+
+/**
+ * Parse the moov atom, identify samples in the requested time range,
+ * and build the output ISOFile skeleton (ftyp + moov with tracks and
+ * edit lists, but no moof/mdat yet).
+ */
+async function prepareMp4Clip(
   source: ClipSource,
   startSec: number,
   endSec: number,
   onProgress?: (ratio: number) => void,
   signal?: AbortSignal
-): Promise<Blob> {
+): Promise<ClipPrepResult> {
   const reader = createReader(source, signal)
   const fileSize = await reader.totalSize()
 
@@ -81,9 +142,6 @@ export async function extractMp4Clip(
   let nextPos: number = mp4.appendBuffer(MP4BoxBuffer.fromArrayBuffer(headBuf, 0))
 
   // moov is often at the end of the file, after a large mdat.
-  // appendBuffer returns the file offset where mp4box expects data next
-  // (i.e. right after the mdat body), so we read forward from there in
-  // chunks until the full moov has been consumed.
   if (!movieInfo && nextPos >= probeSize && nextPos < fileSize) {
     const MOOV_CHUNK = 4 * 1024 * 1024
     let offset = nextPos
@@ -99,7 +157,6 @@ export async function extractMp4Clip(
     throw new Error('Could not find MP4 metadata. The file may not be a valid MP4.')
   }
 
-  // onReady fires synchronously inside appendBuffer, so movieInfo is set by now.
   const info = movieInfo as Movie
 
   onProgress?.(0.1)
@@ -170,48 +227,9 @@ export async function extractMp4Clip(
   onProgress?.(0.2)
   signal?.throwIfAborted()
 
-  // --- Phase 3: download only the byte range that covers the needed samples ---
-  let minOffset = Number.POSITIVE_INFINITY
-  let maxOffset = 0
-  for (const { samples } of trackWork) {
-    for (const s of samples) {
-      if (s.offset < minOffset) minOffset = s.offset
-      const end = s.offset + s.size
-      if (end > maxOffset) maxOffset = end
-    }
-  }
-
-  const totalDataBytes = maxOffset - minOffset
-  const chunks: Uint8Array[] = []
-  let downloaded = 0
-  let readPos = minOffset
-
-  while (readPos < maxOffset) {
-    signal?.throwIfAborted()
-    const end = Math.min(readPos + DATA_CHUNK_SIZE, maxOffset)
-    const chunk = await reader.readRange(readPos, end)
-    chunks.push(new Uint8Array(chunk))
-    downloaded += end - readPos
-    onProgress?.(0.2 + 0.6 * (downloaded / totalDataBytes))
-    readPos = end
-  }
-
-  const allData = new Uint8Array(totalDataBytes)
-  let writePos = 0
-  for (const c of chunks) {
-    allData.set(c, writePos)
-    writePos += c.byteLength
-  }
-
-  onProgress?.(0.85)
-
-  // --- Phase 4: build the output MP4 ---
-  // Instead of calling addSample() per sample (which creates a moof+mdat pair
-  // for EACH sample, causing stack overflow with large sample counts), we batch
-  // all samples per track into a single moof+mdat fragment.
+  // --- Build the output ISOFile with tracks and edit lists ---
   const output = createFile()
-
-  const trackBatches: { newTrackId: number; sampleObjs: Sample[]; mdatData: Uint8Array }[] = []
+  const trackBatches: TrackBatch[] = []
 
   for (const { trackInfo, trak, samples } of trackWork) {
     const stsd = trak.mdia.minf.stbl.stsd
@@ -269,18 +287,8 @@ export async function extractMp4Clip(
       totalDataSize += sample.size
     }
 
-    const mdatData = new Uint8Array(totalDataSize)
-    let pos = 0
-    for (const sample of samples) {
-      const off = sample.offset - minOffset
-      mdatData.set(allData.subarray(off, off + sample.size), pos)
-      pos += sample.size
-    }
+    trackBatches.push({ newTrackId, sampleObjs, originalSamples: samples, totalDataSize })
 
-    trackBatches.push({ newTrackId, sampleObjs, mdatData })
-
-    // Add edit list so the player only presents the exact requested range,
-    // skipping pre-roll keyframe samples needed for decoding.
     const outputMoov = output.getBox('moov')
     if (outputMoov) {
       const outTrakForEdts = outputMoov.traks?.find(t => t.tkhd?.track_id === newTrackId)
@@ -308,11 +316,73 @@ export async function extractMp4Clip(
     }
   }
 
-  // Create one moof+mdat per track instead of per sample.
-  for (const { sampleObjs, mdatData } of trackBatches) {
+  return { reader, output, trackBatches }
+}
+
+/**
+ * Extract a time-range clip from an MP4 source, returning a Blob.
+ *
+ * This holds the entire clip data in memory. For large clips (>500 MB),
+ * prefer {@link extractMp4ClipToStream} with the File System Access API.
+ */
+export async function extractMp4Clip(
+  source: ClipSource,
+  startSec: number,
+  endSec: number,
+  onProgress?: (ratio: number) => void,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const { reader, output, trackBatches } = await prepareMp4Clip(source, startSec, endSec, onProgress, signal)
+
+  // --- Phase 3: download only the byte range that covers the needed samples ---
+  let minOffset = Number.POSITIVE_INFINITY
+  let maxOffset = 0
+  for (const { originalSamples } of trackBatches) {
+    for (const s of originalSamples) {
+      if (s.offset < minOffset) minOffset = s.offset
+      const end = s.offset + s.size
+      if (end > maxOffset) maxOffset = end
+    }
+  }
+
+  const totalDataBytes = maxOffset - minOffset
+  const chunks: Uint8Array[] = []
+  let downloaded = 0
+  let readPos = minOffset
+
+  while (readPos < maxOffset) {
+    signal?.throwIfAborted()
+    const end = Math.min(readPos + DATA_CHUNK_SIZE, maxOffset)
+    const chunk = await reader.readRange(readPos, end)
+    chunks.push(new Uint8Array(chunk))
+    downloaded += end - readPos
+    onProgress?.(0.2 + 0.6 * (downloaded / totalDataBytes))
+    readPos = end
+  }
+
+  const allData = new Uint8Array(totalDataBytes)
+  let writePos = 0
+  for (const c of chunks) {
+    allData.set(c, writePos)
+    writePos += c.byteLength
+  }
+
+  onProgress?.(0.85)
+
+  // --- Phase 4: build the output MP4 ---
+  for (const { sampleObjs, originalSamples, totalDataSize } of trackBatches) {
     const moof = output.addBox(output.createMoof(sampleObjs))
     moof.computeSize()
-    moof.trafs[0].truns[0].data_offset = moof.size + 8
+    const mdatHdrSize = totalDataSize + 8 > 0xffffffff ? 16 : 8
+    moof.trafs[0].truns[0].data_offset = moof.size + mdatHdrSize
+
+    const mdatData = new Uint8Array(totalDataSize)
+    let pos = 0
+    for (const sample of originalSamples) {
+      const off = sample.offset - minOffset
+      mdatData.set(allData.subarray(off, off + sample.size), pos)
+      pos += sample.size
+    }
 
     const mdat = output.addBox(new BoxParser.box.mdat())
     mdat.data = mdatData
@@ -335,4 +405,109 @@ export async function extractMp4Clip(
   onProgress?.(1)
 
   return new Blob([result], { type: 'video/mp4' })
+}
+
+/**
+ * Extract a time-range clip and stream it directly to a
+ * {@link FileSystemWritableFileStream}, keeping peak memory under ~32 MB
+ * regardless of clip size (two {@link STREAM_BATCH_SIZE} buffers for
+ * pipelined read/write).
+ *
+ * The stream is closed on success and aborted on error.
+ */
+export async function extractMp4ClipToStream(
+  source: ClipSource,
+  startSec: number,
+  endSec: number,
+  writable: FileSystemWritableFileStream,
+  onProgress?: (ratio: number) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    const { reader, output, trackBatches } = await prepareMp4Clip(source, startSec, endSec, onProgress, signal)
+
+    for (const box of output.boxes) {
+      await writable.write(serializeBox(box))
+    }
+
+    let totalBytes = 0
+    for (const { totalDataSize } of trackBatches) {
+      totalBytes += totalDataSize
+    }
+    let bytesWritten = 0
+
+    for (const { sampleObjs, originalSamples, totalDataSize } of trackBatches) {
+      signal?.throwIfAborted()
+
+      const moof = output.createMoof(sampleObjs)
+      moof.computeSize()
+
+      const mdatHeaderSize = totalDataSize + 8 > 0xffffffff ? 16 : 8
+      moof.trafs[0].truns[0].data_offset = moof.size + mdatHeaderSize
+
+      await writable.write(serializeBox(moof))
+      await writable.write(makeMdatHeader(totalDataSize))
+
+      let sampleIdx = 0
+      let prevWrite: Promise<void> = Promise.resolve()
+
+      while (sampleIdx < originalSamples.length) {
+        signal?.throwIfAborted()
+
+        // Group consecutive DTS-order samples whose byte span fits in one batch.
+        // Samples within a track have roughly monotonic offsets, so this
+        // typically reads a contiguous range covering many samples.
+        const batchStart = originalSamples[sampleIdx].offset
+        let batchEnd = batchStart + originalSamples[sampleIdx].size
+        let batchLimit = sampleIdx + 1
+        while (batchLimit < originalSamples.length) {
+          const nextEnd = originalSamples[batchLimit].offset + originalSamples[batchLimit].size
+          if (nextEnd - batchStart > STREAM_BATCH_SIZE) break
+          batchEnd = Math.max(batchEnd, nextEnd)
+          batchLimit++
+        }
+
+        // Read the next batch while the previous write is still flushing.
+        const [rangeBuf] = await Promise.all([reader.readRange(batchStart, batchEnd), prevWrite])
+
+        // If every sample byte is contiguous (no inter-track gaps), write the
+        // read buffer directly and skip the copy into a separate write buffer.
+        let batchWriteBytes = 0
+        for (let k = sampleIdx; k < batchLimit; k++) {
+          batchWriteBytes += originalSamples[k].size
+        }
+
+        const rangeBytes = batchEnd - batchStart
+        if (batchWriteBytes === rangeBytes) {
+          prevWrite = writable.write(rangeBuf)
+        } else {
+          const writeBuf = new ArrayBuffer(batchWriteBytes)
+          const writeView = new Uint8Array(writeBuf)
+          const rangeView = new Uint8Array(rangeBuf)
+          let writeOff = 0
+          for (let k = sampleIdx; k < batchLimit; k++) {
+            const s = originalSamples[k]
+            const srcOff = s.offset - batchStart
+            writeView.set(rangeView.subarray(srcOff, srcOff + s.size), writeOff)
+            writeOff += s.size
+          }
+          prevWrite = writable.write(writeBuf)
+        }
+
+        bytesWritten += batchWriteBytes
+        sampleIdx = batchLimit
+        onProgress?.(0.2 + 0.8 * (bytesWritten / totalBytes))
+      }
+
+      await prevWrite
+    }
+
+    await writable.close()
+    onProgress?.(1)
+  } catch (err) {
+    try {
+      await writable.abort()
+    } catch {}
+    throw err
+  }
 }

@@ -22,7 +22,6 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useSettings } from '@/hooks/useSettings'
 
-import { ClipDownload } from '@/components/clip-download'
 import { ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
 import { AudioPlayer } from '@/components/media-player'
@@ -817,16 +816,6 @@ export default function MediaEditor({
               />
 
               {/* Toolbar */}
-              {clipSource && (
-                <div className='mt-3'>
-                  <ClipDownload
-                    clipSource={clipSource}
-                    totalDurationSec={totalDurationSec}
-                    baseName={baseName}
-                    showHours={showHours}
-                  />
-                </div>
-              )}
             </>
           ) : (
             <FileDropZone
