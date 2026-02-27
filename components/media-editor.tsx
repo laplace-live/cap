@@ -19,6 +19,7 @@ import { useSettings } from '@/hooks/useSettings'
 
 import { AudioPlayer } from '@/components/audio-player'
 import { ClipDownload } from '@/components/clip-download'
+import { type Clip, ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -640,6 +641,9 @@ export default function MediaEditor({
     return null
   }, [manualMediaFile, localMediaFile, audioUrl])
 
+  const [clips, setClips] = useState<Clip[]>([])
+  const exportAllClipsRef = useRef<(() => void) | null>(null)
+
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
     return last ? last.end_ms / 1000 : 0
@@ -747,6 +751,14 @@ export default function MediaEditor({
                   </MenubarItem>
                 </>
               )}
+              {clips.length > 0 && clipSource && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem onClick={() => exportAllClipsRef.current?.()}>
+                    Export All Clips ({clips.length})
+                  </MenubarItem>
+                </>
+              )}
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -760,11 +772,11 @@ export default function MediaEditor({
 
       <ResizableGroup>
         {/* Left: Media + Toolbar */}
-        <ResizablePanel defaultSize={50} minSize={25} className='overflow-y-auto p-4'>
+        <ResizablePanel defaultSize={35} minSize={20} className='overflow-y-auto p-4'>
           {effectiveAudioUrl ? (
             <>
               {/* Audio/Video player */}
-              <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />
+              <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} clips={clips} />
 
               {/* Toolbar */}
               {clipSource && (
@@ -789,10 +801,10 @@ export default function MediaEditor({
           )}
         </ResizablePanel>
 
-        <ResizableSeparator withHandle />
+        <ResizableSeparator />
 
-        {/* Right: Search + Transcript */}
-        <ResizablePanel defaultSize={50} minSize={25} className='flex flex-col overflow-hidden'>
+        {/* Middle: Search + Transcript */}
+        <ResizablePanel defaultSize={40} minSize={20} className='flex flex-col overflow-hidden'>
           {/* Search */}
           {segments.length > 0 && (
             <div className='shrink-0 border-fg/10 border-b p-4'>
@@ -872,6 +884,22 @@ export default function MediaEditor({
             )}
           </div>
         </ResizablePanel>
+
+        <ResizableSeparator withHandle />
+
+        {/* Right: Clips Manager */}
+        <ResizablePanel defaultSize={25} minSize={15} className='flex flex-col overflow-hidden'>
+          <ClipsManager
+            clips={clips}
+            onClipsChange={setClips}
+            clipSource={clipSource}
+            audioEl={audioEl}
+            totalDurationSec={totalDurationSec}
+            baseName={baseName}
+            showHours={showHours}
+            exportRef={exportAllClipsRef}
+          />
+        </ResizablePanel>
       </ResizableGroup>
 
       {/* Status bar */}
@@ -894,6 +922,7 @@ export default function MediaEditor({
               ? `SRT — ${srtFile?.name} (${tokens.length} cues)`
               : 'None'}
         </span>
+        {clips.length > 0 && <span>Clips: {clips.length}</span>}
       </footer>
     </div>
   )

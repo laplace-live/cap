@@ -6,15 +6,33 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { formatTime } from '@/lib/time'
 
+type ClipRange = {
+  id: string
+  startSec: number
+  endSec: number
+}
+
+const CLIP_OVERLAY_COLORS = [
+  'bg-sky-500/30',
+  'bg-green-500/30',
+  'bg-amber-500/30',
+  'bg-purple-500/30',
+  'bg-rose-500/30',
+  'bg-teal-500/30',
+  'bg-indigo-500/30',
+  'bg-orange-500/30',
+]
+
 type AudioPlayerProps = {
   src: string
   preload?: 'none' | 'metadata' | 'auto'
   /** Callback ref to access the underlying media element */
   audioRef?: (el: HTMLMediaElement | null) => void
   className?: string
+  clips?: ClipRange[]
 }
 
-export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: AudioPlayerProps) {
+export function AudioPlayer({ src, preload = 'metadata', audioRef, className, clips }: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
   const [hasVideo, setHasVideo] = useState(false)
@@ -187,6 +205,22 @@ export function AudioPlayer({ src, preload = 'metadata', audioRef, className }: 
           <div className='relative h-6 w-full overflow-hidden bg-fg/10'>
             <div className='absolute inset-y-0 left-0 bg-fg/20' style={{ width: `${bufferProgress * 100}%` }} />
             {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
+
+            {/* Clip ranges */}
+            {duration > 0 &&
+              clips?.map((clip, idx) => {
+                const left = Math.max(0, (clip.startSec / duration) * 100)
+                const right = Math.min(100, (clip.endSec / duration) * 100)
+                const width = right - left
+                if (width <= 0) return null
+                return (
+                  <div
+                    key={clip.id}
+                    className={cn('absolute inset-y-0', CLIP_OVERLAY_COLORS[idx % CLIP_OVERLAY_COLORS.length])}
+                    style={{ left: `${left}%`, width: `${width}%` }}
+                  />
+                )
+              })}
           </div>
           <div
             data-slot='audio-player-thumb'
