@@ -19,24 +19,28 @@ interface SourceReader {
   totalSize(): Promise<number>
 }
 
-function createReader(source: ClipSource): SourceReader {
+function createReader(source: ClipSource, signal?: AbortSignal): SourceReader {
   if (source.type === 'local') {
     return {
       totalSize: async () => source.file.size,
-      readRange: async (start, end) => source.file.slice(start, end).arrayBuffer(),
+      readRange: async (start, end) => {
+        signal?.throwIfAborted()
+        return source.file.slice(start, end).arrayBuffer()
+      },
     }
   }
   let cachedSize: number | undefined
   return {
     async totalSize() {
       if (cachedSize !== undefined) return cachedSize
-      const resp = await fetch(source.url, { method: 'HEAD' })
+      const resp = await fetch(source.url, { method: 'HEAD', signal })
       cachedSize = Number(resp.headers.get('content-length') || 0)
       return cachedSize
     },
     async readRange(start, end) {
       const resp = await fetch(source.url, {
         headers: { Range: `bytes=${start}-${end - 1}` },
+        signal,
       })
       return resp.arrayBuffer()
     },
@@ -57,9 +61,10 @@ export async function extractMp4Clip(
   source: ClipSource,
   startSec: number,
   endSec: number,
-  onProgress?: (ratio: number) => void
+  onProgress?: (ratio: number) => void,
+  signal?: AbortSignal
 ): Promise<Blob> {
-  const reader = createReader(source)
+  const reader = createReader(source, signal)
   const fileSize = await reader.totalSize()
 
   onProgress?.(0)
@@ -98,6 +103,7 @@ export async function extractMp4Clip(
   const info = movieInfo as Movie
 
   onProgress?.(0.1)
+  signal?.throwIfAborted()
 
   // --- Phase 2: identify samples in the requested time range ---
   const moov = mp4.getBox('moov')
@@ -162,6 +168,7 @@ export async function extractMp4Clip(
   }
 
   onProgress?.(0.2)
+  signal?.throwIfAborted()
 
   // --- Phase 3: download only the byte range that covers the needed samples ---
   let minOffset = Number.POSITIVE_INFINITY
@@ -180,6 +187,7 @@ export async function extractMp4Clip(
   let readPos = minOffset
 
   while (readPos < maxOffset) {
+    signal?.throwIfAborted()
     const end = Math.min(readPos + DATA_CHUNK_SIZE, maxOffset)
     const chunk = await reader.readRange(readPos, end)
     chunks.push(new Uint8Array(chunk))

@@ -1,6 +1,13 @@
 'use client'
 
-import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash, IconViewportWide } from '@tabler/icons-react'
+import {
+  IconDownload,
+  IconPlayerPlayFilled,
+  IconPlayerStopFilled,
+  IconPlus,
+  IconTrash,
+  IconViewportWide,
+} from '@tabler/icons-react'
 import { cva } from 'class-variance-authority'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -15,6 +22,7 @@ import { useClipHistory } from '@/hooks/useClipHistory'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
 import { Timestamp } from '@/components/ui/timestamp'
 
 type ClipsManagerProps = {
@@ -145,7 +153,7 @@ export function ClipsManager({
     total: number
   } | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
-  const abortRef = useRef(false)
+  const abortCtrlRef = useRef<AbortController | null>(null)
   const exportingRef = useRef(false)
 
   const {
@@ -199,35 +207,50 @@ export function ClipsManager({
     if (!clipSource || clips.length === 0 || exportingRef.current) return
     exportingRef.current = true
     onExportingChange?.(true)
-    abortRef.current = false
     setExportError(null)
+
+    const ctrl = new AbortController()
+    abortCtrlRef.current = ctrl
 
     try {
       for (let i = 0; i < clips.length; i++) {
-        if (abortRef.current) break
+        if (ctrl.signal.aborted) break
         const clip = clips[i]
         if (clip.endSec <= clip.startSec) continue
 
         setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
 
         try {
-          const blob = await extractMp4Clip(clipSource, clip.startSec, clip.endSec, ratio => {
-            setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-          })
+          const blob = await extractMp4Clip(
+            clipSource,
+            clip.startSec,
+            clip.endSec,
+            ratio => {
+              setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
+            },
+            ctrl.signal
+          )
           const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
           const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
           downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
         } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') break
+          if (ctrl.signal.aborted) break
           setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
           break
         }
       }
     } finally {
+      abortCtrlRef.current = null
       exportingRef.current = false
       onExportingChange?.(false)
       setExportState(null)
     }
   }, [clipSource, clips, baseName, showHours, onExportingChange])
+
+  const handleCancelExport = useCallback(() => {
+    abortCtrlRef.current?.abort()
+  }, [])
 
   const handleExportLosslessCut = useCallback(() => {
     if (clips.length === 0) return
@@ -278,18 +301,18 @@ export function ClipsManager({
       <div className='flex shrink-0 items-center gap-2 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
         <div className='flex-1' />
-        {clips.length > 0 && (
-          <Button variant='outline' size='sm' onClick={handleExportAll} disabled={isExporting || !clipSource}>
-            {isExporting && exportState ? (
-              `${Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}%`
-            ) : (
-              <>
-                <IconDownload />
-                Export ({clips.length})
-              </>
-            )}
-          </Button>
-        )}
+        {clips.length > 0 &&
+          (isExporting ? (
+            <Button variant='outline' size='sm' onClick={handleCancelExport}>
+              <IconPlayerStopFilled className='size-3' />
+              Cancel
+            </Button>
+          ) : (
+            <Button variant='outline' size='sm' onClick={handleExportAll} disabled={!clipSource}>
+              <IconDownload />
+              Export ({clips.length})
+            </Button>
+          ))}
         <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
           <IconPlus />
           Add
@@ -328,22 +351,23 @@ export function ClipsManager({
       </div>
 
       {(exportState || exportError) && (
-        <div className='shrink-0 space-y-2 border-fg/10 border-t p-4'>
+        <div className='shrink-0 space-y-2 border-fg/10 border-t p-3 pt-2'>
           {exportError && <p className='text-red-500 text-xs'>{exportError}</p>}
 
           {exportState && (
             <div className='space-y-1'>
-              <p className='text-fg/60 text-xs'>
-                Exporting clip {exportState.clipIdx + 1} of {exportState.total}…
-              </p>
-              <div className='h-1.5 w-full overflow-hidden rounded-full bg-fg/10'>
-                <div
-                  className='h-full rounded-full bg-ac transition-all duration-300'
-                  style={{
-                    width: `${Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}%`,
-                  }}
-                />
+              <div className='flex items-center justify-between'>
+                <p className='text-fg/60 text-xs'>
+                  Exporting clip {exportState.clipIdx + 1} of {exportState.total}…
+                </p>
+                <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelExport}>
+                  Cancel
+                </Button>
               </div>
+              <Progress
+                className='h-2'
+                value={Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}
+              />
             </div>
           )}
         </div>
