@@ -751,7 +751,7 @@ export default function MediaEditor({
           </MenubarMenu>
         </Menubar>
 
-        <h2 className='min-w-0 flex-1 truncate text-fg/60 text-sm'>{filename}</h2>
+        <div className='flex-1' />
 
         <Button variant='ghost' size='icon-sm' onClick={() => onOpenChange(false)} aria-label='Close editor'>
           <IconX />
@@ -880,10 +880,10 @@ export default function MediaEditor({
           Media:{' '}
           {hasManualMedia
             ? (manualMediaFile?.name ?? 'Local file')
-            : audioUrl
-              ? 'Remote URL'
-              : localMediaUrl
-                ? (localMediaFile?.name ?? 'Local file')
+            : localMediaUrl
+              ? (localMediaFile?.name ?? 'Local file')
+              : audioUrl
+                ? `Remote — ${filename}`
                 : 'None'}
         </span>
         <span>
