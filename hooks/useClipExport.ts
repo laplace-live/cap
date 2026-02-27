@@ -15,7 +15,9 @@ import {
   downloadBlob,
   downloadBlobData,
   pickSaveDirectory,
+  pickSaveFile,
   supportsDirectoryPicker,
+  supportsStreamingSave,
 } from '@/lib/download'
 import {
   type ClipSource,
@@ -36,6 +38,10 @@ export type ExportState = {
   clipProgress: number
   /** Total number of clips in the batch. */
   total: number
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
 }
 
 /**
@@ -63,22 +69,102 @@ export function useClipExport(opts: {
   const abortCtrlRef = useRef<AbortController | null>(null)
   const exportingRef = useRef(false)
 
+  const makeFilename = useCallback(
+    (clip: Clip, index: number) => {
+      const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
+      const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
+      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.mp4`
+    },
+    [baseName, showHours]
+  )
+
+  const exportClipStreaming = useCallback(
+    async (
+      source: ClipSource,
+      clip: Clip,
+      writable: FileSystemWritableFileStream,
+      clipIdx: number,
+      total: number,
+      signal: AbortSignal
+    ) => {
+      setExportState({ clipIdx, clipProgress: 0, total })
+      await extractMp4ClipToStream(
+        source,
+        clip.startSec,
+        clip.endSec,
+        writable,
+        ratio => setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null)),
+        signal,
+        clipPreciseMode
+      )
+    },
+    [clipPreciseMode]
+  )
+
+  const exportClipInMemory = useCallback(
+    async (
+      source: ClipSource,
+      clip: Clip,
+      filename: string,
+      clipIdx: number,
+      total: number,
+      signal: AbortSignal
+    ): Promise<boolean> => {
+      const est = estimateClipDataSize(source, totalDurationSec, clip.startSec, clip.endSec)
+      if (est !== null && est > FALLBACK_SIZE_LIMIT) {
+        setExportError(
+          `Clip ${clipIdx + 1} is too large (~${Math.round(est / 1024 / 1024)} MB) for in-memory export. ` +
+            'Use Chrome or Edge for streaming export of large clips.'
+        )
+        return false
+      }
+      setExportState({ clipIdx, clipProgress: 0, total })
+      const blob = await extractMp4Clip(
+        source,
+        clip.startSec,
+        clip.endSec,
+        ratio => setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null)),
+        signal,
+        clipPreciseMode
+      )
+      downloadBlobData(blob, filename)
+      return true
+    },
+    [totalDurationSec, clipPreciseMode]
+  )
+
+  const withExportLifecycle = useCallback(
+    async (fn: (ctrl: AbortController) => Promise<void>) => {
+      if (exportingRef.current) return
+      exportingRef.current = true
+      onExportingChange?.(true)
+      setExportError(null)
+
+      const ctrl = new AbortController()
+      abortCtrlRef.current = ctrl
+
+      try {
+        await fn(ctrl)
+      } finally {
+        abortCtrlRef.current = null
+        exportingRef.current = false
+        onExportingChange?.(false)
+        setExportState(null)
+      }
+    },
+    [onExportingChange]
+  )
+
   const handleExportAll = useCallback(async () => {
-    if (!clipSource || clips.length === 0 || exportingRef.current) return
-    exportingRef.current = true
-    onExportingChange?.(true)
-    setExportError(null)
+    if (!clipSource || clips.length === 0) return
 
-    const ctrl = new AbortController()
-    abortCtrlRef.current = ctrl
-
-    try {
+    await withExportLifecycle(async ctrl => {
       if (supportsDirectoryPicker()) {
         let dir: FileSystemDirectoryHandle
         try {
           dir = await pickSaveDirectory()
         } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return
+          if (isAbortError(err)) return
           throw err
         }
 
@@ -86,29 +172,11 @@ export function useClipExport(opts: {
           if (ctrl.signal.aborted) break
           const clip = clips[i]
           if (clip.endSec <= clip.startSec) continue
-
-          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
-
           try {
-            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-            const filename = `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`
-
-            const writable = await createFileInDirectory(dir, filename)
-            await extractMp4ClipToStream(
-              clipSource,
-              clip.startSec,
-              clip.endSec,
-              writable,
-              ratio => {
-                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-              },
-              ctrl.signal,
-              clipPreciseMode
-            )
+            const writable = await createFileInDirectory(dir, makeFilename(clip, i))
+            await exportClipStreaming(clipSource, clip, writable, i, clips.length, ctrl.signal)
           } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') break
-            if (ctrl.signal.aborted) break
+            if (isAbortError(err) || ctrl.signal.aborted) break
             setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
             break
           }
@@ -118,51 +186,52 @@ export function useClipExport(opts: {
           if (ctrl.signal.aborted) break
           const clip = clips[i]
           if (clip.endSec <= clip.startSec) continue
-
-          const est = estimateClipDataSize(clipSource, totalDurationSec, clip.startSec, clip.endSec)
-          if (est !== null && est > FALLBACK_SIZE_LIMIT) {
-            setExportError(
-              `Clip ${i + 1} is too large (~${Math.round(est / 1024 / 1024)} MB) for in-memory export. ` +
-                'Use Chrome or Edge for streaming export of large clips.'
-            )
-            break
-          }
-
-          setExportState({ clipIdx: i, clipProgress: 0, total: clips.length })
-
           try {
-            const blob = await extractMp4Clip(
-              clipSource,
-              clip.startSec,
-              clip.endSec,
-              ratio => {
-                setExportState(prev => (prev ? { ...prev, clipProgress: ratio } : null))
-              },
-              ctrl.signal,
-              clipPreciseMode
-            )
-            const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-            const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-            downloadBlobData(blob, `${baseName}_clip_${i + 1}_${startTag}-${endTag}.mp4`)
+            const ok = await exportClipInMemory(clipSource, clip, makeFilename(clip, i), i, clips.length, ctrl.signal)
+            if (!ok) break
           } catch (err) {
-            if (err instanceof DOMException && err.name === 'AbortError') break
-            if (ctrl.signal.aborted) break
+            if (isAbortError(err) || ctrl.signal.aborted) break
             setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
             break
           }
         }
       }
-    } finally {
-      abortCtrlRef.current = null
-      exportingRef.current = false
-      onExportingChange?.(false)
-      setExportState(null)
-    }
-  }, [clipSource, clips, baseName, showHours, onExportingChange, totalDurationSec, clipPreciseMode])
+    })
+  }, [clipSource, clips, withExportLifecycle, makeFilename, exportClipStreaming, exportClipInMemory])
 
   const handleCancelExport = useCallback(() => {
     abortCtrlRef.current?.abort()
   }, [])
+
+  const handleExportSingle = useCallback(
+    async (clip: Clip, index: number) => {
+      if (!clipSource || clip.endSec <= clip.startSec) return
+
+      const filename = makeFilename(clip, index)
+
+      await withExportLifecycle(async ctrl => {
+        try {
+          if (supportsStreamingSave()) {
+            let writable: FileSystemWritableFileStream
+            try {
+              writable = await pickSaveFile(filename)
+            } catch (err) {
+              if (isAbortError(err)) return
+              throw err
+            }
+            await exportClipStreaming(clipSource, clip, writable, 0, 1, ctrl.signal)
+          } else {
+            await exportClipInMemory(clipSource, clip, filename, 0, 1, ctrl.signal)
+          }
+        } catch (err) {
+          if (!isAbortError(err) && !ctrl.signal.aborted) {
+            setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+          }
+        }
+      })
+    },
+    [clipSource, withExportLifecycle, makeFilename, exportClipStreaming, exportClipInMemory]
+  )
 
   const handleExportLosslessCut = useCallback(() => {
     if (clips.length === 0) return
@@ -185,6 +254,7 @@ export function useClipExport(opts: {
     exportError,
     isExporting: exportState !== null,
     handleExportAll,
+    handleExportSingle,
     handleCancelExport,
     handleExportLosslessCut,
   }

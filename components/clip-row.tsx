@@ -6,7 +6,7 @@
  * @module ClipRow
  */
 
-import { IconPlayerPlayFilled, IconTrash, IconViewportWide } from '@tabler/icons-react'
+import { IconDownload, IconPlayerPlayFilled, IconTrash, IconViewportWide } from '@tabler/icons-react'
 import { useRef, useState } from 'react'
 
 import type { Clip } from '@/lib/db'
@@ -42,6 +42,10 @@ export type ClipRowProps = {
   onSeek: (sec: number) => void
   /** Set a clip boundary from the current playhead position. */
   onSetFromPlayhead: (id: string, field: 'startSec' | 'endSec') => void
+  /** Fired when the export button is clicked. */
+  onExport: (clip: Clip, index: number) => void
+  /** Whether the clip source is available for export. */
+  canExport: boolean
 }
 
 export function ClipRow({
@@ -56,6 +60,8 @@ export function ClipRow({
   onRemove,
   onSeek,
   onSetFromPlayhead,
+  onExport,
+  canExport,
 }: ClipRowProps) {
   const [editingName, setEditingName] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -118,6 +124,18 @@ export function ClipRow({
           disabled={isExporting}
         >
           <IconPlayerPlayFilled className='size-3' />
+        </Button>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          onClick={e => {
+            e.stopPropagation()
+            onExport(clip, index)
+          }}
+          aria-label='Export clip'
+          disabled={isExporting || !canExport || clip.endSec <= clip.startSec}
+        >
+          <IconDownload className='size-3' />
         </Button>
         <Button
           variant='ghost'

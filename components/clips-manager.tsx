@@ -97,16 +97,23 @@ export function ClipsManager({
     sourceKey,
   })
 
-  const { exportState, exportError, isExporting, handleExportAll, handleCancelExport, handleExportLosslessCut } =
-    useClipExport({
-      clipSource,
-      clips,
-      baseName,
-      showHours,
-      totalDurationSec,
-      mediaFileName,
-      onExportingChange,
-    })
+  const {
+    exportState,
+    exportError,
+    isExporting,
+    handleExportAll,
+    handleExportSingle,
+    handleCancelExport,
+    handleExportLosslessCut,
+  } = useClipExport({
+    clipSource,
+    clips,
+    baseName,
+    showHours,
+    totalDurationSec,
+    mediaFileName,
+    onExportingChange,
+  })
 
   const addClip = useCallback(() => {
     if (!sourceKey) return
@@ -225,6 +232,8 @@ export function ClipsManager({
                   if (!el) return
                   historyUpdate(id, { [field]: el.currentTime })
                 }}
+                onExport={handleExportSingle}
+                canExport={!!clipSource}
               />
             ))}
           </div>
