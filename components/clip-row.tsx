@@ -1,7 +1,7 @@
 /**
  * A single row in the clips sidebar list. Displays the clip name (inline-
- * editable), start/end time inputs with "Set from playhead" buttons, play
- * and delete actions, and the computed clip duration.
+ * editable), start/end time inputs, play and delete actions, and the
+ * computed clip duration.
  *
  * @module ClipRow
  */
@@ -40,8 +40,6 @@ export type ClipRowProps = {
   onRemove: (id: string) => void
   /** Seek the media element to the given second. */
   onSeek: (sec: number) => void
-  /** Set a clip boundary from the current playhead position. */
-  onSetFromPlayhead: (id: string, field: 'startSec' | 'endSec') => void
   /** Fired when the export button is clicked. */
   onExport: (clip: Clip, index: number) => void
   /** Whether the clip source is available for export. */
@@ -59,7 +57,6 @@ export function ClipRow({
   onUpdate,
   onRemove,
   onSeek,
-  onSetFromPlayhead,
   onExport,
   canExport,
 }: ClipRowProps) {
@@ -81,8 +78,8 @@ export function ClipRow({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-select clip row
     // biome-ignore lint/a11y/noStaticElementInteractions: click-to-select clip row
-    <div className={cn('cursor-pointer px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
-      <div className='mb-2 flex items-center gap-1.5'>
+    <div className={cn('cursor-pointer space-y-1 px-3 py-2', isActive && 'bg-ac/10')} onClick={onActivate}>
+      <div className='flex items-center gap-1.5'>
         <div className={cn('size-2.5 shrink-0 rounded-full', clipDotVariants({ color }))} />
 
         {editingName ? (
@@ -153,59 +150,31 @@ export function ClipRow({
       </div>
 
       <div className='flex items-center gap-1.5'>
-        <div className='flex-1 space-y-1'>
-          <div className='flex items-center gap-1'>
-            <Input
-              inputSize='sm'
-              className='flex-1 font-mono'
-              defaultValue={formatTimestamp(clip.startSec * 1000, showHours)}
-              key={`start-${clip.startSec}`}
-              placeholder='0:00'
-              onBlur={e => handleStartChange(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleStartChange(e.currentTarget.value)
-              }}
-            />
-            <Button
-              variant='ghost'
-              size='sm'
-              className='shrink-0 text-[10px]'
-              onClick={() => onSetFromPlayhead(clip.id, 'startSec')}
-              disabled={isExporting}
-              title='Set start to current playhead position'
-            >
-              Set
-            </Button>
-          </div>
-        </div>
+        <Input
+          inputSize='sm'
+          className='flex-1 font-mono'
+          defaultValue={formatTimestamp(clip.startSec * 1000, showHours)}
+          key={`start-${clip.startSec}`}
+          placeholder='0:00'
+          onBlur={e => handleStartChange(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') handleStartChange(e.currentTarget.value)
+          }}
+        />
 
         <span className='text-fg/30 text-xs'>–</span>
 
-        <div className='flex-1 space-y-1'>
-          <div className='flex items-center gap-1'>
-            <Input
-              inputSize='sm'
-              className='flex-1 font-mono'
-              defaultValue={formatTimestamp(clip.endSec * 1000, showHours)}
-              key={`end-${clip.endSec}`}
-              placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
-              onBlur={e => handleEndChange(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleEndChange(e.currentTarget.value)
-              }}
-            />
-            <Button
-              variant='ghost'
-              size='sm'
-              className='shrink-0 text-[10px]'
-              onClick={() => onSetFromPlayhead(clip.id, 'endSec')}
-              disabled={isExporting}
-              title='Set end to current playhead position'
-            >
-              Set
-            </Button>
-          </div>
-        </div>
+        <Input
+          inputSize='sm'
+          className='flex-1 font-mono'
+          defaultValue={formatTimestamp(clip.endSec * 1000, showHours)}
+          key={`end-${clip.endSec}`}
+          placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
+          onBlur={e => handleEndChange(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') handleEndChange(e.currentTarget.value)
+          }}
+        />
       </div>
 
       {clip.endSec > clip.startSec && (

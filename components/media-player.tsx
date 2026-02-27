@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  IconArrowLeftDashed,
+  IconArrowRightDashed,
   IconCaretLeftFilled,
   IconCaretRightFilled,
   IconLoader2,
@@ -33,6 +35,8 @@ type AudioPlayerProps = {
   activeClipId?: string | null
   /** Callback fired when the active clip changes (e.g. on seek into a clip range). */
   onActiveClipChange?: (id: string | null) => void
+  /** Set the active clip's start or end to the current playhead position. */
+  onSetClipBound?: (field: 'startSec' | 'endSec') => void
 }
 
 export function AudioPlayer({
@@ -44,6 +48,7 @@ export function AudioPlayer({
   frameRate = 30,
   activeClipId,
   onActiveClipChange,
+  onSetClipBound,
 }: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
@@ -315,7 +320,7 @@ export function AudioPlayer({
           />
         </div>
 
-        <div data-slot='audio-player-controls' className='flex items-center justify-center gap-2'>
+        <div data-slot='audio-player-controls' className='flex flex-wrap items-center justify-center gap-x-2'>
           <Timestamp seconds={currentTime} className='shrink-0 font-mono text-xs' />
 
           <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
@@ -337,6 +342,32 @@ export function AudioPlayer({
           </Button>
 
           <Timestamp seconds={duration} className='shrink-0 font-mono text-xs' />
+
+          {onSetClipBound && (
+            <>
+              <span className='mx-1 h-4 w-px bg-fg/10' />
+              <Button
+                size='sm'
+                variant='ghost'
+                onClick={() => onSetClipBound('startSec')}
+                disabled={!activeClipId}
+                title='Set active clip start to current playhead'
+              >
+                <IconArrowLeftDashed className='size-3' />
+                Set Start
+              </Button>
+              <Button
+                size='sm'
+                variant='ghost'
+                onClick={() => onSetClipBound('endSec')}
+                disabled={!activeClipId}
+                title='Set active clip end to current playhead'
+              >
+                Set End
+                <IconArrowRightDashed className='size-3' />
+              </Button>
+            </>
+          )}
 
           {hasVideo && (
             <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>

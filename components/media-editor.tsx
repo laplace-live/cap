@@ -819,6 +819,11 @@ export default function MediaEditor({
                 clips={clips}
                 activeClipId={activeClipId}
                 onActiveClipChange={setActiveClipId}
+                onSetClipBound={(field: 'startSec' | 'endSec') => {
+                  const el = audioElRef.current
+                  if (!el || !activeClipId) return
+                  updateClipRef.current?.(activeClipId, { [field]: el.currentTime })
+                }}
               />
 
               {/* Toolbar */}

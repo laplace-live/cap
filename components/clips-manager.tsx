@@ -227,11 +227,6 @@ export function ClipsManager({
                 onUpdate={historyUpdate}
                 onRemove={removeClip}
                 onSeek={seekTo}
-                onSetFromPlayhead={(id, field) => {
-                  const el = audioElRef.current
-                  if (!el) return
-                  historyUpdate(id, { [field]: el.currentTime })
-                }}
                 onExport={handleExportSingle}
                 canExport={!!clipSource}
               />
