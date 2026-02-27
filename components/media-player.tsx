@@ -271,9 +271,10 @@ export function AudioPlayer({
       if (!el) return
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       if (delta === 0) return
-      const direction = delta > 0 ? -1 : 1
-      const step = 1 / effectiveFps
-      const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + direction * step))
+      const absDelta = Math.abs(delta)
+      const frameStep = 1 / effectiveFps
+      const seconds = absDelta < 10 ? frameStep : (absDelta / 100) * 1
+      const newTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + (delta > 0 ? -seconds : seconds)))
       el.currentTime = newTime
       setCurrentTime(newTime)
     },
