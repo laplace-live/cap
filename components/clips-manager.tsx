@@ -4,7 +4,7 @@ import { IconDownload, IconPlayerPlayFilled, IconPlus, IconTrash } from '@tabler
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/cn'
-import { downloadBlobData } from '@/lib/download'
+import { downloadBlob, downloadBlobData } from '@/lib/download'
 import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
@@ -24,9 +24,11 @@ type ClipsManagerProps = {
   clipSource: ClipSource | null
   audioEl: HTMLMediaElement | null
   totalDurationSec: number
+  mediaFileName: string
   baseName: string
   showHours: boolean
   exportRef?: RefObject<(() => void) | null>
+  exportLosslessCutRef?: RefObject<(() => void) | null>
   onExportingChange?: (exporting: boolean) => void
 }
 
@@ -47,9 +49,11 @@ export function ClipsManager({
   clipSource,
   audioEl,
   totalDurationSec,
+  mediaFileName,
   baseName,
   showHours,
   exportRef,
+  exportLosslessCutRef,
   onExportingChange,
 }: ClipsManagerProps) {
   const audioElRef = useRef(audioEl)
@@ -132,12 +136,30 @@ export function ClipsManager({
     }
   }, [clipSource, clips, baseName, showHours, onExportingChange])
 
+  const handleExportLosslessCut = useCallback(() => {
+    if (clips.length === 0) return
+    const llcProject = {
+      version: 1,
+      mediaFileName,
+      cutSegments: clips
+        .filter(c => c.endSec > c.startSec)
+        .map(c => ({
+          start: c.startSec,
+          end: c.endSec,
+          name: '',
+        })),
+    }
+    downloadBlob(JSON.stringify(llcProject, null, 2), `${baseName}-proj.llc`, 'application/json')
+  }, [clips, mediaFileName, baseName])
+
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
+    if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
     return () => {
       if (exportRef) exportRef.current = null
+      if (exportLosslessCutRef) exportLosslessCutRef.current = null
     }
-  }, [exportRef, handleExportAll])
+  }, [exportRef, handleExportAll, exportLosslessCutRef, handleExportLosslessCut])
 
   const isExporting = exportState !== null
 
@@ -209,6 +231,17 @@ export function ClipsManager({
                 Export All Clips ({clips.length})
               </>
             )}
+          </Button>
+
+          <Button
+            variant='outline'
+            size='sm'
+            className='w-full'
+            onClick={handleExportLosslessCut}
+            disabled={isExporting}
+          >
+            <IconDownload />
+            Export LosslessCut Project
           </Button>
         </div>
       )}

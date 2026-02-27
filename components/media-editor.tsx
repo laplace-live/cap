@@ -556,6 +556,7 @@ export default function MediaEditor({
 
   const [clips, setClips] = useState<Clip[]>([])
   const exportAllClipsRef = useRef<(() => void) | null>(null)
+  const exportLosslessCutRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
 
   const totalDurationSec = useMemo(() => {
@@ -672,6 +673,9 @@ export default function MediaEditor({
                 onClick={() => exportAllClipsRef.current?.()}
               >
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
+              </MenubarItem>
+              <MenubarItem disabled={clips.length === 0} onClick={() => exportLosslessCutRef.current?.()}>
+                Export LosslessCut Project
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
@@ -809,9 +813,11 @@ export default function MediaEditor({
             clipSource={clipSource}
             audioEl={audioEl}
             totalDurationSec={totalDurationSec}
+            mediaFileName={filename}
             baseName={baseName}
             showHours={showHours}
             exportRef={exportAllClipsRef}
+            exportLosslessCutRef={exportLosslessCutRef}
             onExportingChange={setIsExportingClips}
           />
         </ResizablePanel>
