@@ -31,14 +31,14 @@ type ClipsManagerProps = {
 }
 
 const CLIP_COLORS = [
-  'bg-sky-500/40',
-  'bg-green-500/40',
-  'bg-amber-500/40',
-  'bg-purple-500/40',
-  'bg-rose-500/40',
-  'bg-teal-500/40',
-  'bg-indigo-500/40',
-  'bg-orange-500/40',
+  { bg: 'bg-sky-500/40', dot: 'bg-sky-500/80' },
+  { bg: 'bg-green-500/40', dot: 'bg-green-500/80' },
+  { bg: 'bg-amber-500/40', dot: 'bg-amber-500/80' },
+  { bg: 'bg-purple-500/40', dot: 'bg-purple-500/80' },
+  { bg: 'bg-rose-500/40', dot: 'bg-rose-500/80' },
+  { bg: 'bg-teal-500/40', dot: 'bg-teal-500/80' },
+  { bg: 'bg-indigo-500/40', dot: 'bg-indigo-500/80' },
+  { bg: 'bg-orange-500/40', dot: 'bg-orange-500/80' },
 ]
 
 export function ClipsManager({
@@ -240,7 +240,7 @@ function ClipRow({
   const [editingName, setEditingName] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
 
-  const colorClass = CLIP_COLORS[index % CLIP_COLORS.length]
+  const clipColor = CLIP_COLORS[index % CLIP_COLORS.length]
 
   const handleStartChange = (value: string) => {
     const sec = parseTimeInput(value)
@@ -255,7 +255,7 @@ function ClipRow({
   return (
     <div className={cn('rounded-md border border-fg/10 p-2.5')}>
       <div className='mb-2 flex items-center gap-1.5'>
-        <div className={cn('size-2.5 shrink-0 rounded-full', colorClass.replace('/40', '/80'))} />
+        <div className={cn('size-2.5 shrink-0 rounded-full', clipColor.dot)} />
 
         {editingName ? (
           <Input
