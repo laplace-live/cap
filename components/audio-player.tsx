@@ -257,7 +257,7 @@ export function AudioPlayer({
         src={src}
         preload={preload}
         playsInline
-        className={hasVideo ? 'max-h-96 w-full self-center rounded-md object-contain' : 'hidden'}
+        className={hasVideo ? 'max-h-128 w-full self-center rounded-md object-contain' : 'hidden'}
         onClick={togglePlay}
       />
       <div data-slot='audio-player' className='space-y-2'>
