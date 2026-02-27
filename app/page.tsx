@@ -5,6 +5,7 @@ import { useSettings } from '@/hooks/useSettings'
 import AiChatter from '@/components/ai-chatter'
 import GeneralSettings from '@/components/general-settings'
 import GenerateSubtitles from '@/components/generate-subtitles'
+import MediaEditorTab from '@/components/media-editor-tab'
 import SpeechToText from '@/components/speech-to-text'
 import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/sonner'
@@ -32,6 +33,7 @@ export default function Home() {
                 <TabsTrigger value='stt'>STT</TabsTrigger>
                 <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
                 <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
+                <TabsTrigger value='media-editor'>Media Editor</TabsTrigger>
               </TabsList>
             </div>
 
@@ -46,6 +48,10 @@ export default function Home() {
             </TabsContent>
 
             <AiChatter />
+
+            <TabsContent value='media-editor' className='pt-4'>
+              <MediaEditorTab />
+            </TabsContent>
           </Tabs>
 
           <Separator>About</Separator>

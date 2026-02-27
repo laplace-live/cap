@@ -7,7 +7,9 @@ import SearchString from 'search-string'
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { cn } from '@/lib/cn'
+import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { downloadBlob } from '@/lib/download'
+import { parseSRT } from '@/lib/srt'
 import { formatTimestamp } from '@/lib/time'
 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
@@ -17,6 +19,7 @@ import { useSettings } from '@/hooks/useSettings'
 
 import { AudioPlayer } from '@/components/audio-player'
 import { ClipDownload } from '@/components/clip-download'
+import { FileDropZone } from '@/components/file-dropzone'
 import { LocalMediaPicker } from '@/components/local-media-picker'
 import { Button } from '@/components/ui/button'
 import {
@@ -458,8 +461,8 @@ function SpeakerLabel({
 }
 
 type MediaEditorProps = {
-  transcript: TranscriptResult
-  filename: string
+  transcript?: TranscriptResult | null
+  filename?: string
   audioUrl?: string | null
   localMediaUrl?: string | null
   localMediaFile?: File | null
@@ -468,15 +471,38 @@ type MediaEditorProps = {
 }
 
 export default function MediaEditor({
-  transcript,
-  filename,
+  transcript: externalTranscript,
+  filename: externalFilename,
   audioUrl,
   localMediaUrl,
   localMediaFile,
   open,
   onOpenChange,
 }: MediaEditorProps) {
+  // Internal SRT state (standalone mode)
+  const [srtFile, setSrtFile] = useState<File | null>(null)
+  const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
+  const handleSrtFile = useCallback((file: File) => {
+    setSrtFile(file)
+    file.text().then(text => {
+      const tokens = parseSRT(text)
+      setInternalTranscript({
+        id: `local-${file.name}-${Date.now()}`,
+        text: tokens.map(t => t.text).join(''),
+        tokens,
+      })
+    })
+  }, [])
+
+  const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
+    audioUrl,
+    localMediaUrl
+  )
+
+  const transcript = externalTranscript ?? internalTranscript
+  const filename = externalFilename ?? manualMediaFile?.name ?? localMediaFile?.name ?? 'Untitled'
   const baseName = filename.replace(/\.[^.]+$/, '')
+
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
   const [audioEl, setAudioEl] = useState<HTMLMediaElement | null>(null)
@@ -485,11 +511,6 @@ export default function MediaEditor({
     audioElRef.current = el
     setAudioEl(el)
   }, [])
-
-  const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
-    audioUrl,
-    localMediaUrl
-  )
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
@@ -506,22 +527,20 @@ export default function MediaEditor({
   const [activeSegId, setActiveSegId] = useState<number | null>(null)
   const activeSegIdRef = useRef<number | null>(null)
 
-  const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() => loadSpeakerNames(transcript.id))
+  const tokens = useMemo(() => transcript?.tokens ?? [], [transcript?.tokens])
 
-  const hasSpeakers = useMemo(
-    () => transcript.tokens.some(t => t.speaker != null && t.speaker !== ''),
-    [transcript.tokens]
+  const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() =>
+    transcript ? loadSpeakerNames(transcript.id) : {}
   )
 
-  const segments = useMemo(
-    () => groupTokensIntoSegments(transcript.tokens, hasSpeakers),
-    [hasSpeakers, transcript.tokens]
-  )
+  const hasSpeakers = useMemo(() => tokens.some(t => t.speaker != null && t.speaker !== ''), [tokens])
+
+  const segments = useMemo(() => groupTokensIntoSegments(tokens, hasSpeakers), [hasSpeakers, tokens])
 
   const showHours = useMemo(() => {
-    const last = transcript.tokens.at(-1)
+    const last = tokens.at(-1)
     return last ? last.end_ms >= 3_600_000 : false
-  }, [transcript.tokens])
+  }, [tokens])
 
   const getDisplayName = useCallback(
     (speaker: string): string => speakerNames[speaker] || formatSpeakerLabel(speaker),
@@ -578,21 +597,21 @@ export default function MediaEditor({
         } else {
           delete next[speaker]
         }
-        saveSpeakerNames(transcript.id, next)
+        if (transcript) saveSpeakerNames(transcript.id, next)
         return next
       })
     },
-    [transcript.id]
+    [transcript]
   )
 
   const handleDownloadSRT = () => {
-    const srt = tokensToSRT(transcript.tokens)
+    const srt = tokensToSRT(tokens)
     downloadBlob(srt, `${baseName}.srt`, 'text/srt')
   }
 
   const handleDownloadTXT = () => {
     if (segments.length === 0) {
-      downloadBlob(transcript.text, `${baseName}.txt`, 'text/plain')
+      downloadBlob(transcript?.text ?? '', `${baseName}.txt`, 'text/plain')
       return
     }
     const lines: string[] = []
@@ -618,9 +637,9 @@ export default function MediaEditor({
   }, [manualMediaFile, localMediaFile, audioUrl])
 
   const totalDurationSec = useMemo(() => {
-    const last = transcript.tokens.at(-1)
+    const last = tokens.at(-1)
     return last ? last.end_ms / 1000 : 0
-  }, [transcript.tokens])
+  }, [tokens])
 
   const isFiltering = debouncedQuery.trim().length > 0
 
@@ -649,61 +668,80 @@ export default function MediaEditor({
       <ResizableGroup>
         {/* Left: Media + Toolbar */}
         <ResizablePanel defaultSize={50} minSize={25} className='overflow-y-auto p-4'>
-          {/* Audio/Video player */}
-          {effectiveAudioUrl && <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />}
+          {effectiveAudioUrl ? (
+            <>
+              {/* Audio/Video player */}
+              <AudioPlayer src={effectiveAudioUrl} audioRef={handleAudioRef} />
 
-          {/* Toolbar */}
-          <div className='mt-3 space-y-2'>
-            <span className='flex flex-wrap items-center gap-2'>
-              <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
-                <IconDownload />
-                SRT
-              </Button>
-              <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
-                <IconDownload />
-                TXT
-              </Button>
-              {audioUrl && (
-                <Button variant='ghost' size='sm' asChild>
-                  <a href={audioUrl} download={filename} target='_blank'>
-                    <IconDownload />
-                    Audio
-                  </a>
-                </Button>
-              )}
-
-              {clipSource && (
-                <ClipDownload
-                  clipSource={clipSource}
-                  totalDurationSec={totalDurationSec}
-                  baseName={baseName}
-                  showHours={showHours}
-                />
-              )}
-
-              <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant='ghost' size='sm' className='ml-auto'>
-                    <IconSettings />
-                    Settings
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  <DropdownMenuLabel>Display</DropdownMenuLabel>
-                  <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
-                    Follow Active Segment
-                  </DropdownMenuCheckboxItem>
-                  {hasSpeakers && (
-                    <DropdownMenuCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
-                      Always Show Speaker Labels
-                    </DropdownMenuCheckboxItem>
+              {/* Toolbar */}
+              <div className='mt-3 space-y-2'>
+                <span className='flex flex-wrap items-center gap-2'>
+                  {tokens.length > 0 && (
+                    <>
+                      <Button variant='ghost' size='sm' onClick={handleDownloadSRT}>
+                        <IconDownload />
+                        SRT
+                      </Button>
+                      <Button variant='ghost' size='sm' onClick={handleDownloadTXT}>
+                        <IconDownload />
+                        TXT
+                      </Button>
+                    </>
                   )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
-          </div>
+                  {audioUrl && (
+                    <Button variant='ghost' size='sm' asChild>
+                      <a href={audioUrl} download={filename} target='_blank'>
+                        <IconDownload />
+                        Audio
+                      </a>
+                    </Button>
+                  )}
+
+                  {clipSource && (
+                    <ClipDownload
+                      clipSource={clipSource}
+                      totalDurationSec={totalDurationSec}
+                      baseName={baseName}
+                      showHours={showHours}
+                    />
+                  )}
+
+                  <LocalMediaPicker hasMedia={hasManualMedia} onFileSelect={loadFile} onClear={clearFile} />
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant='ghost' size='sm' className='ml-auto'>
+                        <IconSettings />
+                        Settings
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align='end'>
+                      <DropdownMenuLabel>Display</DropdownMenuLabel>
+                      <DropdownMenuCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
+                        Follow Active Segment
+                      </DropdownMenuCheckboxItem>
+                      {hasSpeakers && (
+                        <DropdownMenuCheckboxItem
+                          checked={showSpeakerPerChunk}
+                          onCheckedChange={setShowSpeakerPerChunk}
+                        >
+                          Always Show Speaker Labels
+                        </DropdownMenuCheckboxItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
+              </div>
+            </>
+          ) : (
+            <FileDropZone
+              accept={ACCEPTED_MEDIA_FORMATS}
+              file={manualMediaFile}
+              onFileSelect={loadFile}
+              description='Drop a video or audio file here, or click to browse'
+              hint='Supported: MP4, WebM, MOV, MKV, and audio formats'
+            />
+          )}
         </ResizablePanel>
 
         <ResizableSeparator withHandle />
@@ -766,7 +804,7 @@ export default function MediaEditor({
                         showHours={showHours}
                         highlights={highlights}
                         isActive={activeSegId === seg.id}
-                        allTokens={transcript.tokens}
+                        allTokens={tokens}
                         audioEl={audioEl}
                         followActive={followActive}
                         onRename={handleRenameSpeaker}
@@ -776,8 +814,16 @@ export default function MediaEditor({
                   })}
                 </div>
               )
-            ) : (
+            ) : transcript ? (
               <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
+            ) : (
+              <FileDropZone
+                accept='.srt,text/srt,application/x-subrip'
+                file={srtFile}
+                onFileSelect={handleSrtFile}
+                description='Drop an SRT subtitle file here, or click to browse'
+                hint='Optional — load subtitles for the media'
+              />
             )}
           </div>
         </ResizablePanel>
