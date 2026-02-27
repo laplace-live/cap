@@ -182,7 +182,7 @@ export async function extractMp4Clip(
   }
 
   const totalDataBytes = maxOffset - minOffset
-  const chunks: Uint8Array[] = []
+  const dataChunks: Uint8Array<ArrayBuffer>[] = []
   let downloaded = 0
   let readPos = minOffset
 
@@ -190,28 +190,42 @@ export async function extractMp4Clip(
     signal?.throwIfAborted()
     const end = Math.min(readPos + DATA_CHUNK_SIZE, maxOffset)
     const chunk = await reader.readRange(readPos, end)
-    chunks.push(new Uint8Array(chunk))
+    dataChunks.push(new Uint8Array(chunk))
     downloaded += end - readPos
     onProgress?.(0.2 + 0.6 * (downloaded / totalDataBytes))
     readPos = end
   }
 
-  const allData = new Uint8Array(totalDataBytes)
-  let writePos = 0
-  for (const c of chunks) {
-    allData.set(c, writePos)
-    writePos += c.byteLength
+  function extractFromChunks(offset: number, size: number): Uint8Array<ArrayBuffer> {
+    const idx = Math.floor((offset - minOffset) / DATA_CHUNK_SIZE)
+    const chunk = dataChunks[idx]
+    const localOff = offset - (minOffset + idx * DATA_CHUNK_SIZE)
+    if (localOff + size <= chunk.byteLength) {
+      return chunk.slice(localOff, localOff + size)
+    }
+    const result = new Uint8Array(size)
+    let written = 0
+    for (let i = idx; written < size && i < dataChunks.length; i++) {
+      const c = dataChunks[i]
+      const cStart = minOffset + i * DATA_CHUNK_SIZE
+      const srcStart = Math.max(0, offset + written - cStart)
+      const srcEnd = Math.min(c.byteLength, offset + size - cStart)
+      result.set(c.subarray(srcStart, srcEnd), written)
+      written += srcEnd - srcStart
+    }
+    return result
   }
 
   onProgress?.(0.85)
 
   // --- Phase 4: build the output MP4 ---
-  // Instead of calling addSample() per sample (which creates a moof+mdat pair
-  // for EACH sample, causing stack overflow with large sample counts), we batch
-  // all samples per track into a single moof+mdat fragment.
   const output = createFile()
 
-  const trackBatches: { newTrackId: number; sampleObjs: Sample[]; mdatData: Uint8Array }[] = []
+  const trackBatches: {
+    sampleObjs: Sample[]
+    sampleSources: Array<{ offset: number; size: number }>
+    totalDataSize: number
+  }[] = []
 
   for (const { trackInfo, trak, samples } of trackWork) {
     const stsd = trak.mdia.minf.stbl.stsd
@@ -269,15 +283,12 @@ export async function extractMp4Clip(
       totalDataSize += sample.size
     }
 
-    const mdatData = new Uint8Array(totalDataSize)
-    let pos = 0
+    const sampleSources: Array<{ offset: number; size: number }> = []
     for (const sample of samples) {
-      const off = sample.offset - minOffset
-      mdatData.set(allData.subarray(off, off + sample.size), pos)
-      pos += sample.size
+      sampleSources.push({ offset: sample.offset, size: sample.size })
     }
 
-    trackBatches.push({ newTrackId, sampleObjs, mdatData })
+    trackBatches.push({ sampleObjs, sampleSources, totalDataSize })
 
     // Add edit list so the player only presents the exact requested range,
     // skipping pre-roll keyframe samples needed for decoding.
@@ -308,31 +319,61 @@ export async function extractMp4Clip(
     }
   }
 
-  // Create one moof+mdat per track instead of per sample.
-  for (const { sampleObjs, mdatData } of trackBatches) {
-    const moof = output.addBox(output.createMoof(sampleObjs))
-    moof.computeSize()
-    moof.trafs[0].truns[0].data_offset = moof.size + 8
+  onProgress?.(0.9)
 
-    const mdat = output.addBox(new BoxParser.box.mdat())
-    mdat.data = mdatData
-  }
+  // --- Phase 5: serialize to Blob without large contiguous allocations ---
+  // Only header boxes (ftyp, moov) go through DataStream. The moof and mdat
+  // boxes for each track are serialized separately so the bulk media data
+  // never has to live in a single ArrayBuffer.
+  const blobParts: BlobPart[] = []
 
-  onProgress?.(0.95)
-
-  // --- Phase 5: serialize to an ArrayBuffer ---
-  const ds = new DataStream()
-  ds.endianness = Endianness.BIG_ENDIAN
-
+  const headerDs = new DataStream()
+  headerDs.endianness = Endianness.BIG_ENDIAN
   for (const box of output.boxes) {
-    box.write(ds)
+    box.write(headerDs)
+  }
+  const headerRaw: ArrayBuffer = headerDs._buffer ?? headerDs.buffer
+  blobParts.push(new Uint8Array(headerRaw, 0, headerDs.getPosition()))
+
+  for (const batch of trackBatches) {
+    const mdatPayloadSize = batch.totalDataSize
+    const useExtendedSize = mdatPayloadSize + 8 > 0xffffffff
+    const mdatHeaderBytes = useExtendedSize ? 16 : 8
+
+    const moofBox = output.createMoof(batch.sampleObjs)
+    moofBox.computeSize()
+    moofBox.trafs[0].truns[0].data_offset = moofBox.size + mdatHeaderBytes
+
+    const moofDs = new DataStream()
+    moofDs.endianness = Endianness.BIG_ENDIAN
+    moofBox.write(moofDs)
+    const moofRaw: ArrayBuffer = moofDs._buffer ?? moofDs.buffer
+    blobParts.push(new Uint8Array(moofRaw, 0, moofDs.getPosition()))
+
+    if (useExtendedSize) {
+      const hdr = new Uint8Array(16)
+      const dv = new DataView(hdr.buffer)
+      dv.setUint32(0, 1)
+      dv.setUint32(4, 0x6d646174)
+      const fullSize = mdatPayloadSize + 16
+      dv.setUint32(8, Math.floor(fullSize / 0x100000000))
+      dv.setUint32(12, fullSize >>> 0)
+      blobParts.push(hdr)
+    } else {
+      const hdr = new Uint8Array(8)
+      const dv = new DataView(hdr.buffer)
+      dv.setUint32(0, mdatPayloadSize + 8)
+      dv.setUint32(4, 0x6d646174)
+      blobParts.push(hdr)
+    }
+
+    for (const { offset, size } of batch.sampleSources) {
+      blobParts.push(extractFromChunks(offset, size))
+    }
   }
 
-  const written = ds.getPosition()
-  const rawBuf: ArrayBuffer = ds._buffer ?? ds.buffer
-  const result = rawBuf.slice(0, written)
-
+  dataChunks.length = 0
   onProgress?.(1)
 
-  return new Blob([result], { type: 'video/mp4' })
+  return new Blob(blobParts, { type: 'video/mp4' })
 }
