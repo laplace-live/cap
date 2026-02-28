@@ -235,8 +235,6 @@ export type SegmentRowProps = {
   allTokens?: TranscriptToken[]
   /** Media element — required alongside `allTokens` for karaoke sync. */
   audioEl?: HTMLMediaElement | null
-  /** Auto-scroll the active row into view. */
-  followActive?: boolean
   /** Called when the user renames a speaker via the inline popover. */
   onRename: (speaker: string, name: string) => void
   /** Seek media to a timestamp. When absent, timestamps are non-interactive. */
@@ -254,21 +252,12 @@ export const SegmentRow = memo(function SegmentRow({
   isActive,
   allTokens,
   audioEl,
-  followActive,
   onRename,
   onSeek,
   onSetActiveClipBound,
 }: SegmentRowProps) {
-  const rowRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isActive && followActive) {
-      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }, [isActive, followActive])
-
   return (
-    <div ref={rowRef} className={cn('p-3 transition-colors duration-400', isActive && 'bg-ac/10 transition-none')}>
+    <div className={cn('p-3 transition-colors duration-400', isActive && 'bg-ac/10 transition-none')}>
       <div className='flex h-6 items-center gap-2'>
         {onSeek ? (
           <button

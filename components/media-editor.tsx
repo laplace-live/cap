@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
@@ -239,6 +240,17 @@ export default function MediaEditor({
     [activeClipId]
   )
 
+  // --- Virtuoso follow-active scroll ---
+  const virtuosoRef = useRef<VirtuosoHandle>(null)
+
+  useEffect(() => {
+    if (!followActive || activeSegId == null) return
+    const idx = filtered.findIndex(s => s.id === activeSegId)
+    if (idx >= 0) {
+      virtuosoRef.current?.scrollToIndex({ index: idx, align: 'center', behavior: 'smooth' })
+    }
+  }, [followActive, activeSegId, filtered])
+
   // --- Scroll lock when editor is open ---
 
   useEffect(() => {
@@ -461,20 +473,25 @@ export default function MediaEditor({
           )}
 
           {/* Transcript segments */}
-          <div className='flex-1 overflow-y-auto'>
+          <div className='flex min-h-0 flex-1 flex-col'>
             {segments.length > 0 ? (
               isFiltering && filtered.length === 0 ? (
                 <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
               ) : (
-                <div>
-                  {filtered.map((seg, idx) => {
+                <Virtuoso
+                  ref={virtuosoRef}
+                  className='flex-1'
+                  totalCount={filtered.length}
+                  computeItemKey={idx => filtered[idx].id}
+                  overscan={30}
+                  itemContent={idx => {
+                    const seg = filtered[idx]
                     const showLabel =
                       hasSpeakers &&
                       seg.speaker != null &&
                       (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
                     return (
                       <SegmentRow
-                        key={seg.id}
                         seg={seg}
                         showLabel={showLabel}
                         displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
@@ -483,19 +500,20 @@ export default function MediaEditor({
                         isActive={activeSegId === seg.id}
                         allTokens={tokens}
                         audioEl={player.mediaEl}
-                        followActive={followActive}
                         onRename={handleRenameSpeaker}
                         onSeek={effectiveAudioUrl ? seekTo : undefined}
                         onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
                       />
                     )
-                  })}
-                </div>
+                  }}
+                />
               )
             ) : transcript ? (
-              <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
+              <div className='flex-1 overflow-y-auto'>
+                <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
+              </div>
             ) : (
-              <div className='p-3'>
+              <div className='flex-1 overflow-y-auto p-3'>
                 <FileDropZone
                   accept='.srt,.json,text/srt,application/x-subrip,application/json'
                   file={subtitleFile}
