@@ -1,6 +1,6 @@
 'use client'
 
-import { IconSearch, IconX } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowUp, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
@@ -242,6 +242,22 @@ export default function MediaEditor({
 
   // --- Virtuoso follow-active scroll ---
   const virtuosoRef = useRef<VirtuosoHandle>(null)
+  const [visibleRange, setVisibleRange] = useState({ startIndex: 0, endIndex: 0 })
+
+  const activeSegIdx = useMemo(() => {
+    if (activeSegId == null) return -1
+    return filtered.findIndex(s => s.id === activeSegId)
+  }, [activeSegId, filtered])
+
+  const activeAboveView = activeSegIdx >= 0 && activeSegIdx < visibleRange.startIndex
+  const activeBelowView = activeSegIdx >= 0 && activeSegIdx > visibleRange.endIndex
+  const activeOutOfView = activeAboveView || activeBelowView
+
+  const scrollToActive = useCallback(() => {
+    if (activeSegIdx >= 0) {
+      virtuosoRef.current?.scrollToIndex({ index: activeSegIdx, align: 'center', behavior: 'smooth' })
+    }
+  }, [activeSegIdx])
 
   useEffect(() => {
     if (!followActive || activeSegId == null) return
@@ -473,40 +489,54 @@ export default function MediaEditor({
           )}
 
           {/* Transcript segments */}
-          <div className='flex min-h-0 flex-1 flex-col'>
+          <div className='relative flex min-h-0 flex-1 flex-col'>
             {segments.length > 0 ? (
               isFiltering && filtered.length === 0 ? (
                 <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
               ) : (
-                <Virtuoso
-                  ref={virtuosoRef}
-                  className='flex-1'
-                  totalCount={filtered.length}
-                  computeItemKey={idx => filtered[idx].id}
-                  overscan={30}
-                  itemContent={idx => {
-                    const seg = filtered[idx]
-                    const showLabel =
-                      hasSpeakers &&
-                      seg.speaker != null &&
-                      (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
-                    return (
-                      <SegmentRow
-                        seg={seg}
-                        showLabel={showLabel}
-                        displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
-                        showHours={showHours}
-                        highlights={highlights}
-                        isActive={activeSegId === seg.id}
-                        allTokens={tokens}
-                        audioEl={player.mediaEl}
-                        onRename={handleRenameSpeaker}
-                        onSeek={effectiveAudioUrl ? seekTo : undefined}
-                        onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
-                      />
-                    )
-                  }}
-                />
+                <>
+                  <Virtuoso
+                    ref={virtuosoRef}
+                    className='flex-1'
+                    totalCount={filtered.length}
+                    computeItemKey={idx => filtered[idx].id}
+                    rangeChanged={setVisibleRange}
+                    overscan={30}
+                    itemContent={idx => {
+                      const seg = filtered[idx]
+                      const showLabel =
+                        hasSpeakers &&
+                        seg.speaker != null &&
+                        (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
+                      return (
+                        <SegmentRow
+                          seg={seg}
+                          showLabel={showLabel}
+                          displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
+                          showHours={showHours}
+                          highlights={highlights}
+                          isActive={activeSegId === seg.id}
+                          allTokens={tokens}
+                          audioEl={player.mediaEl}
+                          onRename={handleRenameSpeaker}
+                          onSeek={effectiveAudioUrl ? seekTo : undefined}
+                          onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
+                        />
+                      )
+                    }}
+                  />
+                  {activeOutOfView && (
+                    <Button
+                      onClick={scrollToActive}
+                      size='icon-sm'
+                      variant='outline'
+                      className='absolute right-3 bottom-3'
+                      title='Scroll to active segment'
+                    >
+                      {activeAboveView ? <IconArrowUp /> : <IconArrowDown />}
+                    </Button>
+                  )}
+                </>
               )
             ) : transcript ? (
               <div className='flex-1 overflow-y-auto'>
