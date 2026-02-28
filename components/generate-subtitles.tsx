@@ -1,9 +1,10 @@
 'use client'
 
-import { IconEye, IconX } from '@tabler/icons-react'
+import { IconDownload, IconEye, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
+import { downloadBlob } from '@/lib/download'
 
 import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/hooks/useAsyncTranscription'
 import { isS3Configured, useSettings } from '@/hooks/useSettings'
@@ -191,6 +192,16 @@ export default function GenerateSubtitles() {
             <Button variant='outline' onClick={() => setViewerOpen(true)}>
               <IconEye />
               View Transcript
+            </Button>
+            <Button
+              variant='outline'
+              onClick={() => {
+                const baseName = file?.name?.replace(/\.[^.]+$/, '') ?? 'transcript'
+                downloadBlob(JSON.stringify(transcript, null, 2), `${baseName}_transcript.json`, 'application/json')
+              }}
+            >
+              <IconDownload />
+              Download Raw JSON
             </Button>
             <Button variant='ghost' onClick={handleReset}>
               Start Over
