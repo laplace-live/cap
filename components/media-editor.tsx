@@ -64,12 +64,13 @@ export default function MediaEditor({
 }: MediaEditorProps) {
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const srtInputRef = useRef<HTMLInputElement>(null)
+  const transcriptJsonInputRef = useRef<HTMLInputElement>(null)
   const llcInputRef = useRef<HTMLInputElement>(null)
 
-  const [srtFile, setSrtFile] = useState<File | null>(null)
+  const [subtitleFile, setSubtitleFile] = useState<File | null>(null)
   const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
   const handleSrtFile = useCallback((file: File) => {
-    setSrtFile(file)
+    setSubtitleFile(file)
     file.text().then(text => {
       const tokens = parseSRT(text)
       setInternalTranscript({
@@ -79,6 +80,31 @@ export default function MediaEditor({
       })
     })
   }, [])
+  const handleJsonFile = useCallback((file: File) => {
+    setSubtitleFile(file)
+    file.text().then(text => {
+      try {
+        const data = JSON.parse(text) as TranscriptResult
+        setInternalTranscript({
+          id: data.id ?? `local-${file.name}-${Date.now()}`,
+          text: data.text ?? '',
+          tokens: data.tokens ?? [],
+        })
+      } catch {
+        // invalid JSON
+      }
+    })
+  }, [])
+  const handleSubtitleFile = useCallback(
+    (file: File) => {
+      if (file.name.endsWith('.json')) {
+        handleJsonFile(file)
+      } else {
+        handleSrtFile(file)
+      }
+    },
+    [handleSrtFile, handleJsonFile]
+  )
 
   const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
     audioUrl,
@@ -101,7 +127,7 @@ export default function MediaEditor({
     storage: typeof window !== 'undefined' ? localStorage : undefined,
   })
 
-  const isLocalSrt = !externalTranscript && !!internalTranscript
+  const isLocalSrt = !externalTranscript && !!internalTranscript && !subtitleFile?.name.endsWith('.json')
 
   const {
     tokens,
@@ -253,6 +279,17 @@ export default function MediaEditor({
         }}
       />
       <input
+        ref={transcriptJsonInputRef}
+        type='file'
+        accept='.json,application/json'
+        className='hidden'
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) handleJsonFile(f)
+          e.target.value = ''
+        }}
+      />
+      <input
         ref={llcInputRef}
         type='file'
         accept='.llc,application/json'
@@ -307,11 +344,14 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>Subtitles</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load Subtitles…</MenubarItem>
-              {srtFile && (
+              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load SRT Subtitles…</MenubarItem>
+              <MenubarItem onClick={() => transcriptJsonInputRef.current?.click()}>
+                Load Soniox JSON Subtitles…
+              </MenubarItem>
+              {subtitleFile && (
                 <MenubarItem
                   onClick={() => {
-                    setSrtFile(null)
+                    setSubtitleFile(null)
                     setInternalTranscript(null)
                   }}
                 >
@@ -457,11 +497,11 @@ export default function MediaEditor({
             ) : (
               <div className='p-3'>
                 <FileDropZone
-                  accept='.srt,text/srt,application/x-subrip'
-                  file={srtFile}
-                  onFileSelect={handleSrtFile}
-                  description='Drop an SRT subtitle file here, or click to browse'
-                  hint='Optional — load subtitles for the media'
+                  accept='.srt,.json,text/srt,application/x-subrip,application/json'
+                  file={subtitleFile}
+                  onFileSelect={handleSubtitleFile}
+                  description='Drop a subtitle file here, or click to browse'
+                  hint='Supported: SRT subtitles or Soniox raw JSON'
                 />
               </div>
             )}
@@ -530,7 +570,9 @@ export default function MediaEditor({
           {externalTranscript
             ? `Soniox (${nf.format(tokens.length)} tokens)`
             : internalTranscript
-              ? `SRT — ${srtFile?.name} (${nf.format(tokens.length)} cues)`
+              ? subtitleFile?.name.endsWith('.json')
+                ? `JSON — ${subtitleFile?.name} (${nf.format(tokens.length)} tokens)`
+                : `SRT — ${subtitleFile?.name} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
         {player.detectedFps !== null && <span>Framerate: {player.detectedFps} fps</span>}
