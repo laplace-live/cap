@@ -20,10 +20,12 @@ export function drawPeaks(
 ) {
   if (peaks.length === 0) return
 
-  const dpr = window.devicePixelRatio || 1
+  const MAX_CANVAS_DIM = 16000
+  const rawDpr = window.devicePixelRatio || 1
   const { width: w, height: h } = canvas.getBoundingClientRect()
   if (w === 0 || h === 0) return
 
+  const dpr = Math.min(rawDpr, MAX_CANVAS_DIM / Math.max(w, h))
   const bufW = Math.round(w * dpr)
   const bufH = Math.round(h * dpr)
   const resized = canvas.width !== bufW || canvas.height !== bufH

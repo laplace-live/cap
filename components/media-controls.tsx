@@ -16,7 +16,7 @@ import {
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
 } from '@tabler/icons-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 
 import type { MediaPlayerHandle } from '@/hooks/useMediaPlayer'
@@ -79,6 +79,9 @@ export function MediaControls({
   const barRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draggingRef = useRef(false)
+
+  const [zoom, setZoom] = useState(1)
+  const pendingScrollRef = useRef<number | null>(null)
 
   const [editingTime, setEditingTime] = useState(false)
   const [timeInputValue, setTimeInputValue] = useState('')
@@ -181,6 +184,29 @@ export function MediaControls({
     (e: WheelEvent) => {
       e.preventDefault()
       if (!mediaEl) return
+
+      if (e.metaKey || e.ctrlKey) {
+        const bar = barRef.current
+        if (!bar) return
+
+        const rect = bar.getBoundingClientRect()
+        const cursorX = e.clientX - rect.left
+        const clientWidth = bar.clientWidth
+        const innerWidth = clientWidth * zoom
+        const timelinePos = (bar.scrollLeft + cursorX) / innerWidth
+
+        const raw = zoom * Math.exp(-e.deltaY * 0.003)
+        const clamped = Math.max(1, Math.min(20, raw))
+        const newZoom = clamped < 1.01 ? 1 : clamped
+
+        const newInnerWidth = newZoom * clientWidth
+        const newScrollLeft = timelinePos * newInnerWidth - cursorX
+        pendingScrollRef.current = Math.max(0, Math.min(newInnerWidth - clientWidth, newScrollLeft))
+
+        setZoom(newZoom)
+        return
+      }
+
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       if (delta === 0) return
       const absDelta = Math.abs(delta)
@@ -192,7 +218,7 @@ export function MediaControls({
       )
       seekTo(newTime)
     },
-    [effectiveFps, mediaEl, seekTo]
+    [effectiveFps, mediaEl, seekTo, zoom]
   )
 
   useEffect(() => {
@@ -201,6 +227,32 @@ export function MediaControls({
     bar.addEventListener('wheel', handleWheel, { passive: false })
     return () => bar.removeEventListener('wheel', handleWheel)
   }, [handleWheel])
+
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+
+    if (pendingScrollRef.current !== null) {
+      bar.scrollLeft = pendingScrollRef.current
+      pendingScrollRef.current = null
+      return
+    }
+
+    if (draggingRef.current) return
+    if (zoom <= 1 || !duration) return
+
+    const frac = currentTime / duration
+    const clientWidth = bar.clientWidth
+    const innerWidth = clientWidth * zoom
+    const playheadX = frac * innerWidth
+    const padding = clientWidth * 0.2
+
+    if (playheadX < bar.scrollLeft + padding) {
+      bar.scrollLeft = Math.max(0, playheadX - padding)
+    } else if (playheadX > bar.scrollLeft + clientWidth - padding) {
+      bar.scrollLeft = Math.min(innerWidth - clientWidth, playheadX - clientWidth + padding)
+    }
+  }, [currentTime, duration, zoom])
 
   useHotkeys('left', () => seekBySeconds(-1), { preventDefault: true })
   useHotkeys('right', () => seekBySeconds(1), { preventDefault: true })
@@ -214,7 +266,9 @@ export function MediaControls({
     const bar = barRef.current
     if (!bar || !duration) return
     const rect = bar.getBoundingClientRect()
-    const fraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    const pixelX = bar.scrollLeft + (e.clientX - rect.left)
+    const innerWidth = bar.scrollWidth
+    const fraction = Math.max(0, Math.min(1, pixelX / innerWidth))
     const time = fraction * duration
     seekTo(time)
 
@@ -254,42 +308,44 @@ export function MediaControls({
       <div
         data-slot='audio-player-progress'
         ref={barRef}
-        className='group relative flex h-full flex-1 cursor-text touch-none select-none items-center'
+        className='group relative h-full flex-1 cursor-text touch-none select-none overflow-hidden'
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <div className='relative h-10 w-full overflow-hidden bg-fg/5'>
-          <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
+        <div className='relative py-1' style={{ width: `${zoom * 100}%` }}>
+          <div className='relative h-10 w-full bg-fg/5'>
+            <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
 
-          <canvas ref={canvasRef} className='pointer-events-none absolute inset-0 h-full w-full' />
+            <canvas ref={canvasRef} className='pointer-events-none absolute inset-0 h-full w-full' />
 
-          {duration > 0 &&
-            clips?.map((clip, idx) => {
-              const left = Math.max(0, (clip.startSec / duration) * 100)
-              const right = Math.min(100, (clip.endSec / duration) * 100)
-              const width = right - left
-              if (width <= 0) return null
-              const color = getClipColor(idx)
-              const isActive = clip.id === activeClipId
-              return (
-                <Tooltip key={clip.id} label={clip.name}>
-                  <div
-                    className={cn(
-                      'absolute inset-y-0',
-                      isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
-                    )}
-                    style={{ left: `${left}%`, width: `${width}%` }}
-                  />
-                </Tooltip>
-              )
-            })}
+            {duration > 0 &&
+              clips?.map((clip, idx) => {
+                const left = Math.max(0, (clip.startSec / duration) * 100)
+                const right = Math.min(100, (clip.endSec / duration) * 100)
+                const width = right - left
+                if (width <= 0) return null
+                const color = getClipColor(idx)
+                const isActive = clip.id === activeClipId
+                return (
+                  <Tooltip key={clip.id} label={clip.name}>
+                    <div
+                      className={cn(
+                        'absolute inset-y-0',
+                        isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
+                      )}
+                      style={{ left: `${left}%`, width: `${width}%` }}
+                    />
+                  </Tooltip>
+                )
+              })}
+          </div>
+          <div
+            data-slot='audio-player-thumb'
+            className='pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
+            style={{ left: `${progress * 100}%` }}
+          />
         </div>
-        <div
-          data-slot='audio-player-thumb'
-          className='pointer-events-none absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
-          style={{ left: `${progress * 100}%` }}
-        />
       </div>
 
       <div data-slot='audio-player-controls' className='flex flex-wrap items-center justify-center gap-x-2'>
@@ -393,6 +449,20 @@ export function MediaControls({
             )}{' '}
             / {totalFrames}
           </span>
+        )}
+
+        {zoom > 1 && (
+          <>
+            <span className='mx-1 h-4 w-px bg-fg/10' />
+            <button
+              type='button'
+              onClick={() => setZoom(1)}
+              className='shrink-0 cursor-pointer font-mono text-fg/40 text-xs hover:text-ac'
+              title='Reset zoom'
+            >
+              {zoom.toFixed(1)}x
+            </button>
+          </>
         )}
       </div>
     </div>
