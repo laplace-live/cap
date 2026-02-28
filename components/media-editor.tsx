@@ -821,6 +821,7 @@ export default function MediaEditor({
               {/* Audio/Video player */}
               <AudioPlayer
                 src={effectiveAudioUrl}
+                mediaFile={manualMediaFile ?? localMediaFile}
                 audioRef={handleAudioRef}
                 clips={clips}
                 activeClipId={activeClipId}

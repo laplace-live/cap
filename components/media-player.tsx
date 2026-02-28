@@ -11,9 +11,11 @@ import {
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
+import WaveSurfer from 'wavesurfer.js'
 
 import type { Clip } from '@/lib/db'
 
+import { computeFallbackPeaks, computeStreamingPeaks } from '@/lib/audio-peaks'
 import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
 
@@ -27,6 +29,8 @@ type AudioPlayerProps = {
   preload?: 'none' | 'metadata' | 'auto'
   /** Callback ref to access the underlying media element */
   audioRef?: (el: HTMLMediaElement | null) => void
+  /** Local File object for memory-efficient streaming waveform extraction. */
+  mediaFile?: File | null
   className?: string
   clips?: Clip[]
   /** The currently active (selected) clip ID. */
@@ -43,6 +47,7 @@ export function AudioPlayer({
   src,
   preload = 'metadata',
   audioRef,
+  mediaFile,
   className,
   clips,
   activeClipId,
@@ -75,6 +80,8 @@ export function AudioPlayer({
   const rafRef = useRef(0)
   const barRef = useRef<HTMLDivElement>(null)
   const draggingRef = useRef(false)
+  const waveformRef = useRef<HTMLDivElement>(null)
+  const wavesurferRef = useRef<WaveSurfer | null>(null)
   const [detectedFps, setDetectedFps] = useState<number | null>(null)
   const effectiveFps = detectedFps ?? 30
 
@@ -206,6 +213,54 @@ export function AudioPlayer({
       audioEl.cancelVideoFrameCallback(cbId)
     }
   }, [audioEl, hasVideo, detectedFps, onFrameRateDetected])
+
+  useEffect(() => {
+    const container = waveformRef.current
+    if (!audioEl || !container || !duration) return
+
+    const controller = new AbortController()
+
+    const compute = async () => {
+      let result: { peaks: Float32Array; duration: number } | null = null
+
+      if (mediaFile) {
+        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal)
+      }
+
+      if (!result && !controller.signal.aborted) {
+        result = await computeFallbackPeaks(src, duration)
+      }
+
+      if (controller.signal.aborted || !result) return
+
+      const ws = WaveSurfer.create({
+        container,
+        // peaks are computed from audio-peaks.ts, not from the media element
+        // media: audioEl,
+        peaks: [result.peaks],
+        duration: result.duration,
+        interact: false,
+        cursorWidth: 0,
+        height: 40,
+        waveColor: 'rgba(128, 128, 128, 0.3)',
+        progressColor: 'rgba(128, 128, 128, 0.5)',
+        normalize: false,
+        barWidth: 2,
+        barGap: 1,
+        barRadius: 1,
+      })
+
+      wavesurferRef.current = ws
+    }
+
+    compute()
+
+    return () => {
+      controller.abort()
+      wavesurferRef.current?.destroy()
+      wavesurferRef.current = null
+    }
+  }, [audioEl, src, duration, mediaFile])
 
   const togglePlay = () => {
     const el = elRef.current
@@ -355,9 +410,11 @@ export function AudioPlayer({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
         >
-          <div className='relative h-6 w-full overflow-hidden bg-fg/5'>
+          <div className='relative h-10 w-full overflow-hidden bg-fg/5'>
             <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
             {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
+
+            <div ref={waveformRef} className='pointer-events-none absolute inset-0' />
 
             {/* Clip ranges */}
             {duration > 0 &&
@@ -382,7 +439,7 @@ export function AudioPlayer({
           </div>
           <div
             data-slot='audio-player-thumb'
-            className='absolute h-8 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
+            className='absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
             style={{ left: `${progress * 100}%` }}
           />
         </div>
