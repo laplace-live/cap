@@ -69,7 +69,7 @@ export function formatFilenameTimestamp(sec: number): string {
   const h = Math.floor(totalSec / 3600)
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
-  return `${h}.${String(m).padStart(2, '0')}.${String(s).padStart(2, '0')}`
+  return `${String(h).padStart(2, '0')}.${String(m).padStart(2, '0')}.${String(s).padStart(2, '0')}`
 }
 
 const UNSAFE_FILENAME_CHARS = /[/\\:*?"<>|]/g
@@ -214,116 +214,96 @@ export function useClipExport(opts: {
     [onExportingChange]
   )
 
-  const handleExportAll = useCallback(async () => {
-    if (!clipSource || clips.length === 0) return
+  const writeSrt = useCallback(
+    async (clip: Clip, index: number, dir: FileSystemDirectoryHandle) => {
+      const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
+      if (clipTokens.length === 0) return
+      const srt = tokensToSRT(clipTokens)
+      const srtWritable = await createFileInDirectory(dir, makeExportFilename(clip, index, 'srt'))
+      const encoder = new TextEncoder()
+      await srtWritable.write(encoder.encode(srt))
+      await srtWritable.close()
+    },
+    [tokens, makeExportFilename]
+  )
 
-    await withExportLifecycle(async ctrl => {
-      if (supportsDirectoryPicker()) {
-        let dir: FileSystemDirectoryHandle
-        try {
-          dir = await pickSaveDirectory()
-        } catch (err) {
-          if (isAbortError(err)) return
-          throw err
-        }
+  const downloadSrt = useCallback(
+    (clip: Clip, index: number) => {
+      const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
+      if (clipTokens.length === 0) return
+      downloadBlob(tokensToSRT(clipTokens), makeExportFilename(clip, index, 'srt'), 'text/srt')
+    },
+    [tokens, makeExportFilename]
+  )
 
-        for (let i = 0; i < clips.length; i++) {
-          if (ctrl.signal.aborted) break
-          const clip = clips[i]
-          if (clip.endSec <= clip.startSec) continue
-          try {
-            const writable = await createFileInDirectory(dir, makeExportFilename(clip, i, mediaExt))
-            await exportClipStreaming(clipSource, clip, writable, i, clips.length, ctrl.signal)
-            if (clipExportSubtitles && tokens.length > 0) {
-              const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
-              if (clipTokens.length > 0) {
-                const srt = tokensToSRT(clipTokens)
-                const srtWritable = await createFileInDirectory(dir, makeExportFilename(clip, i, 'srt'))
-                const encoder = new TextEncoder()
-                await srtWritable.write(encoder.encode(srt))
-                await srtWritable.close()
-              }
-            }
-          } catch (err) {
-            if (isAbortError(err) || ctrl.signal.aborted) break
-            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-            break
-          }
-        }
-      } else {
-        for (let i = 0; i < clips.length; i++) {
-          if (ctrl.signal.aborted) break
-          const clip = clips[i]
-          if (clip.endSec <= clip.startSec) continue
-          try {
-            const ok = await exportClipInMemory(
-              clipSource,
-              clip,
-              makeExportFilename(clip, i, mediaExt),
-              i,
-              clips.length,
-              ctrl.signal
-            )
-            if (!ok) break
-            if (clipExportSubtitles && tokens.length > 0) {
-              const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
-              if (clipTokens.length > 0) {
-                downloadBlob(tokensToSRT(clipTokens), makeExportFilename(clip, i, 'srt'), 'text/srt')
-              }
-            }
-          } catch (err) {
-            if (isAbortError(err) || ctrl.signal.aborted) break
-            setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
-            break
-          }
-        }
-      }
-    })
-  }, [
-    clipSource,
-    clips,
-    withExportLifecycle,
-    makeExportFilename,
-    exportClipStreaming,
-    exportClipInMemory,
-    clipExportSubtitles,
-    mediaExt,
-    tokens,
-  ])
+  const exportClips = useCallback(
+    async (entries: Array<{ clip: Clip; index: number }>) => {
+      const valid = entries.filter(({ clip }) => clip.endSec > clip.startSec)
+      if (!clipSource || valid.length === 0) return
 
-  const handleCancelExport = useCallback(() => {
-    abortCtrlRef.current?.abort()
-  }, [])
-
-  const handleExportSingle = useCallback(
-    async (clip: Clip, index: number) => {
-      if (!clipSource || clip.endSec <= clip.startSec) return
-
-      const filename = makeExportFilename(clip, index, mediaExt)
+      const total = valid.length
+      const wantSrt = clipExportSubtitles && tokens.length > 0
+      const useDir = (total > 1 || wantSrt) && supportsDirectoryPicker()
 
       await withExportLifecycle(async ctrl => {
-        try {
-          if (supportsStreamingSave()) {
+        if (useDir) {
+          let dir: FileSystemDirectoryHandle
+          try {
+            dir = await pickSaveDirectory()
+          } catch (err) {
+            if (isAbortError(err)) return
+            throw err
+          }
+
+          for (let ci = 0; ci < total; ci++) {
+            if (ctrl.signal.aborted) break
+            const { clip, index } = valid[ci]
+            try {
+              const writable = await createFileInDirectory(dir, makeExportFilename(clip, index, mediaExt))
+              await exportClipStreaming(clipSource, clip, writable, ci, total, ctrl.signal)
+              if (wantSrt) await writeSrt(clip, index, dir)
+            } catch (err) {
+              if (isAbortError(err) || ctrl.signal.aborted) break
+              setExportError(`Clip ${ci + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+              break
+            }
+          }
+        } else if (total === 1 && supportsStreamingSave()) {
+          const { clip, index } = valid[0]
+          try {
             let writable: FileSystemWritableFileStream
             try {
-              writable = await pickSaveFile(filename)
+              writable = await pickSaveFile(makeExportFilename(clip, index, mediaExt))
             } catch (err) {
               if (isAbortError(err)) return
               throw err
             }
             await exportClipStreaming(clipSource, clip, writable, 0, 1, ctrl.signal)
-          } else {
-            await exportClipInMemory(clipSource, clip, filename, 0, 1, ctrl.signal)
-          }
-          if (clipExportSubtitles && tokens.length > 0) {
-            const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
-            if (clipTokens.length > 0) {
-              downloadBlob(tokensToSRT(clipTokens), makeExportFilename(clip, index, 'srt'), 'text/srt')
+          } catch (err) {
+            if (!isAbortError(err) && !ctrl.signal.aborted) {
+              setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
             }
           }
-        } catch (err) {
-          if (!isAbortError(err) && !ctrl.signal.aborted) {
-            setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+        } else {
+          for (let ci = 0; ci < total; ci++) {
+            if (ctrl.signal.aborted) break
+            const { clip, index } = valid[ci]
+            try {
+              const ok = await exportClipInMemory(
+                clipSource,
+                clip,
+                makeExportFilename(clip, index, mediaExt),
+                ci,
+                total,
+                ctrl.signal
+              )
+              if (!ok) break
+              if (wantSrt) downloadSrt(clip, index)
+            } catch (err) {
+              if (isAbortError(err) || ctrl.signal.aborted) break
+              setExportError(`Clip ${ci + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+              break
+            }
           }
         }
       })
@@ -337,8 +317,21 @@ export function useClipExport(opts: {
       clipExportSubtitles,
       mediaExt,
       tokens,
+      writeSrt,
+      downloadSrt,
     ]
   )
+
+  const handleExportAll = useCallback(
+    () => exportClips(clips.map((clip, index) => ({ clip, index }))),
+    [clips, exportClips]
+  )
+
+  const handleCancelExport = useCallback(() => {
+    abortCtrlRef.current?.abort()
+  }, [])
+
+  const handleExportSingle = useCallback((clip: Clip, index: number) => exportClips([{ clip, index }]), [exportClips])
 
   const handleExportLosslessCut = useCallback(() => {
     if (clips.length === 0) return
