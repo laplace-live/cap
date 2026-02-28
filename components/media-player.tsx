@@ -18,6 +18,7 @@ import type { Clip } from '@/lib/db'
 import { computeFallbackPeaks, computeStreamingPeaks } from '@/lib/audio-peaks'
 import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
+import { formatTime, parseTimeInput } from '@/lib/time'
 
 import { Button } from '@/components/ui/button'
 import { Timestamp } from '@/components/ui/timestamp'
@@ -73,6 +74,10 @@ export function AudioPlayer({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [buffered, setBuffered] = useState(0)
+  const [editingTime, setEditingTime] = useState(false)
+  const [timeInputValue, setTimeInputValue] = useState('')
+  const timeInputRef = useRef<HTMLInputElement>(null)
+  const timeCancelledRef = useRef(false)
   const [editingFrame, setEditingFrame] = useState(false)
   const [frameInputValue, setFrameInputValue] = useState('')
   const frameInputRef = useRef<HTMLInputElement>(null)
@@ -284,6 +289,35 @@ export function AudioPlayer({
     setCurrentTime(newTime)
   }
 
+  const startEditingTime = () => {
+    setTimeInputValue(formatTime(currentTime))
+    setEditingTime(true)
+    requestAnimationFrame(() => {
+      timeInputRef.current?.select()
+    })
+  }
+
+  const commitTimeInput = () => {
+    if (timeCancelledRef.current) {
+      timeCancelledRef.current = false
+      return
+    }
+    setEditingTime(false)
+    const el = elRef.current
+    if (!el) return
+    const parsed = parseTimeInput(timeInputValue)
+    if (parsed === null) return
+    const clamped = Math.max(0, Math.min(el.duration || 0, parsed))
+    if (!el.paused) el.pause()
+    el.currentTime = clamped
+    setCurrentTime(clamped)
+  }
+
+  const cancelEditingTime = () => {
+    timeCancelledRef.current = true
+    setEditingTime(false)
+  }
+
   const startEditingFrame = () => {
     const frame = Math.floor(currentTime * effectiveFps)
     setFrameInputValue(String(frame))
@@ -450,7 +484,30 @@ export function AudioPlayer({
         </div>
 
         <div data-slot='audio-player-controls' className='flex flex-wrap items-center justify-center gap-x-2'>
-          <Timestamp seconds={currentTime} className='shrink-0 font-mono text-xs' />
+          {editingTime ? (
+            <Input
+              ref={timeInputRef}
+              inputSize='sm'
+              type='text'
+              value={timeInputValue}
+              onChange={e => setTimeInputValue(e.target.value)}
+              onBlur={commitTimeInput}
+              onKeyDown={e => {
+                if (e.key === 'Enter') commitTimeInput()
+                if (e.key === 'Escape') cancelEditingTime()
+              }}
+              className='h-4 w-24 font-mono'
+            />
+          ) : (
+            <button
+              type='button'
+              onClick={startEditingTime}
+              className='flex shrink-0 cursor-pointer items-center hover:text-ac'
+              title='Click to jump to time'
+            >
+              <Timestamp seconds={currentTime} className='font-mono text-xs' />
+            </button>
+          )}
 
           <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
             <IconCaretLeftFilled />
@@ -513,7 +570,7 @@ export function AudioPlayer({
                     if (e.key === 'Enter') commitFrameInput()
                     if (e.key === 'Escape') cancelEditingFrame()
                   }}
-                  className='h-5 w-20 text-right font-mono'
+                  className='h-4 w-20 text-right font-mono'
                 />
               ) : (
                 <button
