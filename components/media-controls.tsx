@@ -31,6 +31,7 @@ import { createPeakScheduler } from '@/lib/waveform'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Timestamp } from '@/components/ui/timestamp'
+import { Tooltip } from '@/components/ui/tooltip'
 
 export type MediaControlsProps = {
   /** Player state and commands from useMediaPlayer. */
@@ -272,20 +273,21 @@ export function MediaControls({
               const color = getClipColor(idx)
               const isActive = clip.id === activeClipId
               return (
-                <div
-                  key={clip.id}
-                  className={cn(
-                    'absolute inset-y-0',
-                    isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
-                  )}
-                  style={{ left: `${left}%`, width: `${width}%` }}
-                />
+                <Tooltip key={clip.id} label={clip.name}>
+                  <div
+                    className={cn(
+                      'absolute inset-y-0',
+                      isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
+                    )}
+                    style={{ left: `${left}%`, width: `${width}%` }}
+                  />
+                </Tooltip>
               )
             })}
         </div>
         <div
           data-slot='audio-player-thumb'
-          className='absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
+          className='pointer-events-none absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
           style={{ left: `${progress * 100}%` }}
         />
       </div>
