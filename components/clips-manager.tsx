@@ -116,6 +116,7 @@ export function ClipsManager({
     showHours,
     totalDurationSec,
     mediaFileName,
+    tokens,
     onExportingChange,
   })
 
@@ -208,7 +209,7 @@ export function ClipsManager({
         >
           <IconSettings />
         </Button>
-        <ClipsSettings open={!!clipsSettingsOpen} onOpenChange={open => onClipsSettingsOpenChange?.(open)} />
+        <ClipsSettings open={!!clipsSettingsOpen} onOpenChange={open => onClipsSettingsOpenChange?.(open)} hasSubtitles={tokens.length > 0} />
       </div>
 
       <div className='flex-1 overflow-y-auto'>

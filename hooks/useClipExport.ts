@@ -8,6 +8,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 
+import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/lib/mp4-clip'
 import { formatTimestamp } from '@/lib/time'
 
+import { tokensToSRT } from '@/hooks/useAsyncTranscription'
 import { useSettings } from '@/hooks/useSettings'
 
 /** Progress state for the batch export operation. */
@@ -45,6 +47,22 @@ function isAbortError(err: unknown): boolean {
 }
 
 /**
+ * Filter tokens that overlap a clip's time range and shift their timestamps
+ * so the clip starts at t=0.
+ */
+function extractClipTokens(tokens: TranscriptToken[], startSec: number, endSec: number): TranscriptToken[] {
+  const startMs = startSec * 1000
+  const endMs = endSec * 1000
+  return tokens
+    .filter(t => t.end_ms > startMs && t.start_ms < endMs)
+    .map(t => ({
+      ...t,
+      start_ms: Math.max(0, t.start_ms - startMs),
+      end_ms: Math.min(endMs - startMs, t.end_ms - startMs),
+    }))
+}
+
+/**
  * Hook that encapsulates all clip export logic, keeping the UI component
  * free of mp4-clip and download concerns.
  *
@@ -59,11 +77,13 @@ export function useClipExport(opts: {
   showHours: boolean
   totalDurationSec: number
   mediaFileName: string
+  tokens: TranscriptToken[]
   onExportingChange?: (exporting: boolean) => void
 }) {
-  const { clipSource, clips, baseName, showHours, totalDurationSec, mediaFileName, onExportingChange } = opts
+  const { clipSource, clips, baseName, showHours, totalDurationSec, mediaFileName, tokens, onExportingChange } = opts
   const clipPreciseMode = useSettings(s => s.clipPreciseMode)
   const clipStreamMode = useSettings(s => s.clipStreamMode)
+  const clipExportSubtitles = useSettings(s => s.clipExportSubtitles)
 
   const [exportState, setExportState] = useState<ExportState | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -78,6 +98,15 @@ export function useClipExport(opts: {
       return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.${ext}`
     },
     [baseName, showHours, clipStreamMode]
+  )
+
+  const makeSrtFilename = useCallback(
+    (clip: Clip, index: number) => {
+      const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
+      const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
+      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.srt`
+    },
+    [baseName, showHours]
   )
 
   const exportClipStreaming = useCallback(
@@ -179,6 +208,16 @@ export function useClipExport(opts: {
           try {
             const writable = await createFileInDirectory(dir, makeFilename(clip, i))
             await exportClipStreaming(clipSource, clip, writable, i, clips.length, ctrl.signal)
+            if (clipExportSubtitles && tokens.length > 0) {
+              const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
+              if (clipTokens.length > 0) {
+                const srt = tokensToSRT(clipTokens)
+                const srtWritable = await createFileInDirectory(dir, makeSrtFilename(clip, i))
+                const encoder = new TextEncoder()
+                await srtWritable.write(encoder.encode(srt))
+                await srtWritable.close()
+              }
+            }
           } catch (err) {
             if (isAbortError(err) || ctrl.signal.aborted) break
             setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -193,6 +232,12 @@ export function useClipExport(opts: {
           try {
             const ok = await exportClipInMemory(clipSource, clip, makeFilename(clip, i), i, clips.length, ctrl.signal)
             if (!ok) break
+            if (clipExportSubtitles && tokens.length > 0) {
+              const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
+              if (clipTokens.length > 0) {
+                downloadBlob(tokensToSRT(clipTokens), makeSrtFilename(clip, i), 'text/srt')
+              }
+            }
           } catch (err) {
             if (isAbortError(err) || ctrl.signal.aborted) break
             setExportError(`Clip ${i + 1} failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -201,7 +246,17 @@ export function useClipExport(opts: {
         }
       }
     })
-  }, [clipSource, clips, withExportLifecycle, makeFilename, exportClipStreaming, exportClipInMemory])
+  }, [
+    clipSource,
+    clips,
+    withExportLifecycle,
+    makeFilename,
+    makeSrtFilename,
+    exportClipStreaming,
+    exportClipInMemory,
+    clipExportSubtitles,
+    tokens,
+  ])
 
   const handleCancelExport = useCallback(() => {
     abortCtrlRef.current?.abort()
@@ -227,6 +282,12 @@ export function useClipExport(opts: {
           } else {
             await exportClipInMemory(clipSource, clip, filename, 0, 1, ctrl.signal)
           }
+          if (clipExportSubtitles && tokens.length > 0) {
+            const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
+            if (clipTokens.length > 0) {
+              downloadBlob(tokensToSRT(clipTokens), makeSrtFilename(clip, index), 'text/srt')
+            }
+          }
         } catch (err) {
           if (!isAbortError(err) && !ctrl.signal.aborted) {
             setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -234,7 +295,16 @@ export function useClipExport(opts: {
         }
       })
     },
-    [clipSource, withExportLifecycle, makeFilename, exportClipStreaming, exportClipInMemory]
+    [
+      clipSource,
+      withExportLifecycle,
+      makeFilename,
+      makeSrtFilename,
+      exportClipStreaming,
+      exportClipInMemory,
+      clipExportSubtitles,
+      tokens,
+    ]
   )
 
   const handleExportLosslessCut = useCallback(() => {

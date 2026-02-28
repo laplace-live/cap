@@ -132,6 +132,8 @@ type CaptionSettingsState = {
   setClipPreciseMode: (enabled: boolean) => void
   clipStreamMode: ClipStreamMode
   setClipStreamMode: (mode: ClipStreamMode) => void
+  clipExportSubtitles: boolean
+  setClipExportSubtitles: (enabled: boolean) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -243,6 +245,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setClipPreciseMode: enabled => set({ clipPreciseMode: enabled }),
       clipStreamMode: 'both',
       setClipStreamMode: mode => set({ clipStreamMode: mode }),
+      clipExportSubtitles: false,
+      setClipExportSubtitles: enabled => set({ clipExportSubtitles: enabled }),
     }),
     {
       name: 'caption-settings',

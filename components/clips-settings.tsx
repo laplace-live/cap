@@ -14,8 +14,15 @@ type ClipsSettingsProps = {
   onOpenChange: (open: boolean) => void
 }
 
-export function ClipsSettings({ open, onOpenChange }: ClipsSettingsProps) {
-  const { clipPreciseMode, setClipPreciseMode, clipStreamMode, setClipStreamMode } = useSettings()
+export function ClipsSettings({ open, onOpenChange, hasSubtitles }: ClipsSettingsProps & { hasSubtitles?: boolean }) {
+  const {
+    clipPreciseMode,
+    setClipPreciseMode,
+    clipStreamMode,
+    setClipStreamMode,
+    clipExportSubtitles,
+    setClipExportSubtitles,
+  } = useSettings()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -47,6 +54,20 @@ export function ClipsSettings({ open, onOpenChange }: ClipsSettingsProps) {
               <SelectItem value='audio'>Audio Only</SelectItem>
             </SelectContent>
           </Select>
+        </Field>
+        <Field orientation='horizontal' data-disabled={!hasSubtitles || undefined}>
+          <FieldContent>
+            <FieldLabel htmlFor='clip-export-subtitles'>Export Subtitles</FieldLabel>
+            <FieldDescription>
+              Export a matching SRT subtitle file alongside each clip, with timestamps adjusted to the clip.
+            </FieldDescription>
+          </FieldContent>
+          <Switch
+            id='clip-export-subtitles'
+            disabled={!hasSubtitles}
+            checked={clipExportSubtitles}
+            onCheckedChange={setClipExportSubtitles}
+          />
         </Field>
       </DialogContent>
     </Dialog>
