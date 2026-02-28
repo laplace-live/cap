@@ -32,8 +32,8 @@ export default function Home() {
                 <TabsTrigger value='general'>General</TabsTrigger>
                 <TabsTrigger value='stt'>STT</TabsTrigger>
                 <TabsTrigger value='subtitles'>Generate Subtitles</TabsTrigger>
-                <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
                 <TabsTrigger value='media-editor'>Media Editor</TabsTrigger>
+                <TabsTrigger value='ai-chatter'>AI Chatter</TabsTrigger>
               </TabsList>
             </div>
 
@@ -47,11 +47,11 @@ export default function Home() {
               <GenerateSubtitles />
             </TabsContent>
 
-            <AiChatter />
-
             <TabsContent value='media-editor' className='pt-4'>
               <MediaEditorTab />
             </TabsContent>
+
+            <AiChatter />
           </Tabs>
 
           <Separator>About</Separator>
