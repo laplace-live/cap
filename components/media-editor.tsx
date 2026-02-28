@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
+import { toast } from 'sonner'
 
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
@@ -39,6 +40,7 @@ import {
   MenubarItem,
   MenubarMenu,
   MenubarSeparator,
+  MenubarShortcut,
   MenubarTrigger,
 } from '@/components/ui/menubar'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
@@ -226,6 +228,17 @@ export default function MediaEditor({
 
   useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true, enabled: open })
+  useHotkeys(
+    'alt+f',
+    () => {
+      const next = !followActive
+      setFollowActive(next)
+      toast(next ? 'Follow Active Segment enabled' : 'Follow Active Segment disabled', {
+        id: 'follow-active-toggle',
+      })
+    },
+    { preventDefault: true, enabled: open }
+  )
 
   const totalDurationSec = useMemo(() => {
     const last = tokens.at(-1)
@@ -360,6 +373,7 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarCheckboxItem checked={followActive} onCheckedChange={setFollowActive}>
                 Follow Active Segment
+                <MenubarShortcut>⌥F</MenubarShortcut>
               </MenubarCheckboxItem>
               {hasSpeakers && (
                 <MenubarCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
