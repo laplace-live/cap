@@ -79,6 +79,8 @@ export function MediaControls({
   const barRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draggingRef = useRef(false)
+  const panningRef = useRef(false)
+  const panOriginRef = useRef({ scrollLeft: 0, clientX: 0 })
 
   const [zoom, setZoom] = useState(1)
   const pendingScrollRef = useRef<number | null>(null)
@@ -238,7 +240,7 @@ export function MediaControls({
       return
     }
 
-    if (draggingRef.current) return
+    if (draggingRef.current || panningRef.current) return
     if (zoom <= 1 || !duration) return
 
     const frac = currentTime / duration
@@ -280,18 +282,39 @@ export function MediaControls({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!duration) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+
+    if ((e.metaKey || e.ctrlKey) && zoom > 1) {
+      panningRef.current = true
+      panOriginRef.current = { scrollLeft: barRef.current?.scrollLeft ?? 0, clientX: e.clientX }
+      e.currentTarget.style.cursor = 'grabbing'
+      return
+    }
+
     draggingRef.current = true
     startDrag()
-    e.currentTarget.setPointerCapture(e.pointerId)
     seekFromPointer(e, true)
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (panningRef.current) {
+      const bar = barRef.current
+      if (!bar) return
+      const dx = e.clientX - panOriginRef.current.clientX
+      const maxScroll = bar.scrollWidth - bar.clientWidth
+      bar.scrollLeft = Math.max(0, Math.min(maxScroll, panOriginRef.current.scrollLeft - dx))
+      return
+    }
     if (!draggingRef.current) return
     seekFromPointer(e)
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (panningRef.current) {
+      panningRef.current = false
+      e.currentTarget.style.cursor = ''
+      return
+    }
     if (!draggingRef.current) return
     draggingRef.current = false
     endDrag()
