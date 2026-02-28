@@ -110,9 +110,9 @@ export function MediaControls({
         waveColor: 'rgba(128, 128, 128, 0.3)',
         progressColor: 'rgba(128, 128, 128, 0.5)',
         normalize: false,
-        barWidth: 2,
-        barGap: 1,
-        barRadius: 1,
+        // barWidth: 2,
+        // barGap: 1,
+        // barRadius: 1,
       })
     }
 
@@ -404,7 +404,7 @@ export function MediaControls({
                 {currentFrame}
               </button>
             )}{' '}
-            / {totalFrames}f
+            / {totalFrames}
           </span>
         )}
       </div>
