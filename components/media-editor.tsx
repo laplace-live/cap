@@ -964,7 +964,7 @@ export default function MediaEditor({
         </ResizablePanel>
       </ResizableGroup>
 
-      <div ref={setPlayerPortalEl} className='border-fg/10 border-t px-3 pb-2' />
+      <div ref={setPlayerPortalEl} className='border-fg/10 border-t px-3 pb-2 empty:hidden' />
 
       {/* Status bar */}
       <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
