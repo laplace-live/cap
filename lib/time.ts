@@ -11,7 +11,7 @@ export function formatTimestamp(ms: number, showHours?: boolean): string {
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
   const msPart = `.${String(frac).padStart(3, '0')}`
-  if (showHours ?? h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}${msPart}`
+  if (showHours || h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}${msPart}`
   return `${m}:${String(s).padStart(2, '0')}${msPart}`
 }
 
@@ -28,7 +28,7 @@ export function formatTimestampParts(ms: number, showHours?: boolean): { time: s
   const s = totalSec % 60
   const msPart = `.${String(frac).padStart(3, '0')}`
   const main =
-    (showHours ?? h > 0)
+    showHours || h > 0
       ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
       : `${m}:${String(s).padStart(2, '0')}`
   return { time: main, ms: msPart }
