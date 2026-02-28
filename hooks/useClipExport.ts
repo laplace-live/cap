@@ -243,9 +243,15 @@ export function useClipExport(opts: {
 
       const total = valid.length
       const wantSrt = clipExportSubtitles && tokens.length > 0
+
+      // Prefer a directory picker when we need to write multiple files (batch
+      // export or video + SRT sidecar). Falls back to per-file strategies below
+      // when the directory picker API is unavailable.
       const useDir = (total > 1 || wantSrt) && supportsDirectoryPicker()
 
       await withExportLifecycle(async ctrl => {
+        // Branch 1 – Directory picker available (Chrome/Edge): stream every
+        // clip directly into the chosen directory alongside optional SRT files.
         if (useDir) {
           let dir: FileSystemDirectoryHandle
           try {
@@ -269,6 +275,10 @@ export function useClipExport(opts: {
             }
           }
         } else if (total === 1 && supportsStreamingSave()) {
+          // Branch 2 – Single clip, no directory picker, but showSaveFilePicker
+          // is supported: stream the clip to a user-chosen file. SRT (if wanted)
+          // is delivered as a separate browser download since we have no directory
+          // handle to write into.
           const { clip, index } = valid[0]
           try {
             let writable: FileSystemWritableFileStream
@@ -279,12 +289,16 @@ export function useClipExport(opts: {
               throw err
             }
             await exportClipStreaming(clipSource, clip, writable, 0, 1, ctrl.signal)
+            if (wantSrt) downloadSrt(clip, index)
           } catch (err) {
             if (!isAbortError(err) && !ctrl.signal.aborted) {
               setExportError(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
             }
           }
         } else {
+          // Branch 3 – No streaming File System Access API (Safari / Firefox):
+          // extract each clip fully in memory then trigger a browser download.
+          // A pre-flight size check guards against OOM for very large clips.
           for (let ci = 0; ci < total; ci++) {
             if (ctrl.signal.aborted) break
             const { clip, index } = valid[ci]
