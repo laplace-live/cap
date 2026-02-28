@@ -8,6 +8,7 @@ import {
   computeChunkRanges,
   extractAudioChunk,
   mergeChunkedResults,
+  SONIOX_MAX_DURATION_SEC,
 } from '@/lib/chunk-transcription'
 import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
 import { getMediaDuration, isMp4Like } from '@/lib/media-duration'
@@ -372,9 +373,9 @@ export function useAsyncTranscription() {
         const needsChunking = durationSec !== null && durationSec > CHUNK_DURATION_SEC
         const canChunk = isMp4Like(file)
 
-        if (needsChunking && !canChunk) {
+        if (needsChunking && !canChunk && durationSec !== null && durationSec > SONIOX_MAX_DURATION_SEC) {
           throw new Error(
-            `This file is ${formatHours(durationSec ?? 0)} long, which exceeds the 5-hour limit. ` +
+            `This file is ${formatHours(durationSec)} long, which exceeds the 5-hour Soniox API limit. ` +
               'Automatic chunking is only supported for MP4/M4A files. ' +
               'Please convert your file to MP4 or M4A format and try again.'
           )

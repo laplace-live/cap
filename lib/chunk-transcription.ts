@@ -2,7 +2,8 @@ import type { TranscriptResult, TranscriptToken } from '@/hooks/useAsyncTranscri
 
 import { type ClipSource, extractMp4Clip } from '@/lib/mp4-clip'
 
-export const CHUNK_DURATION_SEC = 270 * 60 // 4.5 hours — 30 min buffer below Soniox 5 h limit
+export const SONIOX_MAX_DURATION_SEC = 300 * 60 // 5 hours — hard Soniox API limit
+export const CHUNK_DURATION_SEC = 270 * 60 // 4.5 hours — 30 min buffer below the API limit
 export const CHUNK_OVERLAP_SEC = 30
 
 export type ChunkRange = { startSec: number; endSec: number }
