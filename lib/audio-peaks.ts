@@ -196,7 +196,7 @@ export async function computeStreamingPeaks(
     if (peakFrames > 0) intermediatePeaks.push(peakMax)
     if (intermediatePeaks.length === 0) return null
 
-    return { peaks: resamplePeaks(intermediatePeaks, numPeaks, intermediateCount), duration: totalDuration }
+    return { peaks: resamplePeaks(intermediatePeaks, numPeaks, intermediatePeaks.length), duration: totalDuration }
   } catch {
     return null
   }
