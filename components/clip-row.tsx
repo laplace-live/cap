@@ -6,14 +6,7 @@
  * @module ClipRow
  */
 
-import {
-  IconDownload,
-  IconLoader2,
-  IconPlayerPlayFilled,
-  IconSparkles,
-  IconTrash,
-  IconViewportWide,
-} from '@tabler/icons-react'
+import { IconDownload, IconPlayerPlayFilled, IconSparkles, IconTrash, IconViewportWide } from '@tabler/icons-react'
 import { useMemo, useRef, useState } from 'react'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
@@ -27,7 +20,9 @@ import { formatTimestamp, parseTimeInput } from '@/lib/time'
 import { useSettings } from '@/hooks/useSettings'
 
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown'
 import { Input } from '@/components/ui/input'
+import Loading from '@/components/ui/loading'
 import { Timestamp } from '@/components/ui/timestamp'
 import { Tooltip } from '@/components/ui/tooltip'
 
@@ -161,22 +156,27 @@ export function ClipRow({
           </button>
         )}
 
-        {subtitleTextContext && (
-          <Tooltip label={hasLlm ? 'Generate title from subtitles' : 'LLM API Key not configured'}>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={e => {
-                e.stopPropagation()
-                handleGenerateTitle()
-              }}
-              aria-label='Generate title from subtitles'
-              disabled={isExporting || generatingTitle || !hasLlm}
-            >
-              {generatingTitle ? <IconLoader2 className='animate-spin' /> : <IconSparkles className='size-3' />}
-            </Button>
+        <DropdownMenu>
+          <Tooltip label='AI actions'>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                onClick={e => e.stopPropagation()}
+                aria-label='AI actions'
+                disabled={isExporting || generatingTitle}
+              >
+                {generatingTitle ? <Loading /> : <IconSparkles />}
+              </Button>
+            </DropdownMenuTrigger>
           </Tooltip>
-        )}
+          <DropdownMenuContent align='start' onClick={e => e.stopPropagation()}>
+            <DropdownMenuItem disabled={!subtitleTextContext || !hasLlm} onClick={handleGenerateTitle}>
+              <IconSparkles />
+              {hasLlm ? 'Generate Title from Subtitles' : 'Generate Title (API Key Required)'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Tooltip label='Play clip'>
           <Button
             variant='ghost'

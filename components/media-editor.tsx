@@ -355,7 +355,7 @@ export default function MediaEditor({
                     setInternalTranscript(null)
                   }}
                 >
-                  Remove Subtitles
+                  Unload Subtitles
                 </MenubarItem>
               )}
               <MenubarSeparator />
