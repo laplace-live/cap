@@ -18,7 +18,6 @@ import {
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
-import WaveSurfer from 'wavesurfer.js'
 
 import type { MediaPlayerHandle } from '@/hooks/useMediaPlayer'
 import type { Clip } from '@/lib/db'
@@ -27,6 +26,7 @@ import { computeFallbackPeaks, computeStreamingPeaks } from '@/lib/audio-peaks'
 import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
 import { formatTime, parseTimeInput } from '@/lib/time'
+import { createPeakScheduler } from '@/lib/waveform'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -76,8 +76,7 @@ export function MediaControls({
   } = player
 
   const barRef = useRef<HTMLDivElement>(null)
-  const waveformRef = useRef<HTMLDivElement>(null)
-  const wavesurferRef = useRef<WaveSurfer | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const draggingRef = useRef(false)
 
   const [editingTime, setEditingTime] = useState(false)
@@ -91,36 +90,22 @@ export function MediaControls({
   const frameCancelledRef = useRef(false)
 
   useEffect(() => {
-    const container = waveformRef.current
-    if (!mediaEl || !container || !duration) return
+    const canvas = canvasRef.current
+    if (!canvas || !mediaEl || !duration) return
 
     const controller = new AbortController()
+    const scheduler = createPeakScheduler(canvas)
 
-    const renderPeaks = (peaks: Float32Array, dur: number) => {
-      if (controller.signal.aborted) return
-      wavesurferRef.current?.destroy()
-
-      wavesurferRef.current = WaveSurfer.create({
-        container,
-        peaks: [peaks],
-        duration: dur,
-        interact: false,
-        cursorWidth: 0,
-        height: 40,
-        waveColor: 'rgba(128, 128, 128, 0.3)',
-        progressColor: 'rgba(128, 128, 128, 0.5)',
-        normalize: false,
-        // barWidth: 2,
-        // barGap: 1,
-        // barRadius: 1,
-      })
-    }
+    const observer = new ResizeObserver(() => scheduler.draw())
+    observer.observe(canvas)
 
     const compute = async () => {
       let result: { peaks: Float32Array; duration: number } | null = null
 
       if (mediaFile) {
-        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal, renderPeaks)
+        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal, peaks => {
+          scheduler.schedule(peaks, true)
+        })
       }
 
       if (!result && !controller.signal.aborted) {
@@ -128,15 +113,15 @@ export function MediaControls({
       }
 
       if (controller.signal.aborted || !result) return
-      renderPeaks(result.peaks, result.duration)
+      scheduler.schedule(result.peaks, false)
     }
 
     compute()
 
     return () => {
       controller.abort()
-      wavesurferRef.current?.destroy()
-      wavesurferRef.current = null
+      observer.disconnect()
+      scheduler.dispose()
     }
   }, [mediaEl, src, duration, mediaFile])
 
@@ -276,7 +261,7 @@ export function MediaControls({
         <div className='relative h-10 w-full overflow-hidden bg-fg/5'>
           <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
 
-          <div ref={waveformRef} className='pointer-events-none absolute inset-0' />
+          <canvas ref={canvasRef} className='pointer-events-none absolute inset-0 h-full w-full' />
 
           {duration > 0 &&
             clips?.map((clip, idx) => {
