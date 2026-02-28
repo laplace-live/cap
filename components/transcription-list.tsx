@@ -1,9 +1,10 @@
 'use client'
 
-import { IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
+import { IconDownload, IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { cn } from '@/lib/cn'
+import { downloadBlob } from '@/lib/download'
 import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'
 
@@ -48,6 +49,7 @@ export default function TranscriptionList() {
   const [viewLoading, setViewLoading] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   const handleViewTranscript = async (t: { id: string; filename: string; audio_url: string | null }) => {
     if (!sonioxApiKey) return
@@ -58,6 +60,22 @@ export default function TranscriptionList() {
     } catch {
     } finally {
       setViewLoading(null)
+    }
+  }
+
+  const handleDownloadJson = async (t: { id: string; filename: string }) => {
+    if (!sonioxApiKey) return
+    setDownloadingId(t.id)
+    try {
+      const data = await getTranscriptById(sonioxApiKey, t.id)
+      downloadBlob(
+        JSON.stringify(data, null, 2),
+        `${t.filename.replace(/\.[^.]+$/, '')}_transcript.json`,
+        'application/json'
+      )
+    } catch {
+    } finally {
+      setDownloadingId(null)
     }
   }
 
@@ -162,6 +180,18 @@ export default function TranscriptionList() {
                   <p className='mt-0.5 text-red-500 text-xs'>{t.error_message}</p>
                 )}
               </div>
+
+              {t.status === 'completed' && (
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  onClick={() => handleDownloadJson(t)}
+                  disabled={downloadingId === t.id}
+                  title='Download raw JSON'
+                >
+                  {downloadingId === t.id ? <Loading /> : <IconDownload />}
+                </Button>
+              )}
 
               <Button
                 variant='ghost'
