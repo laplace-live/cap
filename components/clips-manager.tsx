@@ -2,6 +2,7 @@
 
 import { IconDownload, IconPlayerStopFilled, IconPlus, IconSettings } from '@tabler/icons-react'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { Virtuoso } from 'react-virtuoso'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
@@ -217,32 +218,38 @@ export function ClipsManager({
         />
       </div>
 
-      <div className='flex-1 overflow-y-auto'>
+      <div className='relative flex min-h-0 flex-1 flex-col'>
         {clips.length === 0 ? (
           <p className='py-8 text-center text-fg/40 text-sm'>
             No clips yet. Add a clip to define a time range for export.
           </p>
         ) : (
-          <div data-slot='clips-list' className='divide-fg/10'>
-            {clips.map((clip, idx) => (
-              <ClipRow
-                key={clip.id}
-                clip={clip}
-                index={idx}
-                showHours={showHours}
-                totalDurationSec={totalDurationSec}
-                isExporting={isExporting}
-                isActive={activeClipId === clip.id}
-                tokens={tokens}
-                onActivate={() => onActiveClipChange?.(clip.id)}
-                onUpdate={historyUpdate}
-                onRemove={removeClip}
-                onSeek={seekTo}
-                onExport={handleExportSingle}
-                canExport={!!clipSource}
-              />
-            ))}
-          </div>
+          <Virtuoso
+            className='flex-1'
+            totalCount={clips.length}
+            computeItemKey={idx => clips[idx].id}
+            overscan={5}
+            itemContent={idx => {
+              const clip = clips[idx]
+              return (
+                <ClipRow
+                  clip={clip}
+                  index={idx}
+                  showHours={showHours}
+                  totalDurationSec={totalDurationSec}
+                  isExporting={isExporting}
+                  isActive={activeClipId === clip.id}
+                  tokens={tokens}
+                  onActivate={() => onActiveClipChange?.(clip.id)}
+                  onUpdate={historyUpdate}
+                  onRemove={removeClip}
+                  onSeek={seekTo}
+                  onExport={handleExportSingle}
+                  canExport={!!clipSource}
+                />
+              )
+            }}
+          />
         )}
       </div>
 
