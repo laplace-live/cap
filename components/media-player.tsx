@@ -220,25 +220,16 @@ export function AudioPlayer({
 
     const controller = new AbortController()
 
-    const compute = async () => {
-      let result: { peaks: Float32Array; duration: number } | null = null
+    const renderPeaks = (peaks: Float32Array, dur: number) => {
+      if (controller.signal.aborted) return
+      wavesurferRef.current?.destroy()
 
-      if (mediaFile) {
-        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal)
-      }
-
-      if (!result && !controller.signal.aborted) {
-        result = await computeFallbackPeaks(src, duration)
-      }
-
-      if (controller.signal.aborted || !result) return
-
-      const ws = WaveSurfer.create({
+      wavesurferRef.current = WaveSurfer.create({
         container,
         // peaks are computed from audio-peaks.ts, not from the media element
         // media: audioEl,
-        peaks: [result.peaks],
-        duration: result.duration,
+        peaks: [peaks],
+        duration: dur,
         interact: false,
         cursorWidth: 0,
         height: 40,
@@ -249,8 +240,22 @@ export function AudioPlayer({
         barGap: 1,
         barRadius: 1,
       })
+    }
 
-      wavesurferRef.current = ws
+    const compute = async () => {
+      let result: { peaks: Float32Array; duration: number } | null = null
+
+      if (mediaFile) {
+        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal, renderPeaks)
+      }
+
+      if (!result && !controller.signal.aborted) {
+        result = await computeFallbackPeaks(src, duration)
+      }
+
+      if (controller.signal.aborted || !result) return
+
+      renderPeaks(result.peaks, result.duration)
     }
 
     compute()

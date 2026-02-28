@@ -24,9 +24,44 @@ function getAudioDescription(mp4File: ReturnType<typeof createFile>, trackId: nu
 }
 
 /**
+ * Downsample intermediate peaks into a fixed-length output array via
+ * max-pooling. Only the first `fraction` of the output is filled —
+ * the rest stays zero — so during progressive rendering the waveform
+ * grows left-to-right while keeping a consistent shape with the final
+ * result.
+ *
+ * The fill fraction is derived from the *actual* intermediate peak
+ * count (not the sample loop index) to stay in sync with the async
+ * AudioDecoder output.
+ */
+function resamplePeaks(intermediatePeaks: number[], numPeaks: number, expectedTotal: number): Float32Array {
+  const peaks = new Float32Array(numPeaks)
+  if (intermediatePeaks.length === 0) return peaks
+
+  const fraction = Math.min(1, intermediatePeaks.length / expectedTotal)
+  const filledCount = Math.max(1, Math.round(fraction * numPeaks))
+  const ratio = intermediatePeaks.length / filledCount
+
+  for (let i = 0; i < filledCount && i < numPeaks; i++) {
+    const start = Math.floor(i * ratio)
+    const end = Math.min(Math.floor((i + 1) * ratio), intermediatePeaks.length)
+    let max = 0
+    for (let j = start; j < end; j++) {
+      if (intermediatePeaks[j] > max) max = intermediatePeaks[j]
+    }
+    peaks[i] = max
+  }
+
+  return peaks
+}
+
+/**
  * Compute waveform peaks by streaming audio samples through mp4box + WebCodecs.
  * Only reads audio track data from the file, keeping memory under ~20 MB
  * regardless of total file size or duration.
+ *
+ * When {@link onProgress} is provided, partial peaks are emitted periodically
+ * so the waveform can render progressively (fills left-to-right).
  *
  * Returns null if the file is not MP4, WebCodecs is unavailable, or the
  * audio codec is unsupported.
@@ -34,7 +69,8 @@ function getAudioDescription(mp4File: ReturnType<typeof createFile>, trackId: nu
 export async function computeStreamingPeaks(
   file: File,
   numPeaks = 1000,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (peaks: Float32Array, duration: number) => void
 ): Promise<{ peaks: Float32Array; duration: number } | null> {
   if (typeof AudioDecoder === 'undefined') return null
   if (signal?.aborted) return null
@@ -147,6 +183,9 @@ export async function computeStreamingPeaks(
       }
 
       if (i > 0 && i % (BATCH * 5) === 0) {
+        if (onProgress && intermediatePeaks.length > 0) {
+          onProgress(resamplePeaks(intermediatePeaks, numPeaks, intermediateCount), totalDuration)
+        }
         await new Promise(r => setTimeout(r, 0))
       }
     }
@@ -157,19 +196,7 @@ export async function computeStreamingPeaks(
     if (peakFrames > 0) intermediatePeaks.push(peakMax)
     if (intermediatePeaks.length === 0) return null
 
-    const peaks = new Float32Array(numPeaks)
-    const ratio = intermediatePeaks.length / numPeaks
-    for (let i = 0; i < numPeaks; i++) {
-      const start = Math.floor(i * ratio)
-      const end = Math.min(Math.floor((i + 1) * ratio), intermediatePeaks.length)
-      let max = 0
-      for (let j = start; j < end; j++) {
-        if (intermediatePeaks[j] > max) max = intermediatePeaks[j]
-      }
-      peaks[i] = max
-    }
-
-    return { peaks, duration: totalDuration }
+    return { peaks: resamplePeaks(intermediatePeaks, numPeaks, intermediateCount), duration: totalDuration }
   } catch {
     return null
   }
