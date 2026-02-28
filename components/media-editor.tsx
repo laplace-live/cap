@@ -2,6 +2,7 @@
 
 import { IconArrowDown, IconArrowUp, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import JSON5 from 'json5'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
@@ -190,9 +191,12 @@ export default function MediaEditor({
       if (!sourceKey) return
       file.text().then(text => {
         try {
-          const project = JSON.parse(text)
+          const project = JSON5.parse(text)
           const segments = project.cutSegments
-          if (!Array.isArray(segments)) return
+          if (!Array.isArray(segments)) {
+            toast.error('Invalid LosslessCut project: no cutSegments found')
+            return
+          }
 
           const now = Date.now()
           let addedCount = 0
@@ -217,9 +221,12 @@ export default function MediaEditor({
           if (newClips.length > 0) {
             db.clips.bulkAdd(newClips)
             setActiveClipId(newClips[0].id)
+            toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
+          } else {
+            toast.info('No new clips to import (all segments already exist)')
           }
         } catch {
-          // invalid project file
+          toast.error('Failed to parse LosslessCut project file')
         }
       })
     },
