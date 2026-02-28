@@ -20,11 +20,12 @@ import { filterSegments, groupTokensIntoSegments, type TranscriptSegment } from 
 import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/hooks/useLocalMedia'
+import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useSettings } from '@/hooks/useSettings'
 
 import { ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
-import { AudioPlayer } from '@/components/media-player'
+import { MediaControls } from '@/components/media-controls'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
@@ -446,18 +447,7 @@ export default function MediaEditor({
 
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
-  const [audioEl, setAudioEl] = useState<HTMLMediaElement | null>(null)
-  const audioElRef = useRef<HTMLMediaElement | null>(null)
-  const handleAudioRef = useCallback((el: HTMLMediaElement | null) => {
-    audioElRef.current = el
-    setAudioEl(el)
-  }, [])
-
-  const [mediaFrameRate, setMediaFrameRate] = useState<number | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when media source changes
-  useEffect(() => {
-    setMediaFrameRate(null)
-  }, [effectiveAudioUrl])
+  const player = useMediaPlayer()
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
@@ -469,12 +459,14 @@ export default function MediaEditor({
     storage: typeof window !== 'undefined' ? localStorage : undefined,
   })
 
-  const seekTo = useCallback((ms: number) => {
-    const el = audioElRef.current
-    if (!el) return
-    el.currentTime = ms / 1000
-    if (el.paused) el.play()
-  }, [])
+  const seekTo = useCallback(
+    (ms: number) => {
+      if (!player.mediaEl) return
+      player.mediaEl.currentTime = ms / 1000
+      if (player.mediaEl.paused) player.mediaEl.play()
+    },
+    [player.mediaEl]
+  )
 
   const [activeSegId, setActiveSegId] = useState<number | null>(null)
   const activeSegIdRef = useRef<number | null>(null)
@@ -511,10 +503,11 @@ export default function MediaEditor({
   const filteredIds = useMemo(() => new Set(filtered.map(s => s.id)), [filtered])
 
   useEffect(() => {
-    if (!audioEl) return
+    const el = player.mediaEl
+    if (!el) return
 
     const onTimeUpdate = () => {
-      const currentMs = audioEl.currentTime * 1000
+      const currentMs = el.currentTime * 1000
       let found: number | null = null
       for (let i = segments.length - 1; i >= 0; i--) {
         if (currentMs >= segments[i].startMs) {
@@ -536,13 +529,13 @@ export default function MediaEditor({
       setActiveSegId(null)
     }
 
-    audioEl.addEventListener('timeupdate', onTimeUpdate)
-    audioEl.addEventListener('ended', onEnded)
+    el.addEventListener('timeupdate', onTimeUpdate)
+    el.addEventListener('ended', onEnded)
     return () => {
-      audioEl.removeEventListener('timeupdate', onTimeUpdate)
-      audioEl.removeEventListener('ended', onEnded)
+      el.removeEventListener('timeupdate', onTimeUpdate)
+      el.removeEventListener('ended', onEnded)
     }
-  }, [audioEl, segments, filteredIds])
+  }, [player.mediaEl, segments, filteredIds])
 
   const handleRenameSpeaker = useCallback(
     (speaker: string, name: string) => {
@@ -608,7 +601,6 @@ export default function MediaEditor({
   const [isExportingClips, setIsExportingClips] = useState(false)
   const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
-  const [playerPortalEl, setPlayerPortalEl] = useState<HTMLDivElement | null>(null)
   const undoClipRef = useRef<(() => void) | null>(null)
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
@@ -819,21 +811,14 @@ export default function MediaEditor({
         <ResizablePanel id='media' defaultSize='55%' minSize='20%' className='overflow-y-auto p-3'>
           {effectiveAudioUrl ? (
             <>
-              {/* Audio/Video player */}
-              <AudioPlayer
+              {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally */}
+              <video
+                ref={player.handleRef}
                 src={effectiveAudioUrl}
-                mediaFile={manualMediaFile ?? localMediaFile}
-                audioRef={handleAudioRef}
-                clips={clips}
-                activeClipId={activeClipId}
-                onActiveClipChange={setActiveClipId}
-                onSetClipBound={(field: 'startSec' | 'endSec') => {
-                  const el = audioElRef.current
-                  if (!el || !activeClipId) return
-                  updateClipRef.current?.(activeClipId, { [field]: el.currentTime })
-                }}
-                onFrameRateDetected={setMediaFrameRate}
-                controlsPortal={playerPortalEl}
+                preload='metadata'
+                playsInline
+                className={player.hasVideo ? 'w-full self-center rounded-md object-contain' : 'hidden'}
+                onClick={player.togglePlay}
               />
 
               {/* Toolbar */}
@@ -910,7 +895,7 @@ export default function MediaEditor({
                         highlights={highlights}
                         isActive={activeSegId === seg.id}
                         allTokens={tokens}
-                        audioEl={audioEl}
+                        audioEl={player.mediaEl}
                         followActive={followActive}
                         onRename={handleRenameSpeaker}
                         onSeek={effectiveAudioUrl ? seekTo : undefined}
@@ -944,7 +929,7 @@ export default function MediaEditor({
             clips={clips}
             sourceKey={sourceKey}
             clipSource={clipSource}
-            audioEl={audioEl}
+            audioEl={player.mediaEl}
             totalDurationSec={totalDurationSec}
             mediaFileName={filename}
             baseName={baseName}
@@ -964,7 +949,22 @@ export default function MediaEditor({
         </ResizablePanel>
       </ResizableGroup>
 
-      <div ref={setPlayerPortalEl} className='border-fg/10 border-t px-3 pb-2 empty:hidden' />
+      {effectiveAudioUrl && (
+        <div className='border-fg/10 border-t px-3 pb-2'>
+          <MediaControls
+            player={player}
+            src={effectiveAudioUrl}
+            mediaFile={manualMediaFile ?? localMediaFile}
+            clips={clips}
+            activeClipId={activeClipId}
+            onActiveClipChange={setActiveClipId}
+            onSetClipBound={(field: 'startSec' | 'endSec') => {
+              if (!player.mediaEl || !activeClipId) return
+              updateClipRef.current?.(activeClipId, { [field]: player.mediaEl.currentTime })
+            }}
+          />
+        </div>
+      )}
 
       {/* Status bar */}
       <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
@@ -986,7 +986,7 @@ export default function MediaEditor({
               ? `SRT — ${srtFile?.name} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
-        {mediaFrameRate !== null && <span>Framerate: {mediaFrameRate} fps</span>}
+        {player.detectedFps !== null && <span>Framerate: {player.detectedFps} fps</span>}
         {clips.length > 0 && (
           <span>
             Clips: {nf.format(clips.length)} — Total:{' '}
