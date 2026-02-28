@@ -35,6 +35,7 @@ export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
   const rafRef = useRef(0)
   const draggingRef = useRef(false)
   const [detectedFps, setDetectedFps] = useState<number | null>(null)
+  const [rawFps, setRawFps] = useState<number | null>(null)
   const effectiveFps = detectedFps ?? 30
 
   useEffect(() => {
@@ -101,6 +102,7 @@ export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
       if (Number.isFinite(dur)) setDuration(dur)
       setHasVideo(mediaEl.videoWidth > 0 && mediaEl.videoHeight > 0)
       setDetectedFps(null)
+      setRawFps(null)
     }
 
     mediaEl.addEventListener('play', onPlay)
@@ -147,10 +149,13 @@ export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
         const sorted = [...deltas].sort((a, b) => a - b)
         const median = sorted[Math.floor(sorted.length / 2)]
         const raw = 1 / median
-        const common = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120]
+        const common = [10, 12, 15, 20, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 120]
         const snapped = common.reduce((prev, cur) => (Math.abs(cur - raw) < Math.abs(prev - raw) ? cur : prev))
-        setDetectedFps(snapped)
-        onFrameRateDetected?.(snapped)
+        const rounded = Math.round(raw * 100) / 100
+        const fps = Math.abs(snapped - raw) < 2 ? snapped : rounded
+        setRawFps(rounded)
+        setDetectedFps(fps)
+        onFrameRateDetected?.(fps)
         return
       }
 
@@ -219,6 +224,7 @@ export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
     buffered,
     hasVideo,
     detectedFps,
+    rawFps,
     effectiveFps,
     togglePlay,
     stepFrame,

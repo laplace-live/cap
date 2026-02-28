@@ -575,7 +575,12 @@ export default function MediaEditor({
                 : `SRT — ${subtitleFile?.name} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
-        {player.detectedFps !== null && <span>Framerate: {player.detectedFps} fps</span>}
+        {player.detectedFps !== null && (
+          <span>
+            Framerate: {player.detectedFps} fps
+            {player.rawFps !== null && player.rawFps !== player.detectedFps && <> (raw: {player.rawFps})</>}
+          </span>
+        )}
         {clips.length > 0 && (
           <span>
             Clips: {nf.format(clips.length)} — Total:{' '}
