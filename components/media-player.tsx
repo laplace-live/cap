@@ -10,6 +10,7 @@ import {
   IconPlayerPlayFilled,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useHotkeys } from 'react-hotkeys-hook'
 import WaveSurfer from 'wavesurfer.js'
 
@@ -42,6 +43,8 @@ type AudioPlayerProps = {
   onSetClipBound?: (field: 'startSec' | 'endSec') => void
   /** Called when the video framerate is detected during playback. */
   onFrameRateDetected?: (fps: number) => void
+  /** When provided, the audio-player controls are portalled into this element. */
+  controlsPortal?: HTMLElement | null
 }
 
 export function AudioPlayer({
@@ -55,6 +58,7 @@ export function AudioPlayer({
   onActiveClipChange,
   onSetClipBound,
   onFrameRateDetected,
+  controlsPortal,
 }: AudioPlayerProps) {
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [audioEl, setAudioEl] = useState<HTMLVideoElement | null>(null)
@@ -429,6 +433,156 @@ export function AudioPlayer({
   const currentFrame = Math.floor(currentTime * effectiveFps)
   const totalFrames = Math.floor(duration * effectiveFps)
 
+  const audioPlayerControls = (
+    <div data-slot='audio-player' className='space-y-2'>
+      <div
+        data-slot='audio-player-progress'
+        ref={barRef}
+        className='group relative flex h-full flex-1 cursor-text touch-none select-none items-center'
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
+        <div className='relative h-10 w-full overflow-hidden bg-fg/5'>
+          <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
+          {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
+
+          <div ref={waveformRef} className='pointer-events-none absolute inset-0' />
+
+          {/* Clip ranges */}
+          {duration > 0 &&
+            clips?.map((clip, idx) => {
+              const left = Math.max(0, (clip.startSec / duration) * 100)
+              const right = Math.min(100, (clip.endSec / duration) * 100)
+              const width = right - left
+              if (width <= 0) return null
+              const color = getClipColor(idx)
+              const isActive = clip.id === activeClipId
+              return (
+                <div
+                  key={clip.id}
+                  className={cn(
+                    'absolute inset-y-0',
+                    isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
+                  )}
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                />
+              )
+            })}
+        </div>
+        <div
+          data-slot='audio-player-thumb'
+          className='absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
+          style={{ left: `${progress * 100}%` }}
+        />
+      </div>
+
+      <div data-slot='audio-player-controls' className='flex flex-wrap items-center justify-center gap-x-2'>
+        {editingTime ? (
+          <Input
+            ref={timeInputRef}
+            inputSize='sm'
+            type='text'
+            value={timeInputValue}
+            onChange={e => setTimeInputValue(e.target.value)}
+            onBlur={commitTimeInput}
+            onKeyDown={e => {
+              if (e.key === 'Enter') commitTimeInput()
+              if (e.key === 'Escape') cancelEditingTime()
+            }}
+            className='h-4 w-24 font-mono'
+          />
+        ) : (
+          <button
+            type='button'
+            onClick={startEditingTime}
+            className='flex shrink-0 cursor-pointer items-center hover:text-ac'
+            title='Click to jump to time'
+          >
+            <Timestamp seconds={currentTime} className='font-mono text-xs' />
+          </button>
+        )}
+
+        <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
+          <IconCaretLeftFilled />
+        </Button>
+
+        <Button size='icon-sm' variant='ghost' onClick={togglePlay}>
+          {buffering ? (
+            <IconLoader2 className='size-4 animate-spin' />
+          ) : playing ? (
+            <IconPlayerPauseFilled className='size-4' />
+          ) : (
+            <IconPlayerPlayFilled className='size-4' />
+          )}
+        </Button>
+
+        <Button onClick={() => stepFrame(1)} size='icon-sm' variant='ghost' title='Next frame'>
+          <IconCaretRightFilled />
+        </Button>
+
+        <Timestamp seconds={duration} className='shrink-0 font-mono text-xs' />
+
+        {onSetClipBound && (
+          <>
+            <span className='mx-1 h-4 w-px bg-fg/10' />
+            <Button
+              size='sm'
+              variant='ghost'
+              onClick={() => onSetClipBound('startSec')}
+              disabled={!activeClipId}
+              title='Set active clip start to current playhead'
+            >
+              <IconArrowLeftDashed className='size-3' />
+              Set Start
+            </Button>
+            <Button
+              size='sm'
+              variant='ghost'
+              onClick={() => onSetClipBound('endSec')}
+              disabled={!activeClipId}
+              title='Set active clip end to current playhead'
+            >
+              Set End
+              <IconArrowRightDashed className='size-3' />
+            </Button>
+          </>
+        )}
+
+        {hasVideo && (
+          <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>
+            {editingFrame ? (
+              <Input
+                ref={frameInputRef}
+                type='text'
+                inputSize='sm'
+                inputMode='numeric'
+                value={frameInputValue}
+                onChange={e => setFrameInputValue(e.target.value)}
+                onBlur={commitFrameInput}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') commitFrameInput()
+                  if (e.key === 'Escape') cancelEditingFrame()
+                }}
+                className='h-4 w-20 text-right font-mono'
+              />
+            ) : (
+              <button
+                type='button'
+                onClick={startEditingFrame}
+                className='cursor-pointer hover:text-ac'
+                title='Click to jump to frame'
+              >
+                {currentFrame}
+              </button>
+            )}{' '}
+            / {totalFrames}f
+          </span>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally by the consumer */}
@@ -437,156 +591,10 @@ export function AudioPlayer({
         src={src}
         preload={preload}
         playsInline
-        className={hasVideo ? 'max-h-128 w-full self-center rounded-md object-contain' : 'hidden'}
+        className={hasVideo ? 'w-full self-center rounded-md object-contain' : 'hidden'}
         onClick={togglePlay}
       />
-      <div data-slot='audio-player' className='space-y-2'>
-        <div
-          data-slot='audio-player-progress'
-          ref={barRef}
-          className='group relative flex h-full flex-1 cursor-text touch-none select-none items-center'
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-        >
-          <div className='relative h-10 w-full overflow-hidden bg-fg/5'>
-            <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
-            {/* <div className='absolute inset-y-0 left-0 bg-ac/80' style={{ width: `${progress * 100}%` }} /> */}
-
-            <div ref={waveformRef} className='pointer-events-none absolute inset-0' />
-
-            {/* Clip ranges */}
-            {duration > 0 &&
-              clips?.map((clip, idx) => {
-                const left = Math.max(0, (clip.startSec / duration) * 100)
-                const right = Math.min(100, (clip.endSec / duration) * 100)
-                const width = right - left
-                if (width <= 0) return null
-                const color = getClipColor(idx)
-                const isActive = clip.id === activeClipId
-                return (
-                  <div
-                    key={clip.id}
-                    className={cn(
-                      'absolute inset-y-0',
-                      isActive ? clipOverlayActiveVariants({ color }) : clipOverlayVariants({ color })
-                    )}
-                    style={{ left: `${left}%`, width: `${width}%` }}
-                  />
-                )
-              })}
-          </div>
-          <div
-            data-slot='audio-player-thumb'
-            className='absolute h-12 w-px -translate-x-1/2 bg-fg transition-colors duration-150 group-hover:bg-ac'
-            style={{ left: `${progress * 100}%` }}
-          />
-        </div>
-
-        <div data-slot='audio-player-controls' className='flex flex-wrap items-center justify-center gap-x-2'>
-          {editingTime ? (
-            <Input
-              ref={timeInputRef}
-              inputSize='sm'
-              type='text'
-              value={timeInputValue}
-              onChange={e => setTimeInputValue(e.target.value)}
-              onBlur={commitTimeInput}
-              onKeyDown={e => {
-                if (e.key === 'Enter') commitTimeInput()
-                if (e.key === 'Escape') cancelEditingTime()
-              }}
-              className='h-4 w-24 font-mono'
-            />
-          ) : (
-            <button
-              type='button'
-              onClick={startEditingTime}
-              className='flex shrink-0 cursor-pointer items-center hover:text-ac'
-              title='Click to jump to time'
-            >
-              <Timestamp seconds={currentTime} className='font-mono text-xs' />
-            </button>
-          )}
-
-          <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
-            <IconCaretLeftFilled />
-          </Button>
-
-          <Button size='icon-sm' variant='ghost' onClick={togglePlay}>
-            {buffering ? (
-              <IconLoader2 className='size-4 animate-spin' />
-            ) : playing ? (
-              <IconPlayerPauseFilled className='size-4' />
-            ) : (
-              <IconPlayerPlayFilled className='size-4' />
-            )}
-          </Button>
-
-          <Button onClick={() => stepFrame(1)} size='icon-sm' variant='ghost' title='Next frame'>
-            <IconCaretRightFilled />
-          </Button>
-
-          <Timestamp seconds={duration} className='shrink-0 font-mono text-xs' />
-
-          {onSetClipBound && (
-            <>
-              <span className='mx-1 h-4 w-px bg-fg/10' />
-              <Button
-                size='sm'
-                variant='ghost'
-                onClick={() => onSetClipBound('startSec')}
-                disabled={!activeClipId}
-                title='Set active clip start to current playhead'
-              >
-                <IconArrowLeftDashed className='size-3' />
-                Set Start
-              </Button>
-              <Button
-                size='sm'
-                variant='ghost'
-                onClick={() => onSetClipBound('endSec')}
-                disabled={!activeClipId}
-                title='Set active clip end to current playhead'
-              >
-                Set End
-                <IconArrowRightDashed className='size-3' />
-              </Button>
-            </>
-          )}
-
-          {hasVideo && (
-            <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>
-              {editingFrame ? (
-                <Input
-                  ref={frameInputRef}
-                  type='text'
-                  inputSize='sm'
-                  inputMode='numeric'
-                  value={frameInputValue}
-                  onChange={e => setFrameInputValue(e.target.value)}
-                  onBlur={commitFrameInput}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') commitFrameInput()
-                    if (e.key === 'Escape') cancelEditingFrame()
-                  }}
-                  className='h-4 w-20 text-right font-mono'
-                />
-              ) : (
-                <button
-                  type='button'
-                  onClick={startEditingFrame}
-                  className='cursor-pointer hover:text-ac'
-                  title='Click to jump to frame'
-                >
-                  {currentFrame}
-                </button>
-              )}{' '}
-              / {totalFrames}f
-            </span>
-          )}
-        </div>
-      </div>
+      {controlsPortal ? createPortal(audioPlayerControls, controlsPortal) : audioPlayerControls}
     </div>
   )
 }

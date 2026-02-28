@@ -608,6 +608,7 @@ export default function MediaEditor({
   const [isExportingClips, setIsExportingClips] = useState(false)
   const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
+  const [playerPortalEl, setPlayerPortalEl] = useState<HTMLDivElement | null>(null)
   const undoClipRef = useRef<(() => void) | null>(null)
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
@@ -832,6 +833,7 @@ export default function MediaEditor({
                   updateClipRef.current?.(activeClipId, { [field]: el.currentTime })
                 }}
                 onFrameRateDetected={setMediaFrameRate}
+                controlsPortal={playerPortalEl}
               />
 
               {/* Toolbar */}
@@ -961,6 +963,8 @@ export default function MediaEditor({
           />
         </ResizablePanel>
       </ResizableGroup>
+
+      <div ref={setPlayerPortalEl} className='border-fg/10 border-t px-3 pb-2' />
 
       {/* Status bar */}
       <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
