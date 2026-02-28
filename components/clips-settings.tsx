@@ -1,20 +1,28 @@
 'use client'
 
+import { useMemo } from 'react'
+
+import type { Clip } from '@/lib/db'
 import type { ClipStreamMode } from '@/lib/mp4-clip'
 
-import { useSettings } from '@/hooks/useSettings'
+import { formatClipFilename, formatFilenameTimestamp } from '@/hooks/useClipExport'
+import { DEFAULT_CLIP_FILENAME_TEMPLATE, useSettings } from '@/hooks/useSettings'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
 type ClipsSettingsProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  hasSubtitles?: boolean
+  baseName?: string
+  firstClip?: Clip | null
 }
 
-export function ClipsSettings({ open, onOpenChange, hasSubtitles }: ClipsSettingsProps & { hasSubtitles?: boolean }) {
+export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firstClip }: ClipsSettingsProps) {
   const {
     clipPreciseMode,
     setClipPreciseMode,
@@ -22,7 +30,31 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles }: ClipsSetting
     setClipStreamMode,
     clipExportSubtitles,
     setClipExportSubtitles,
+    clipFilenameTemplate,
+    setClipFilenameTemplate,
   } = useSettings()
+
+  const mediaExt = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
+
+  const previewFilename = useMemo(() => {
+    const template = clipFilenameTemplate || DEFAULT_CLIP_FILENAME_TEMPLATE
+    const vars = firstClip
+      ? {
+          filename: baseName || 'video',
+          index: 1,
+          name: firstClip.name,
+          cut_from: formatFilenameTimestamp(firstClip.startSec),
+          cut_to: formatFilenameTimestamp(firstClip.endSec),
+        }
+      : {
+          filename: baseName || 'video',
+          index: 1,
+          name: 'Clip 1',
+          cut_from: formatFilenameTimestamp(0),
+          cut_to: formatFilenameTimestamp(10),
+        }
+    return `${formatClipFilename(template, vars)}.${mediaExt}`
+  }, [clipFilenameTemplate, firstClip, baseName, mediaExt])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -30,6 +62,19 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles }: ClipsSetting
         <DialogHeader>
           <DialogTitle>Clips Settings</DialogTitle>
         </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor='clip-filename-template'>Filename Template</FieldLabel>
+          <Input
+            id='clip-filename-template'
+            value={clipFilenameTemplate}
+            placeholder={DEFAULT_CLIP_FILENAME_TEMPLATE}
+            onChange={e => setClipFilenameTemplate(e.target.value)}
+          />
+          <FieldDescription>
+            Available variables: {'{filename}'}, {'{index}'}, {'{name}'}, {'{cut_from}'}, {'{cut_to}'}
+          </FieldDescription>
+          <p className='truncate whitespace-break-spaces break-all font-mono text-fg/40 text-xs'>{previewFilename}</p>
+        </Field>
         <Field orientation='horizontal'>
           <FieldContent>
             <FieldLabel htmlFor='clip-precise-mode'>Precise Trim</FieldLabel>

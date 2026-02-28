@@ -27,10 +27,9 @@ import {
   extractMp4ClipToStream,
   FALLBACK_SIZE_LIMIT,
 } from '@/lib/mp4-clip'
-import { formatTimestamp } from '@/lib/time'
 
 import { tokensToSRT } from '@/hooks/useAsyncTranscription'
-import { useSettings } from '@/hooks/useSettings'
+import { DEFAULT_CLIP_FILENAME_TEMPLATE, useSettings } from '@/hooks/useSettings'
 
 /** Progress state for the batch export operation. */
 export type ExportState = {
@@ -63,6 +62,37 @@ function extractClipTokens(tokens: TranscriptToken[], startSec: number, endSec: 
 }
 
 /**
+ * Format seconds into dot-separated HH.MM.SS for use in filenames.
+ */
+export function formatFilenameTimestamp(sec: number): string {
+  const totalSec = Math.round(Math.max(0, sec))
+  const h = Math.floor(totalSec / 3600)
+  const m = Math.floor((totalSec % 3600) / 60)
+  const s = totalSec % 60
+  return `${h}.${String(m).padStart(2, '0')}.${String(s).padStart(2, '0')}`
+}
+
+const UNSAFE_FILENAME_CHARS = /[/\\:*?"<>|]/g
+
+/**
+ * Resolve a filename template by replacing {placeholder} tokens with values.
+ * Strips characters that are invalid in filenames on Windows/macOS/Linux.
+ */
+export function formatClipFilename(
+  template: string,
+  vars: { filename: string; index: number; name: string; cut_from: string; cut_to: string }
+): string {
+  return template
+    .replace(/\{filename\}/g, vars.filename)
+    .replace(/\{index\}/g, String(vars.index))
+    .replace(/\{name\}/g, vars.name)
+    .replace(/\{cut_from\}/g, vars.cut_from)
+    .replace(/\{cut_to\}/g, vars.cut_to)
+    .replace(UNSAFE_FILENAME_CHARS, '')
+    .trim()
+}
+
+/**
  * Hook that encapsulates all clip export logic, keeping the UI component
  * free of mp4-clip and download concerns.
  *
@@ -74,39 +104,35 @@ export function useClipExport(opts: {
   clipSource: ClipSource | null
   clips: Clip[]
   baseName: string
-  showHours: boolean
   totalDurationSec: number
   mediaFileName: string
   tokens: TranscriptToken[]
   onExportingChange?: (exporting: boolean) => void
 }) {
-  const { clipSource, clips, baseName, showHours, totalDurationSec, mediaFileName, tokens, onExportingChange } = opts
+  const { clipSource, clips, baseName, totalDurationSec, mediaFileName, tokens, onExportingChange } = opts
   const clipPreciseMode = useSettings(s => s.clipPreciseMode)
   const clipStreamMode = useSettings(s => s.clipStreamMode)
   const clipExportSubtitles = useSettings(s => s.clipExportSubtitles)
+  const clipFilenameTemplate = useSettings(s => s.clipFilenameTemplate)
+  const mediaExt = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
 
   const [exportState, setExportState] = useState<ExportState | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const abortCtrlRef = useRef<AbortController | null>(null)
   const exportingRef = useRef(false)
 
-  const makeFilename = useCallback(
-    (clip: Clip, index: number) => {
-      const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-      const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-      const ext = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
-      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.${ext}`
+  const makeExportFilename = useCallback(
+    (clip: Clip, index: number, ext: string) => {
+      const resolved = formatClipFilename(clipFilenameTemplate || DEFAULT_CLIP_FILENAME_TEMPLATE, {
+        filename: baseName,
+        index: index + 1,
+        name: clip.name,
+        cut_from: formatFilenameTimestamp(clip.startSec),
+        cut_to: formatFilenameTimestamp(clip.endSec),
+      })
+      return `${resolved}.${ext}`
     },
-    [baseName, showHours, clipStreamMode]
-  )
-
-  const makeSrtFilename = useCallback(
-    (clip: Clip, index: number) => {
-      const startTag = formatTimestamp(clip.startSec * 1000, showHours).replace(/[:.]/g, '')
-      const endTag = formatTimestamp(clip.endSec * 1000, showHours).replace(/[:.]/g, '')
-      return `${baseName}_clip_${index + 1}_${startTag}-${endTag}.srt`
-    },
-    [baseName, showHours]
+    [baseName, clipFilenameTemplate]
   )
 
   const exportClipStreaming = useCallback(
@@ -206,13 +232,13 @@ export function useClipExport(opts: {
           const clip = clips[i]
           if (clip.endSec <= clip.startSec) continue
           try {
-            const writable = await createFileInDirectory(dir, makeFilename(clip, i))
+            const writable = await createFileInDirectory(dir, makeExportFilename(clip, i, mediaExt))
             await exportClipStreaming(clipSource, clip, writable, i, clips.length, ctrl.signal)
             if (clipExportSubtitles && tokens.length > 0) {
               const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
               if (clipTokens.length > 0) {
                 const srt = tokensToSRT(clipTokens)
-                const srtWritable = await createFileInDirectory(dir, makeSrtFilename(clip, i))
+                const srtWritable = await createFileInDirectory(dir, makeExportFilename(clip, i, 'srt'))
                 const encoder = new TextEncoder()
                 await srtWritable.write(encoder.encode(srt))
                 await srtWritable.close()
@@ -230,12 +256,19 @@ export function useClipExport(opts: {
           const clip = clips[i]
           if (clip.endSec <= clip.startSec) continue
           try {
-            const ok = await exportClipInMemory(clipSource, clip, makeFilename(clip, i), i, clips.length, ctrl.signal)
+            const ok = await exportClipInMemory(
+              clipSource,
+              clip,
+              makeExportFilename(clip, i, mediaExt),
+              i,
+              clips.length,
+              ctrl.signal
+            )
             if (!ok) break
             if (clipExportSubtitles && tokens.length > 0) {
               const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
               if (clipTokens.length > 0) {
-                downloadBlob(tokensToSRT(clipTokens), makeSrtFilename(clip, i), 'text/srt')
+                downloadBlob(tokensToSRT(clipTokens), makeExportFilename(clip, i, 'srt'), 'text/srt')
               }
             }
           } catch (err) {
@@ -250,11 +283,11 @@ export function useClipExport(opts: {
     clipSource,
     clips,
     withExportLifecycle,
-    makeFilename,
-    makeSrtFilename,
+    makeExportFilename,
     exportClipStreaming,
     exportClipInMemory,
     clipExportSubtitles,
+    mediaExt,
     tokens,
   ])
 
@@ -266,7 +299,7 @@ export function useClipExport(opts: {
     async (clip: Clip, index: number) => {
       if (!clipSource || clip.endSec <= clip.startSec) return
 
-      const filename = makeFilename(clip, index)
+      const filename = makeExportFilename(clip, index, mediaExt)
 
       await withExportLifecycle(async ctrl => {
         try {
@@ -285,7 +318,7 @@ export function useClipExport(opts: {
           if (clipExportSubtitles && tokens.length > 0) {
             const clipTokens = extractClipTokens(tokens, clip.startSec, clip.endSec)
             if (clipTokens.length > 0) {
-              downloadBlob(tokensToSRT(clipTokens), makeSrtFilename(clip, index), 'text/srt')
+              downloadBlob(tokensToSRT(clipTokens), makeExportFilename(clip, index, 'srt'), 'text/srt')
             }
           }
         } catch (err) {
@@ -298,11 +331,11 @@ export function useClipExport(opts: {
     [
       clipSource,
       withExportLifecycle,
-      makeFilename,
-      makeSrtFilename,
+      makeExportFilename,
       exportClipStreaming,
       exportClipInMemory,
       clipExportSubtitles,
+      mediaExt,
       tokens,
     ]
   )

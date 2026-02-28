@@ -1,8 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import { SONIOX_DEFAULT_ASYNC_MODEL, SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 import type { ClipStreamMode } from '@/lib/mp4-clip'
+
+import { SONIOX_DEFAULT_ASYNC_MODEL, SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
+
+export const DEFAULT_CLIP_FILENAME_TEMPLATE = '{filename} - {index} {name} - {cut_from}-{cut_to}'
 
 export const BG_OPTIONS = [
   { id: 'green', label: 'Green', value: '#00ff00' },
@@ -134,6 +137,8 @@ type CaptionSettingsState = {
   setClipStreamMode: (mode: ClipStreamMode) => void
   clipExportSubtitles: boolean
   setClipExportSubtitles: (enabled: boolean) => void
+  clipFilenameTemplate: string
+  setClipFilenameTemplate: (template: string) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -247,6 +252,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setClipStreamMode: mode => set({ clipStreamMode: mode }),
       clipExportSubtitles: false,
       setClipExportSubtitles: enabled => set({ clipExportSubtitles: enabled }),
+      clipFilenameTemplate: DEFAULT_CLIP_FILENAME_TEMPLATE,
+      setClipFilenameTemplate: template => set({ clipFilenameTemplate: template }),
     }),
     {
       name: 'caption-settings',
