@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import {
+  CHUNK_DURATION_SEC,
+  type ChunkResult,
+  computeChunkRanges,
+  extractAudioChunk,
+  mergeChunkedResults,
+} from '@/lib/chunk-transcription'
 import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
+import { getMediaDuration, isMp4Like } from '@/lib/media-duration'
 import { uploadToS3 } from '@/lib/s3'
 
 import { isS3Configured, useSettings } from '@/hooks/useSettings'
@@ -198,15 +206,20 @@ export function tokensToSRT(tokens: TranscriptToken[]): string {
 // Hook
 // ---------------------------------------------------------------------------
 
+export type ChunkProgress = { current: number; total: number }
+
 export function useAsyncTranscription() {
   const [step, setStep] = useState<AsyncTranscriptionStep>('idle')
   const [error, setError] = useState<string | null>(null)
   const [transcript, setTranscript] = useState<TranscriptResult | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState('')
+  const [chunkProgress, setChunkProgress] = useState<ChunkProgress | null>(null)
+  // Bumped each time a Soniox job is created so consumers can refresh lists
+  const [jobCreatedCount, setJobCreatedCount] = useState(0)
 
-  const fileIdRef = useRef<string | null>(null)
-  const transcriptionIdRef = useRef<string | null>(null)
+  const fileIdsRef = useRef<string[]>([])
+  const transcriptionIdsRef = useRef<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
 
   const cleanup = useCallback(async () => {
@@ -215,14 +228,15 @@ export function useAsyncTranscription() {
 
     const headers = authHeaders(apiKey)
 
-    if (transcriptionIdRef.current) {
-      fetch(`${API_BASE}/transcriptions/${transcriptionIdRef.current}`, { method: 'DELETE', headers }).catch(() => {})
-      transcriptionIdRef.current = null
+    for (const tid of transcriptionIdsRef.current) {
+      fetch(`${API_BASE}/transcriptions/${tid}`, { method: 'DELETE', headers }).catch(() => {})
     }
-    if (fileIdRef.current) {
-      fetch(`${API_BASE}/files/${fileIdRef.current}`, { method: 'DELETE', headers }).catch(() => {})
-      fileIdRef.current = null
+    transcriptionIdsRef.current = []
+
+    for (const fid of fileIdsRef.current) {
+      fetch(`${API_BASE}/files/${fid}`, { method: 'DELETE', headers }).catch(() => {})
     }
+    fileIdsRef.current = []
   }, [])
 
   useEffect(() => {
@@ -232,35 +246,29 @@ export function useAsyncTranscription() {
     }
   }, [cleanup])
 
-  const start = useCallback(async (file: File, opts: StartOptions = {}) => {
-    const settings = useSettings.getState()
-    const { sonioxApiKey: apiKey, sonioxAsyncModel } = settings
-    if (!apiKey) {
-      setError('Please enter your Soniox API key first.')
-      setStep('error')
-      return
-    }
-
-    abortRef.current?.abort()
-    const ac = new AbortController()
-    abortRef.current = ac
-    const signal = ac.signal
-    const headers = authHeaders(apiKey)
-    const useS3 = (opts.useExternalStorage ?? true) && isS3Configured(settings)
-
-    try {
-      setStep('uploading')
-      setError(null)
-      setTranscript(null)
-      setAudioUrl(null)
-
+  /**
+   * Pure async transcription pipeline: upload -> create job -> poll -> fetch.
+   * Does NOT touch React state directly so it can safely run in parallel.
+   */
+  const transcribeFileAsync = useCallback(
+    async (
+      file: File,
+      opts: StartOptions,
+      signal: AbortSignal,
+      headers: Record<string, string>,
+      settings: ReturnType<typeof useSettings.getState>,
+      onStatus?: (status: 'uploading' | 'transcribing' | 'completed') => void
+    ): Promise<{ result: TranscriptResult; audioUrl?: string }> => {
+      const { sonioxAsyncModel } = settings
+      const useS3 = (opts.useExternalStorage ?? true) && isS3Configured(settings)
       let transcriptionBody: Record<string, unknown>
+      let resolvedAudioUrl: string | undefined
+
+      onStatus?.('uploading')
 
       if (useS3) {
-        // S3 path: upload to external storage, use audio_url
-        setProgress('Uploading to external storage…')
         const publicUrl = await uploadToS3(file, settings, signal)
-        setAudioUrl(publicUrl)
+        resolvedAudioUrl = publicUrl
 
         transcriptionBody = {
           model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
@@ -271,9 +279,6 @@ export function useAsyncTranscription() {
           ...(opts.context && { context: opts.context }),
         }
       } else {
-        // Default path: upload to Soniox Files API, use file_id
-        setProgress('Uploading file…')
-
         const form = new FormData()
         form.append('file', file)
 
@@ -285,7 +290,7 @@ export function useAsyncTranscription() {
         })
         await throwOnApiError(uploadRes, 'Failed to upload file')
         const uploadData = await uploadRes.json()
-        fileIdRef.current = uploadData.id
+        fileIdsRef.current.push(uploadData.id)
 
         transcriptionBody = {
           model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
@@ -297,9 +302,7 @@ export function useAsyncTranscription() {
         }
       }
 
-      // 2. Create transcription
-      setStep('transcribing')
-      setProgress('Creating transcription job…')
+      onStatus?.('transcribing')
 
       const createRes = await fetch(`${API_BASE}/transcriptions`, {
         method: 'POST',
@@ -309,10 +312,9 @@ export function useAsyncTranscription() {
       })
       await throwOnApiError(createRes, 'Failed to create transcription')
       const job = await createRes.json()
-      transcriptionIdRef.current = job.id
+      transcriptionIdsRef.current.push(job.id)
+      setJobCreatedCount(c => c + 1)
 
-      // 3. Poll until completed or error
-      setProgress('Processing audio…')
       let status: string = job.status
       while (status === 'queued' || status === 'processing') {
         await new Promise(r => setTimeout(r, POLL_INTERVAL_MS))
@@ -322,26 +324,129 @@ export function useAsyncTranscription() {
         const pollData = await pollRes.json()
         status = pollData.status
 
-        if (status === 'processing') setProgress('Transcribing audio…')
         if (status === 'error') throw new Error(pollData.error_message || 'Transcription failed')
       }
 
-      // 4. Fetch transcript
-      setProgress('Fetching results…')
       const trRes = await fetch(`${API_BASE}/transcriptions/${job.id}/transcript`, { headers, signal })
       await throwOnApiError(trRes, 'Failed to fetch transcript')
-      const trData: TranscriptResult = await trRes.json()
+      const result: TranscriptResult = await trRes.json()
 
-      setTranscript(trData)
-      setStep('completed')
-      setProgress('')
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return
-      setStep('error')
-      setError(err instanceof Error ? err.message : 'An unknown error occurred')
-      setProgress('')
-    }
-  }, [])
+      onStatus?.('completed')
+      return { result, audioUrl: resolvedAudioUrl }
+    },
+    []
+  )
+
+  const start = useCallback(
+    async (file: File, opts: StartOptions = {}) => {
+      const settings = useSettings.getState()
+      const { sonioxApiKey: apiKey } = settings
+      if (!apiKey) {
+        setError('Please enter your Soniox API key first.')
+        setStep('error')
+        return
+      }
+
+      abortRef.current?.abort()
+      const ac = new AbortController()
+      abortRef.current = ac
+      const signal = ac.signal
+      const headers = authHeaders(apiKey)
+
+      try {
+        setStep('uploading')
+        setError(null)
+        setTranscript(null)
+        setAudioUrl(null)
+        setChunkProgress(null)
+
+        // Detect duration to decide if chunking is needed
+        let durationSec: number | null = null
+        try {
+          setProgress('Reading media duration…')
+          durationSec = await getMediaDuration(file)
+        } catch {
+          // Fall through — treat as unknown duration and upload as-is
+        }
+
+        const needsChunking = durationSec !== null && durationSec > CHUNK_DURATION_SEC
+        const canChunk = isMp4Like(file)
+
+        if (needsChunking && !canChunk) {
+          throw new Error(
+            `This file is ${formatHours(durationSec ?? 0)} long, which exceeds the 5-hour limit. ` +
+              'Automatic chunking is only supported for MP4/M4A files. ' +
+              'Please convert your file to MP4 or M4A format and try again.'
+          )
+        }
+
+        if (needsChunking && canChunk && durationSec !== null) {
+          // --- Parallel chunked transcription flow ---
+          const ranges = computeChunkRanges(durationSec)
+          const total = ranges.length
+          setChunkProgress({ current: 0, total })
+
+          // Phase 1: Extract all audio chunks (sequential — reads from same File)
+          setProgress(`Extracting ${total} audio chunks…`)
+          const chunkFiles: File[] = []
+          for (const { startSec, endSec } of ranges) {
+            signal.throwIfAborted()
+            chunkFiles.push(await extractAudioChunk(file, startSec, endSec, signal))
+          }
+
+          // Phase 2: Upload + transcribe all chunks in parallel
+          setStep('transcribing')
+          setProgress(`Transcribing ${total} chunks in parallel…`)
+
+          let completed = 0
+          const chunkPromises = chunkFiles.map((chunkFile, i) => {
+            const offsetMs = Math.round(ranges[i].startSec * 1000)
+
+            return transcribeFileAsync(chunkFile, opts, signal, headers, settings, status => {
+              if (status === 'completed') {
+                completed++
+                setChunkProgress({ current: completed, total })
+                setProgress(
+                  completed === total ? 'Merging results…' : `Transcribing chunks… (${completed}/${total} complete)`
+                )
+              }
+            }).then(({ result, audioUrl: url }): ChunkResult => {
+              if (url) setAudioUrl(prev => prev ?? url)
+              return { offsetMs, result }
+            })
+          })
+
+          const chunkResults = await Promise.all(chunkPromises)
+          const merged = mergeChunkedResults(chunkResults)
+          setTranscript(merged)
+        } else {
+          // --- Standard single-file flow ---
+          const { result, audioUrl: url } = await transcribeFileAsync(file, opts, signal, headers, settings, status => {
+            if (status === 'uploading') {
+              setStep('uploading')
+              setProgress('Uploading file…')
+            } else if (status === 'transcribing') {
+              setStep('transcribing')
+              setProgress('Transcribing audio…')
+            }
+          })
+          if (url) setAudioUrl(url)
+          setTranscript(result)
+        }
+
+        setStep('completed')
+        setProgress('')
+        setChunkProgress(null)
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setStep('error')
+        setError(err instanceof Error ? err.message : 'An unknown error occurred')
+        setProgress('')
+        setChunkProgress(null)
+      }
+    },
+    [transcribeFileAsync]
+  )
 
   const cancel = useCallback(() => {
     abortRef.current?.abort()
@@ -351,6 +456,7 @@ export function useAsyncTranscription() {
     setTranscript(null)
     setAudioUrl(null)
     setProgress('')
+    setChunkProgress(null)
   }, [cleanup])
 
   const reset = useCallback(() => {
@@ -360,7 +466,15 @@ export function useAsyncTranscription() {
     setTranscript(null)
     setAudioUrl(null)
     setProgress('')
+    setChunkProgress(null)
   }, [])
 
-  return { step, error, transcript, audioUrl, progress, start, cancel, reset }
+  return { step, error, transcript, audioUrl, progress, chunkProgress, jobCreatedCount, start, cancel, reset }
+}
+
+function formatHours(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.round((seconds % 3600) / 60)
+  if (h === 0) return `${m} min`
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
 }

@@ -43,7 +43,7 @@ export default function GenerateSubtitles() {
     subtitleContextText,
     setSubtitleContextText,
   } = useSettings()
-  const { step, error, transcript, audioUrl, progress, start, cancel, reset } = useAsyncTranscription()
+  const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, cancel, reset } = useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
 
   useEffect(() => {
@@ -51,6 +51,10 @@ export default function GenerateSubtitles() {
       mutateList()
     }
   }, [step, mutateList])
+
+  useEffect(() => {
+    if (jobCreatedCount > 0) mutateList()
+  }, [jobCreatedCount, mutateList])
 
   const s3Ready = useSettings(isS3Configured)
   const [useExternalStorage, setUseExternalStorage] = useState(true)
