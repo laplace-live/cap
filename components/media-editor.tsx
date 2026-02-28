@@ -1,33 +1,29 @@
 'use client'
 
-import { IconArrowLeftDashed, IconArrowRightDashed, IconSearch, IconX } from '@tabler/icons-react'
+import { IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
 
+import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
 
-import { cn } from '@/lib/cn'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
-import { downloadBlob } from '@/lib/download'
 import { nf } from '@/lib/numbers'
 import { parseSRT } from '@/lib/srt'
-import { formatTimestamp } from '@/lib/time'
-import { filterSegments, groupTokensIntoSegments, type TranscriptSegment } from '@/lib/transcript'
 
-import { type TranscriptResult, type TranscriptToken, tokensToSRT } from '@/hooks/useAsyncTranscription'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useSettings } from '@/hooks/useSettings'
+import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
 import { ClipsManager } from '@/components/clips-manager'
 import { FileDropZone } from '@/components/file-dropzone'
 import { MediaControls } from '@/components/media-controls'
+import { SegmentRow } from '@/components/transcript-segment'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
 import {
   InputGroup,
   InputGroupAddon,
@@ -44,359 +40,8 @@ import {
   MenubarSeparator,
   MenubarTrigger,
 } from '@/components/ui/menubar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 import { Timestamp } from '@/components/ui/timestamp'
-
-const SPEAKER_COLORS = [
-  'text-sky-600',
-  'text-green-600',
-  'text-amber-600',
-  'text-purple-600',
-  'text-rose-600',
-  'text-teal-600',
-  'text-indigo-600',
-  'text-orange-600',
-]
-
-function formatSpeakerLabel(speaker: string): string {
-  const match = speaker.match(/(\d+)/)
-  if (match) return `SPEAKER ${match[1]}`
-  return speaker.toUpperCase()
-}
-
-function getSpeakerColorIndex(speaker: string): number {
-  const match = speaker.match(/(\d+)/)
-  if (match) return Math.max(0, Number.parseInt(match[1], 10) - 1)
-  return 0
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function HighlightedText({ text, highlights }: { text: string; highlights: string[] }) {
-  if (highlights.length === 0) return <>{text}</>
-  const sorted = [...highlights].sort((a, b) => b.length - a.length)
-  const pattern = sorted.map(escapeRegExp).join('|')
-  const regex = new RegExp(`(${pattern})`, 'gi')
-  const parts = text.split(regex)
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark key={`${i}-${part}`} className='rounded-sm bg-yellow-500/30'>
-            {part}
-          </mark>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: stable text fragments from split
-          <span key={i}>{part}</span>
-        )
-      )}
-    </>
-  )
-}
-
-function KaraokeText({
-  allTokens,
-  startIdx,
-  endIdx,
-  audioEl,
-  highlights,
-}: {
-  allTokens: TranscriptToken[]
-  startIdx: number
-  endIdx: number
-  audioEl: HTMLMediaElement
-  highlights: string[]
-}) {
-  const tokens = useMemo(
-    () => allTokens.slice(startIdx, endIdx).filter(t => t.translation_status !== 'translation'),
-    [allTokens, startIdx, endIdx]
-  )
-
-  const [spokenCount, setSpokenCount] = useState(0)
-  const spokenCountRef = useRef(0)
-  const rafRef = useRef(0)
-
-  useEffect(() => {
-    const sync = () => {
-      const ms = audioEl.currentTime * 1000
-      let count = 0
-      for (let i = 0; i < tokens.length; i++) {
-        if (ms >= tokens[i].start_ms) count = i + 1
-        else break
-      }
-      if (count !== spokenCountRef.current) {
-        spokenCountRef.current = count
-        setSpokenCount(count)
-      }
-    }
-
-    const tick = () => {
-      sync()
-      rafRef.current = requestAnimationFrame(tick)
-    }
-
-    const startLoop = () => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = requestAnimationFrame(tick)
-    }
-
-    const stopLoop = () => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = 0
-    }
-
-    sync()
-    if (!audioEl.paused) startLoop()
-
-    const onPlay = () => startLoop()
-    const onStop = () => {
-      stopLoop()
-      sync()
-    }
-
-    audioEl.addEventListener('play', onPlay)
-    audioEl.addEventListener('playing', onPlay)
-    audioEl.addEventListener('pause', onStop)
-    audioEl.addEventListener('ended', onStop)
-    audioEl.addEventListener('timeupdate', sync)
-    audioEl.addEventListener('seeked', sync)
-    return () => {
-      stopLoop()
-      audioEl.removeEventListener('play', onPlay)
-      audioEl.removeEventListener('playing', onPlay)
-      audioEl.removeEventListener('pause', onStop)
-      audioEl.removeEventListener('ended', onStop)
-      audioEl.removeEventListener('timeupdate', sync)
-      audioEl.removeEventListener('seeked', sync)
-    }
-  }, [audioEl, tokens])
-
-  return (
-    <>
-      {tokens.map((token, i) => {
-        const spoken = i < spokenCount
-        const text = i === 0 ? token.text.trimStart() : i === tokens.length - 1 ? token.text.trimEnd() : token.text
-        return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: inline karaoke text seek
-          <span
-            key={`${token.start_ms}-${i}`}
-            className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/50')}
-            onDoubleClick={() => {
-              audioEl.currentTime = token.start_ms / 1000
-              if (audioEl.paused) audioEl.play()
-            }}
-          >
-            {highlights.length > 0 ? <HighlightedText text={text} highlights={highlights} /> : text}
-          </span>
-        )
-      })}
-    </>
-  )
-}
-
-const SegmentRow = memo(function SegmentRow({
-  seg,
-  showLabel,
-  colorClass,
-  displayName,
-  showHours,
-  highlights,
-  isActive,
-  allTokens,
-  audioEl,
-  followActive,
-  onRename,
-  onSeek,
-  onSetActiveClipBound,
-}: {
-  seg: TranscriptSegment
-  showLabel: boolean
-  colorClass: string
-  displayName: string
-  showHours: boolean
-  highlights: string[]
-  isActive?: boolean
-  allTokens?: TranscriptToken[]
-  audioEl?: HTMLMediaElement | null
-  followActive?: boolean
-  onRename: (speaker: string, name: string) => void
-  onSeek?: (ms: number) => void
-  onSetActiveClipBound?: (field: 'startSec' | 'endSec', sec: number) => void
-}) {
-  const rowRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isActive && followActive) {
-      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }, [isActive, followActive])
-
-  return (
-    <div ref={rowRef} className={cn('p-3 transition-colors duration-400', isActive && 'bg-ac/10 transition-none')}>
-      <div className='flex h-6 items-center gap-2'>
-        {onSeek ? (
-          <button
-            type='button'
-            onClick={() => onSeek(seg.startMs)}
-            className={cn(
-              'focus-ring cursor-pointer font-mono text-sm underline-offset-2 hover:text-ac hover:underline',
-              isActive ? 'text-ac' : 'text-fg'
-            )}
-          >
-            <Timestamp ms={seg.startMs} showHours={showHours} />
-          </button>
-        ) : (
-          <Timestamp ms={seg.startMs} showHours={showHours} className='font-mono text-sm' />
-        )}
-        {showLabel && seg.speaker && (
-          <SpeakerLabel speaker={seg.speaker} colorClass={colorClass} displayName={displayName} onRename={onRename} />
-        )}
-        {onSetActiveClipBound && (
-          <div className='flex items-center gap-1'>
-            <Button
-              size='icon-sm'
-              className='size-5'
-              variant='ghost'
-              title='Set active clip start to this timestamp start'
-              onClick={() => onSetActiveClipBound('startSec', seg.startMs / 1000)}
-            >
-              <IconArrowLeftDashed />
-            </Button>
-            <Button
-              size='icon-sm'
-              className='size-5'
-              variant='ghost'
-              title='Set active clip end to this timestamp end'
-              onClick={() => {
-                const endMs = allTokens?.[seg.tokenEndIdx - 1]?.end_ms ?? seg.startMs
-                onSetActiveClipBound('endSec', endMs / 1000)
-              }}
-            >
-              <IconArrowRightDashed />
-            </Button>
-          </div>
-        )}
-      </div>
-      <p
-        className={cn(
-          'leading-relaxed',
-          isActive && !(allTokens && audioEl) && 'text-fg',
-          !isActive && onSeek && 'text-fg/70'
-        )}
-        onDoubleClick={!isActive && onSeek ? () => onSeek(seg.startMs) : undefined}
-      >
-        {isActive && allTokens && audioEl ? (
-          <KaraokeText
-            allTokens={allTokens}
-            startIdx={seg.id}
-            endIdx={seg.tokenEndIdx}
-            audioEl={audioEl}
-            highlights={highlights}
-          />
-        ) : (
-          <HighlightedText text={seg.text.trim()} highlights={highlights} />
-        )}
-      </p>
-    </div>
-  )
-})
-
-function loadSpeakerNames(transcriptId: string): Record<string, string> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const stored = localStorage.getItem(`speaker-names:${transcriptId}`)
-    return stored ? JSON.parse(stored) : {}
-  } catch {
-    return {}
-  }
-}
-
-function saveSpeakerNames(transcriptId: string, names: Record<string, string>) {
-  try {
-    if (Object.keys(names).length === 0) {
-      localStorage.removeItem(`speaker-names:${transcriptId}`)
-    } else {
-      localStorage.setItem(`speaker-names:${transcriptId}`, JSON.stringify(names))
-    }
-  } catch {}
-}
-
-function SpeakerLabel({
-  speaker,
-  colorClass,
-  displayName,
-  onRename,
-}: {
-  speaker: string
-  colorClass: string
-  displayName: string
-  onRename: (speaker: string, name: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const handleOpen = (isOpen: boolean) => {
-    if (isOpen) setValue(displayName === formatSpeakerLabel(speaker) ? '' : displayName)
-    setOpen(isOpen)
-  }
-
-  const handleSave = () => {
-    onRename(speaker, value)
-    setOpen(false)
-  }
-
-  return (
-    <Popover open={open} onOpenChange={handleOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type='button'
-          className={cn(
-            'focus-ring cursor-pointer font-bold text-xs tracking-wide underline-offset-2 hover:underline',
-            colorClass
-          )}
-        >
-          {displayName}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align='start'
-        onOpenAutoFocus={e => {
-          e.preventDefault()
-          requestAnimationFrame(() => {
-            inputRef.current?.focus()
-            inputRef.current?.select()
-          })
-        }}
-      >
-        <Field orientation='vertical'>
-          <FieldLabel htmlFor={`speaker-name-${speaker}`}>
-            Rename <code>{formatSpeakerLabel(speaker)}</code>
-          </FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              id={`speaker-name-${speaker}`}
-              ref={inputRef}
-              value={value}
-              onChange={e => setValue(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleSave()
-                if (e.key === 'Escape') setOpen(false)
-              }}
-              placeholder={formatSpeakerLabel(speaker)}
-            />
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton onClick={handleSave}>Save</InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 type MediaEditorProps = {
   transcript?: TranscriptResult | null
@@ -421,7 +66,6 @@ export default function MediaEditor({
   const srtInputRef = useRef<HTMLInputElement>(null)
   const llcInputRef = useRef<HTMLInputElement>(null)
 
-  // Internal SRT state (standalone mode)
   const [srtFile, setSrtFile] = useState<File | null>(null)
   const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
   const handleSrtFile = useCallback((file: File) => {
@@ -445,8 +89,6 @@ export default function MediaEditor({
   const filename = externalFilename ?? manualMediaFile?.name ?? localMediaFile?.name ?? 'Untitled'
   const baseName = filename.replace(/\.[^.]+$/, '')
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery] = useDebouncedValue(searchQuery, 200)
   const player = useMediaPlayer()
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
@@ -459,124 +101,33 @@ export default function MediaEditor({
     storage: typeof window !== 'undefined' ? localStorage : undefined,
   })
 
-  const seekTo = useCallback(
-    (ms: number) => {
-      if (!player.mediaEl) return
-      player.mediaEl.currentTime = ms / 1000
-      if (player.mediaEl.paused) player.mediaEl.play()
-    },
-    [player.mediaEl]
-  )
-
-  const [activeSegId, setActiveSegId] = useState<number | null>(null)
-  const activeSegIdRef = useRef<number | null>(null)
-
-  const tokens = useMemo(() => transcript?.tokens ?? [], [transcript?.tokens])
-
-  const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() =>
-    transcript ? loadSpeakerNames(transcript.id) : {}
-  )
-
-  const hasSpeakers = useMemo(() => tokens.some(t => t.speaker != null && t.speaker !== ''), [tokens])
-
   const isLocalSrt = !externalTranscript && !!internalTranscript
-  const segments = useMemo(
-    () => groupTokensIntoSegments(tokens, hasSpeakers, isLocalSrt),
-    [hasSpeakers, tokens, isLocalSrt]
-  )
 
-  const showHours = useMemo(() => {
-    const last = tokens.at(-1)
-    return last ? last.end_ms >= 3_600_000 : false
-  }, [tokens])
+  const {
+    tokens,
+    segments,
+    hasSpeakers,
+    showHours,
+    getDisplayName,
+    handleRenameSpeaker,
+    searchQuery,
+    setSearchQuery,
+    filtered,
+    highlights,
+    isFiltering,
+    activeSegId,
+    seekTo,
+    handleDownloadSRT,
+    handleDownloadTXT,
+  } = useTranscriptViewer({
+    transcript,
+    mediaEl: player.mediaEl,
+    showSpeakerPerChunk,
+    baseName,
+    isLocalSrt,
+  })
 
-  const getDisplayName = useCallback(
-    (speaker: string): string => speakerNames[speaker] || formatSpeakerLabel(speaker),
-    [speakerNames]
-  )
-
-  const { filtered, highlights } = useMemo(
-    () => filterSegments(segments, debouncedQuery, getDisplayName),
-    [segments, debouncedQuery, getDisplayName]
-  )
-
-  const filteredIds = useMemo(() => new Set(filtered.map(s => s.id)), [filtered])
-
-  useEffect(() => {
-    const el = player.mediaEl
-    if (!el) return
-
-    const onTimeUpdate = () => {
-      const currentMs = el.currentTime * 1000
-      let found: number | null = null
-      for (let i = segments.length - 1; i >= 0; i--) {
-        if (currentMs >= segments[i].startMs) {
-          found = segments[i].id
-          break
-        }
-      }
-      if (found !== null && !filteredIds.has(found)) {
-        found = null
-      }
-      if (found !== activeSegIdRef.current) {
-        activeSegIdRef.current = found
-        setActiveSegId(found)
-      }
-    }
-
-    const onEnded = () => {
-      activeSegIdRef.current = null
-      setActiveSegId(null)
-    }
-
-    el.addEventListener('timeupdate', onTimeUpdate)
-    el.addEventListener('ended', onEnded)
-    return () => {
-      el.removeEventListener('timeupdate', onTimeUpdate)
-      el.removeEventListener('ended', onEnded)
-    }
-  }, [player.mediaEl, segments, filteredIds])
-
-  const handleRenameSpeaker = useCallback(
-    (speaker: string, name: string) => {
-      setSpeakerNames(prev => {
-        const next = { ...prev }
-        if (name.trim()) {
-          next[speaker] = name.trim()
-        } else {
-          delete next[speaker]
-        }
-        if (transcript) saveSpeakerNames(transcript.id, next)
-        return next
-      })
-    },
-    [transcript]
-  )
-
-  const handleDownloadSRT = () => {
-    const srt = tokensToSRT(tokens)
-    downloadBlob(srt, `${baseName}.srt`, 'text/srt')
-  }
-
-  const handleDownloadTXT = () => {
-    if (segments.length === 0) {
-      downloadBlob(transcript?.text ?? '', `${baseName}.txt`, 'text/plain')
-      return
-    }
-    const lines: string[] = []
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i]
-      const ts = formatTimestamp(seg.startMs, showHours)
-      if (hasSpeakers && seg.speaker != null) {
-        const showLabel = showSpeakerPerChunk || i === 0 || segments[i - 1].speaker !== seg.speaker
-        lines.push(showLabel ? `${ts}  ${getDisplayName(seg.speaker)}` : ts)
-      } else {
-        lines.push(ts)
-      }
-      lines.push(seg.text.trim(), '')
-    }
-    downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
-  }
+  // --- Clips state ---
 
   const clipSource = useMemo<ClipSource | null>(() => {
     if (manualMediaFile) return { type: 'local', file: manualMediaFile }
@@ -662,7 +213,7 @@ export default function MediaEditor({
     [activeClipId]
   )
 
-  const isFiltering = debouncedQuery.trim().length > 0
+  // --- Scroll lock when editor is open ---
 
   useEffect(() => {
     if (!open) return
@@ -881,15 +432,11 @@ export default function MediaEditor({
                       hasSpeakers &&
                       seg.speaker != null &&
                       (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
-                    const colorClass = seg.speaker
-                      ? SPEAKER_COLORS[getSpeakerColorIndex(seg.speaker) % SPEAKER_COLORS.length]
-                      : ''
                     return (
                       <SegmentRow
                         key={seg.id}
                         seg={seg}
                         showLabel={showLabel}
-                        colorClass={colorClass}
                         displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
                         showHours={showHours}
                         highlights={highlights}
