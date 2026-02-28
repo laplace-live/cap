@@ -408,7 +408,7 @@ export default function MediaEditor({
                 src={effectiveAudioUrl}
                 preload='metadata'
                 playsInline
-                className={player.hasVideo ? 'w-full self-center rounded-md object-contain' : 'hidden'}
+                className={player.hasVideo ? 'size-full self-center rounded-md object-contain' : 'hidden'}
                 onClick={player.togglePlay}
               />
 
