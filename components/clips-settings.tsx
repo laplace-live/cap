@@ -6,13 +6,20 @@ import type { Clip } from '@/lib/db'
 import type { ClipStreamMode } from '@/lib/mp4-clip'
 
 import { formatClipFilename, formatFilenameTimestamp } from '@/hooks/useClipExport'
-import { DEFAULT_CLIP_FILENAME_TEMPLATE, useSettings } from '@/hooks/useSettings'
+import {
+  DEFAULT_CLIP_FILENAME_TEMPLATE,
+  DEFAULT_CLIP_SONG_PROMPT,
+  DEFAULT_CLIP_TITLE_PROMPT,
+  useSettings,
+} from '@/hooks/useSettings'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 
 type ClipsSettingsProps = {
   open: boolean
@@ -32,6 +39,10 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
     setClipExportSubtitles,
     clipFilenameTemplate,
     setClipFilenameTemplate,
+    clipAiTitlePrompt,
+    setClipAiTitlePrompt,
+    clipAiSongPrompt,
+    setClipAiSongPrompt,
   } = useSettings()
 
   const mediaExt = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
@@ -113,6 +124,54 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
             checked={clipExportSubtitles}
             onCheckedChange={setClipExportSubtitles}
           />
+        </Field>
+
+        <Separator />
+
+        <p className='font-medium text-sm'>AI Prompts</p>
+        <Field>
+          <FieldLabel htmlFor='clip-ai-title-prompt'>Title Generation Prompt</FieldLabel>
+          <Textarea
+            id='clip-ai-title-prompt'
+            rows={3}
+            value={clipAiTitlePrompt}
+            placeholder={DEFAULT_CLIP_TITLE_PROMPT}
+            onChange={e => setClipAiTitlePrompt(e.target.value)}
+          />
+          <FieldDescription>
+            System prompt for AI title generation.{' '}
+            {clipAiTitlePrompt !== DEFAULT_CLIP_TITLE_PROMPT && (
+              <button
+                type='button'
+                className='cursor-pointer text-ac hover:underline'
+                onClick={() => setClipAiTitlePrompt(DEFAULT_CLIP_TITLE_PROMPT)}
+              >
+                Reset to default
+              </button>
+            )}
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='clip-ai-song-prompt'>Song Detection Prompt</FieldLabel>
+          <Textarea
+            id='clip-ai-song-prompt'
+            rows={3}
+            value={clipAiSongPrompt}
+            placeholder={DEFAULT_CLIP_SONG_PROMPT}
+            onChange={e => setClipAiSongPrompt(e.target.value)}
+          />
+          <FieldDescription>
+            System prompt for AI song detection.{' '}
+            {clipAiSongPrompt !== DEFAULT_CLIP_SONG_PROMPT && (
+              <button
+                type='button'
+                className='cursor-pointer text-ac hover:underline'
+                onClick={() => setClipAiSongPrompt(DEFAULT_CLIP_SONG_PROMPT)}
+              >
+                Reset to default
+              </button>
+            )}
+          </FieldDescription>
         </Field>
       </DialogContent>
     </Dialog>

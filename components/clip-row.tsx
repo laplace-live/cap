@@ -104,9 +104,11 @@ export function ClipRow({
       aiChatterLlmApiKey: apiKey,
       aiChatterLlmEndpoint: endpoint,
       aiChatterLlmModel: model,
+      clipAiTitlePrompt,
+      clipAiSongPrompt,
     } = useSettings.getState()
     if (!apiKey) return null
-    return { endpoint, apiKey, model }
+    return { endpoint, apiKey, model, clipAiTitlePrompt, clipAiSongPrompt }
   }
 
   const handleGenerateTitle = async () => {
@@ -115,7 +117,10 @@ export function ClipRow({
     if (!config) return
     setAiGenerating(true)
     try {
-      const title = await generateClipTitle(subtitleTextContext, config)
+      const title = await generateClipTitle(subtitleTextContext, {
+        ...config,
+        systemPrompt: config.clipAiTitlePrompt,
+      })
       if (title) onUpdate(clip.id, { name: title })
     } catch (error) {
       console.error('Failed to generate AI title:', error)
@@ -130,7 +135,10 @@ export function ClipRow({
     if (!config) return
     setAiGenerating(true)
     try {
-      const result = await detectSongFromSubtitles(subtitleTextContext, config)
+      const result = await detectSongFromSubtitles(subtitleTextContext, {
+        ...config,
+        systemPrompt: config.clipAiSongPrompt,
+      })
       if (result) {
         onUpdate(clip.id, { name: result })
       } else {

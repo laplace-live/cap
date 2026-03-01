@@ -56,7 +56,7 @@ const CLIP_TITLE_MAX_LENGTH = 100
 
 export async function generateClipTitle(
   subtitleText: string,
-  config: { endpoint: string; apiKey: string; model: string }
+  config: { endpoint: string; apiKey: string; model: string; systemPrompt?: string }
 ): Promise<string> {
   const { content } = await chatCompletion({
     ...config,
@@ -64,9 +64,10 @@ export async function generateClipTitle(
       {
         role: 'system',
         content:
+          config.systemPrompt ||
           'You are a helpful assistant. Given subtitle text from a media clip, generate a concise, descriptive title (max 40 characters). ' +
-          'The title should capture the main topic or key moment. Respond with only the title text, nothing else. ' +
-          'Use the same language as the subtitle text. No punctuations',
+            'The title should capture the main topic or key moment. Respond with only the title text, nothing else. ' +
+            'Use the same language as the subtitle text. No punctuations',
       },
       {
         role: 'user',
@@ -79,7 +80,7 @@ export async function generateClipTitle(
 
 export async function detectSongFromSubtitles(
   subtitleText: string,
-  config: { endpoint: string; apiKey: string; model: string }
+  config: { endpoint: string; apiKey: string; model: string; systemPrompt?: string }
 ): Promise<string | null> {
   const { content } = await chatCompletion({
     ...config,
@@ -87,10 +88,11 @@ export async function detectSongFromSubtitles(
       {
         role: 'system',
         content:
+          config.systemPrompt ||
           'You are a music identification expert. Given subtitle or transcript text from a media clip, determine if it contains song lyrics. ' +
-          'If you can identify the song, respond with ONLY the artist and song name in the format "Artist - Song Name". ' +
-          'If you cannot identify a specific song or the text does not contain lyrics, respond with exactly "NONE". ' +
-          'Do not add quotes, explanations, or any other text. Use the same language as the subtitle text.',
+            'If you can identify the song, respond with ONLY the artist and song name in the format "Artist - Song Name". ' +
+            'If you cannot identify a specific song or the text does not contain lyrics, respond with exactly "NONE". ' +
+            'Do not add quotes, explanations, or any other text. Use the same language as the subtitle text.',
       },
       {
         role: 'user',

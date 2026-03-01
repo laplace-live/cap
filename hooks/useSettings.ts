@@ -40,6 +40,17 @@ export const DEFAULT_SYSTEM_PROMPT = `You are a viewer watching a live stream. Y
 ## Current Audience Character:
 `
 
+export const DEFAULT_CLIP_TITLE_PROMPT =
+  'You are a helpful assistant. Given subtitle text from a media clip, generate a concise, descriptive title (max 40 characters). ' +
+  'The title should capture the main topic or key moment. Respond with only the title text, nothing else. ' +
+  'Use the same language as the subtitle text. No punctuations'
+
+export const DEFAULT_CLIP_SONG_PROMPT =
+  'You are a music identification expert. Given subtitle or transcript text from a media clip, determine if it contains song lyrics. ' +
+  'If you can identify the song, respond with ONLY the artist and song name in the format "Artist - Song Name". ' +
+  'If you cannot identify a specific song or the text does not contain lyrics, respond with exactly "NONE". ' +
+  'Do not add quotes, explanations, or any other text. Use the same language as the subtitle text.'
+
 export type PromptPreset = {
   id: string
   title: string
@@ -139,6 +150,10 @@ type CaptionSettingsState = {
   setClipExportSubtitles: (enabled: boolean) => void
   clipFilenameTemplate: string
   setClipFilenameTemplate: (template: string) => void
+  clipAiTitlePrompt: string
+  setClipAiTitlePrompt: (prompt: string) => void
+  clipAiSongPrompt: string
+  setClipAiSongPrompt: (prompt: string) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -254,6 +269,10 @@ export const useSettings = create<CaptionSettingsState>()(
       setClipExportSubtitles: enabled => set({ clipExportSubtitles: enabled }),
       clipFilenameTemplate: DEFAULT_CLIP_FILENAME_TEMPLATE,
       setClipFilenameTemplate: template => set({ clipFilenameTemplate: template }),
+      clipAiTitlePrompt: DEFAULT_CLIP_TITLE_PROMPT,
+      setClipAiTitlePrompt: prompt => set({ clipAiTitlePrompt: prompt }),
+      clipAiSongPrompt: DEFAULT_CLIP_SONG_PROMPT,
+      setClipAiSongPrompt: prompt => set({ clipAiSongPrompt: prompt }),
     }),
     {
       name: 'caption-settings',

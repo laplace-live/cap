@@ -19,7 +19,7 @@ type UseBatchAiOptions = {
 export function useBatchAi({ clips, tokens, updateClip }: UseBatchAiOptions) {
   const [processingIds, setProcessingIds] = useState<Set<string>>(new Set())
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
-  const cancelledRef = useRef(false)
+  const runIdRef = useRef(0)
 
   const isRunning = progress !== null
 
@@ -43,6 +43,8 @@ export function useBatchAi({ clips, tokens, updateClip }: UseBatchAiOptions) {
         aiChatterLlmApiKey: apiKey,
         aiChatterLlmEndpoint: endpoint,
         aiChatterLlmModel: model,
+        clipAiTitlePrompt,
+        clipAiSongPrompt,
       } = useSettings.getState()
       if (!apiKey) {
         toast.error('API key required for AI actions')
@@ -55,26 +57,28 @@ export function useBatchAi({ clips, tokens, updateClip }: UseBatchAiOptions) {
         return
       }
 
-      cancelledRef.current = false
+      const myRunId = ++runIdRef.current
+      const isStale = () => runIdRef.current !== myRunId
+
       setProgress({ done: 0, total: eligible.length })
       let done = 0
 
       for (let i = 0; i < eligible.length; i += AI_BATCH_CONCURRENCY) {
-        if (cancelledRef.current) break
+        if (isStale()) break
         const batch = eligible.slice(i, i + AI_BATCH_CONCURRENCY)
         setProcessingIds(new Set(batch.map(c => c.id)))
 
         await Promise.allSettled(
           batch.map(async clip => {
-            if (cancelledRef.current) return
+            if (isStale()) return
             const text = getSubtitleText(clip)
             try {
               if (action === 'title') {
-                const title = await generateClipTitle(text, config)
-                if (title && !cancelledRef.current) updateClip(clip.id, { name: title })
+                const title = await generateClipTitle(text, { ...config, systemPrompt: clipAiTitlePrompt })
+                if (title && !isStale()) updateClip(clip.id, { name: title })
               } else {
-                const result = await detectSongFromSubtitles(text, config)
-                if (result && !cancelledRef.current) updateClip(clip.id, { name: result })
+                const result = await detectSongFromSubtitles(text, { ...config, systemPrompt: clipAiSongPrompt })
+                if (result && !isStale()) updateClip(clip.id, { name: result })
               }
             } catch (error) {
               console.error(`Batch AI failed for clip ${clip.id}:`, error)
@@ -83,22 +87,21 @@ export function useBatchAi({ clips, tokens, updateClip }: UseBatchAiOptions) {
         )
 
         done += batch.length
-        if (!cancelledRef.current) setProgress({ done, total: eligible.length })
+        if (!isStale()) setProgress({ done, total: eligible.length })
       }
 
+      if (isStale()) return
       setProcessingIds(new Set())
       setProgress(null)
-      if (!cancelledRef.current) {
-        toast.success(
-          `${action === 'title' ? 'Title generation' : 'Song detection'} complete (${done}/${eligible.length})`
-        )
-      }
+      toast.success(
+        `${action === 'title' ? 'Title generation' : 'Song detection'} complete (${done}/${eligible.length})`
+      )
     },
     [clips, getSubtitleText, updateClip]
   )
 
   const cancel = useCallback(() => {
-    cancelledRef.current = true
+    runIdRef.current++
     setProcessingIds(new Set())
     setProgress(null)
   }, [])
