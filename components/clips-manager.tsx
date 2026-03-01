@@ -1,6 +1,14 @@
 'use client'
 
-import { IconDownload, IconPlayerStopFilled, IconPlus, IconSettings } from '@tabler/icons-react'
+import {
+  IconDownload,
+  IconMusic,
+  IconPlayerStopFilled,
+  IconPlus,
+  IconSettings,
+  IconSparkles,
+  IconX,
+} from '@tabler/icons-react'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 import { Virtuoso } from 'react-virtuoso'
 
@@ -8,13 +16,18 @@ import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
+import { useBatchAi } from '@/hooks/useBatchAi'
 import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
+import { useSettings } from '@/hooks/useSettings'
 
 import { ClipRow } from '@/components/clip-row'
 import { ClipsSettings } from '@/components/clips-settings'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown'
+import Loading from '@/components/ui/loading'
 import { Progress } from '@/components/ui/progress'
+import { Tooltip } from '@/components/ui/tooltip'
 
 type ClipsManagerProps = {
   /** Clip list for the current media source, provided by the parent's `useLiveQuery`. */
@@ -120,6 +133,17 @@ export function ClipsManager({
     onExportingChange,
   })
 
+  const {
+    processingIds: batchAiProcessingIds,
+    progress: batchAiProgress,
+    isRunning: isBatchAiRunning,
+    run: runBatchAi,
+    cancel: handleCancelBatchAi,
+  } = useBatchAi({ clips, tokens, updateClip: historyUpdate })
+
+  const hasLlm = useSettings(s => !!s.aiChatterLlmApiKey)
+  const hasSubtitles = tokens.length > 0
+
   const addClip = useCallback(() => {
     if (!sourceKey) return
     const currentTime = audioElRef.current?.currentTime ?? 0
@@ -184,11 +208,37 @@ export function ClipsManager({
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-1 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
-        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting}>
+        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting || isBatchAiRunning}>
           <IconPlus />
           Add
         </Button>
         <div className='flex-1' />
+        {clips.length > 0 && (
+          <DropdownMenu>
+            <Tooltip label='AI batch actions'>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label='AI batch actions'
+                  disabled={isExporting || isBatchAiRunning}
+                >
+                  {isBatchAiRunning ? <Loading /> : <IconSparkles />}
+                </Button>
+              </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem disabled={!hasSubtitles || !hasLlm} onClick={() => runBatchAi('title')}>
+                <IconSparkles />
+                {hasLlm ? 'Generate All Titles' : 'Generate All Titles (API Key Required)'}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!hasSubtitles || !hasLlm} onClick={() => runBatchAi('song')}>
+                <IconMusic />
+                {hasLlm ? 'Detect All Songs' : 'Detect All Songs (API Key Required)'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {clips.length > 0 &&
           (isExporting ? (
             <Button variant='outline' size='sm' onClick={handleCancelExport}>
@@ -240,6 +290,7 @@ export function ClipsManager({
                   isExporting={isExporting}
                   isActive={activeClipId === clip.id}
                   tokens={tokens}
+                  isBatchAiProcessing={batchAiProcessingIds.has(clip.id)}
                   onActivate={() => onActiveClipChange?.(clip.id)}
                   onUpdate={historyUpdate}
                   onRemove={removeClip}
@@ -252,6 +303,21 @@ export function ClipsManager({
           />
         )}
       </div>
+
+      {batchAiProgress && (
+        <div className='shrink-0 space-y-1 border-fg/10 border-t p-3 pt-2'>
+          <div className='flex items-center justify-between'>
+            <p className='text-fg/60 text-xs'>
+              AI processing {batchAiProgress.done} of {batchAiProgress.total} clips…
+            </p>
+            <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelBatchAi}>
+              <IconX className='size-3' />
+              Cancel
+            </Button>
+          </div>
+          <Progress className='h-2' value={Math.round((batchAiProgress.done / batchAiProgress.total) * 100)} />
+        </div>
+      )}
 
       {(exportState || exportError) && (
         <div className='shrink-0 space-y-2 border-fg/10 border-t p-3 pt-2'>

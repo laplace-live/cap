@@ -49,6 +49,8 @@ export type ClipRowProps = {
   isActive: boolean
   /** Transcript tokens for extracting subtitle text within the clip range. */
   tokens: TranscriptToken[]
+  /** Whether this clip is currently being processed in a batch AI operation. */
+  isBatchAiProcessing?: boolean
   /** Fired when the row is clicked to select it. */
   onActivate: () => void
   /** Fired when the clip's name or time range is edited. */
@@ -71,6 +73,7 @@ export function ClipRow({
   isExporting,
   isActive,
   tokens,
+  isBatchAiProcessing,
   onActivate,
   onUpdate,
   onRemove,
@@ -196,9 +199,9 @@ export function ClipRow({
                 size='icon-sm'
                 onClick={e => e.stopPropagation()}
                 aria-label='AI actions'
-                disabled={isExporting || aiGenerating}
+                disabled={isExporting || aiGenerating || isBatchAiProcessing}
               >
-                {aiGenerating ? <Loading /> : <IconSparkles />}
+                {aiGenerating || isBatchAiProcessing ? <Loading /> : <IconSparkles />}
               </Button>
             </DropdownMenuTrigger>
           </Tooltip>

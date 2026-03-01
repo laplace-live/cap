@@ -99,6 +99,6 @@ export async function detectSongFromSubtitles(
     ],
   })
   const result = content.trim()
-  if (result === 'NONE' || !result) return null
+  if (!result || result.replace(/[^a-zA-Z]/g, '').toUpperCase() === 'NONE') return null
   return result.slice(0, CLIP_TITLE_MAX_LENGTH)
 }
