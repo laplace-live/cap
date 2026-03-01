@@ -76,3 +76,29 @@ export async function generateClipTitle(
   })
   return content.trim().slice(0, CLIP_TITLE_MAX_LENGTH)
 }
+
+export async function detectSongFromSubtitles(
+  subtitleText: string,
+  config: { endpoint: string; apiKey: string; model: string }
+): Promise<string | null> {
+  const { content } = await chatCompletion({
+    ...config,
+    messages: [
+      {
+        role: 'system',
+        content:
+          'You are a music identification expert. Given subtitle or transcript text from a media clip, determine if it contains song lyrics. ' +
+          'If you can identify the song, respond with ONLY the artist and song name in the format "Artist - Song Name". ' +
+          'If you cannot identify a specific song or the text does not contain lyrics, respond with exactly "NONE". ' +
+          'Do not add quotes, explanations, or any other text. Use the same language as the subtitle text.',
+      },
+      {
+        role: 'user',
+        content: `Identify the song (if any) from these subtitles:\n\n"${subtitleText.slice(0, 2000)}"`,
+      },
+    ],
+  })
+  const result = content.trim()
+  if (result === 'NONE' || !result) return null
+  return result.slice(0, CLIP_TITLE_MAX_LENGTH)
+}

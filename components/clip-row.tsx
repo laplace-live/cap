@@ -6,15 +6,23 @@
  * @module ClipRow
  */
 
-import { IconDownload, IconPlayerPlayFilled, IconSparkles, IconTrash, IconViewportWide } from '@tabler/icons-react'
+import {
+  IconDownload,
+  IconMusic,
+  IconPlayerPlayFilled,
+  IconSparkles,
+  IconTrash,
+  IconViewportWide,
+} from '@tabler/icons-react'
 import { useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 
 import { clipDotVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
-import { generateClipTitle } from '@/lib/llm'
+import { detectSongFromSubtitles, generateClipTitle } from '@/lib/llm'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
 import { useSettings } from '@/hooks/useSettings'
@@ -71,7 +79,7 @@ export function ClipRow({
   canExport,
 }: ClipRowProps) {
   const [editingName, setEditingName] = useState(false)
-  const [generatingTitle, setGeneratingTitle] = useState(false)
+  const [aiGenerating, setAiGenerating] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
 
   const color = getClipColor(index)
@@ -88,23 +96,47 @@ export function ClipRow({
       .trim()
   }, [tokens, clip.startSec, clip.endSec])
 
-  const handleGenerateTitle = async () => {
-    if (!subtitleTextContext || generatingTitle) return
-    setGeneratingTitle(true)
-    try {
-      const {
-        aiChatterLlmApiKey: apiKey,
-        aiChatterLlmEndpoint: endpoint,
-        aiChatterLlmModel: model,
-      } = useSettings.getState()
-      if (!apiKey) return
+  const getLlmConfig = () => {
+    const {
+      aiChatterLlmApiKey: apiKey,
+      aiChatterLlmEndpoint: endpoint,
+      aiChatterLlmModel: model,
+    } = useSettings.getState()
+    if (!apiKey) return null
+    return { endpoint, apiKey, model }
+  }
 
-      const title = await generateClipTitle(subtitleTextContext, { endpoint, apiKey, model })
+  const handleGenerateTitle = async () => {
+    if (!subtitleTextContext || aiGenerating) return
+    const config = getLlmConfig()
+    if (!config) return
+    setAiGenerating(true)
+    try {
+      const title = await generateClipTitle(subtitleTextContext, config)
       if (title) onUpdate(clip.id, { name: title })
     } catch (error) {
       console.error('Failed to generate AI title:', error)
     } finally {
-      setGeneratingTitle(false)
+      setAiGenerating(false)
+    }
+  }
+
+  const handleDetectSong = async () => {
+    if (!subtitleTextContext || aiGenerating) return
+    const config = getLlmConfig()
+    if (!config) return
+    setAiGenerating(true)
+    try {
+      const result = await detectSongFromSubtitles(subtitleTextContext, config)
+      if (result) {
+        onUpdate(clip.id, { name: result })
+      } else {
+        toast.info('No song detected in this clip')
+      }
+    } catch (error) {
+      console.error('Failed to detect song:', error)
+    } finally {
+      setAiGenerating(false)
     }
   }
 
@@ -164,9 +196,9 @@ export function ClipRow({
                 size='icon-sm'
                 onClick={e => e.stopPropagation()}
                 aria-label='AI actions'
-                disabled={isExporting || generatingTitle}
+                disabled={isExporting || aiGenerating}
               >
-                {generatingTitle ? <Loading /> : <IconSparkles />}
+                {aiGenerating ? <Loading /> : <IconSparkles />}
               </Button>
             </DropdownMenuTrigger>
           </Tooltip>
@@ -174,6 +206,10 @@ export function ClipRow({
             <DropdownMenuItem disabled={!subtitleTextContext || !hasLlm} onClick={handleGenerateTitle}>
               <IconSparkles />
               {hasLlm ? 'Generate Title from Subtitles' : 'Generate Title (API Key Required)'}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!subtitleTextContext || !hasLlm} onClick={handleDetectSong}>
+              <IconMusic />
+              {hasLlm ? 'Detect Song from Subtitles' : 'Detect Song (API Key Required)'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
