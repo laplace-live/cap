@@ -79,7 +79,7 @@ function buildContextSummary(
   let totalLength = 0
 
   if (viewerChats && viewerChats.length > 0) {
-    const chatLines = viewerChats.map(c => `  ${c.username}: ${c.message}`).join('\n')
+    const chatLines = viewerChats.map(c => `  ${c.message}`).join('\n')
     const viewerBlock = `[Recent viewer chat messages]:\n${chatLines}`
     if (viewerBlock.length < maxContextChars / 2) {
       combined.push(viewerBlock)
@@ -354,7 +354,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
     setProcessing(true)
     lastViewerContextSentRef.current = viewerChatCountRef.current
 
-    const sourceText = chats.map(c => `${c.username}: ${c.message}`).join('; ')
+    const sourceText = chats.map(c => c.message).join('; ')
     const entryId = crypto.randomUUID()
     const entry: AiChatterLogEntry = {
       id: entryId,
