@@ -117,7 +117,7 @@ async function generateChatMessage(
       ? 'You are provided with recent viewer chat messages. ' +
         'Observe their tone, language, slang, emoji usage, and message length to blend in naturally. ' +
         'Match the chat room atmosphere — if viewers are hyped, be hyped; if they are chill, be chill. ' +
-        'Do not copy their messages directly but adopt a similar style.\n\n'
+        'You can copy their messages directly or adopt a similar style.\n\n'
       : ''
 
   const systemContent =
@@ -127,13 +127,11 @@ async function generateChatMessage(
     `The transcript is delivered in short, real-time segments from speech-to-text. ` +
     `Each segment may appear incomplete on its own. Always combine the latest transcript ` +
     `with previous transcript context to understand the full topic before deciding. ` +
-    `Do not skip just because a single segment seems fragmented — look at the bigger picture.\n\n` +
+    `Do not skip just because a single segment seems fragmented — look previous conversation history at the bigger picture.\n\n` +
     `You MUST respond with a JSON object containing three fields:\n` +
-    `- "send" (boolean): whether this message is worth sending as a chat message\n` +
+    `- "send" (boolean): whether this message is worth sending as a chat message. Determined by user prompt\n` +
     `- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n` +
-    `- "reason" (string): brief reason for your decision\n\n` +
-    `Set "send" to false only if, even after considering the full context, there is genuinely nothing ` +
-    `meaningful to react to (e.g. prolonged silence, pure filler sounds like "嗯", "啊", or identical repetition).`
+    `- "reason" (string): brief reason for your decision.\n`
 
   const { content, usage } = await chatCompletion({
     endpoint,
