@@ -339,6 +339,9 @@ async function prepareMp4Clip(
 
     const outTrak = output.getTrackById(newTrackId)
     outTrak.first_dts = 0
+    if (outTrak.mdia?.hdlr) {
+      outTrak.mdia.hdlr.name = 'Created by LAPLACE Cap (MP4Box method)\0'
+    }
 
     const description = outTrak.mdia.minf.stbl.stsd.entries[0]
     const sampleObjs: Sample[] = []
