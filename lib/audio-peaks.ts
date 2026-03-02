@@ -24,30 +24,21 @@ function getAudioDescription(mp4File: ReturnType<typeof createFile>, trackId: nu
 }
 
 /**
- * Downsample intermediate peaks into a fixed-length output array via
- * max-pooling. Only the first `fraction` of the output is filled —
- * the rest stays zero — so during progressive rendering the waveform
- * grows left-to-right while keeping a consistent shape with the final
- * result.
- *
- * The fill fraction is derived from the *actual* intermediate peak
- * count (not the sample loop index) to stay in sync with the async
- * AudioDecoder output.
+ * Downsample a fixed-length intermediate peak array into the final
+ * output via max-pooling. Regions where no audio was decoded remain
+ * zero, which naturally renders as silence in the waveform.
  */
-function resamplePeaks(intermediatePeaks: number[], numPeaks: number, expectedTotal: number): Float32Array {
+function resamplePeaks(src: Float32Array, numPeaks: number): Float32Array {
   const peaks = new Float32Array(numPeaks)
-  if (intermediatePeaks.length === 0) return peaks
+  if (src.length === 0) return peaks
 
-  const fraction = Math.min(1, intermediatePeaks.length / expectedTotal)
-  const filledCount = Math.max(1, Math.round(fraction * numPeaks))
-  const ratio = intermediatePeaks.length / filledCount
-
-  for (let i = 0; i < filledCount && i < numPeaks; i++) {
+  const ratio = src.length / numPeaks
+  for (let i = 0; i < numPeaks; i++) {
     const start = Math.floor(i * ratio)
-    const end = Math.min(Math.floor((i + 1) * ratio), intermediatePeaks.length)
+    const end = Math.min(Math.floor((i + 1) * ratio), src.length)
     let max = 0
     for (let j = start; j < end; j++) {
-      if (intermediatePeaks[j] > max) max = intermediatePeaks[j]
+      if (src[j] > max) max = src[j]
     }
     peaks[i] = max
   }
@@ -107,7 +98,25 @@ export async function computeStreamingPeaks(
     const trak = mp4.getTrackById(audioTrack.id)
     if (!trak?.samples?.length) return null
 
-    const totalDuration = audioTrack.duration / audioTrack.timescale
+    const movieDuration = audioTrack.movie_duration / audioTrack.movie_timescale
+    const totalDuration = movieDuration > 0 ? movieDuration : audioTrack.duration / audioTrack.timescale
+
+    // Parse edit list to map media-time → movie-time.
+    // Handles encoder delay (media_time > 0) and delayed audio start (empty edits).
+    let mediaTimeStart = 0
+    let movieTimeStart = 0
+    if (audioTrack.edits?.length) {
+      for (const edit of audioTrack.edits) {
+        if (edit.media_time < 0) {
+          movieTimeStart += edit.segment_duration / audioTrack.movie_timescale
+        } else {
+          mediaTimeStart = edit.media_time / audioTrack.timescale
+          break
+        }
+      }
+    }
+    const timeOffset = movieTimeStart - mediaTimeStart
+
     const sampleRate = audioTrack.audio?.sample_rate || 44100
     const samples: Sample[] = [...trak.samples]
     const description = getAudioDescription(mp4, audioTrack.id)
@@ -122,28 +131,28 @@ export async function computeStreamingPeaks(
     const supported = await AudioDecoder.isConfigSupported(config)
     if (!supported.supported) return null
 
-    const totalFrames = totalDuration * sampleRate
     const intermediateCount = numPeaks * 4
-    const framesPerPeak = Math.max(1, Math.floor(totalFrames / intermediateCount))
-    const intermediatePeaks: number[] = []
-    let peakMax = 0
-    let peakFrames = 0
+    const intermediatePeaks = new Float32Array(intermediateCount)
+    const bucketDuration = totalDuration / intermediateCount
+    const invBucketRate = 1 / (sampleRate * bucketDuration)
 
     const decoder = new AudioDecoder({
       output: frame => {
+        const movieTimeSec = frame.timestamp / 1_000_000 + timeOffset
         const buf = new Float32Array(frame.numberOfFrames)
         frame.copyTo(buf, { planeIndex: 0, format: 'f32-planar' })
         frame.close()
 
+        let bucketPos = movieTimeSec / bucketDuration
         for (let i = 0; i < buf.length; i++) {
-          const abs = Math.abs(buf[i])
-          if (abs > peakMax) peakMax = abs
-          peakFrames++
-          if (peakFrames >= framesPerPeak) {
-            intermediatePeaks.push(peakMax)
-            peakMax = 0
-            peakFrames = 0
+          const idx = Math.floor(bucketPos)
+          if (idx >= 0 && idx < intermediateCount) {
+            const abs = Math.abs(buf[i])
+            if (abs > intermediatePeaks[idx]) {
+              intermediatePeaks[idx] = abs
+            }
           }
+          bucketPos += invBucketRate
         }
       },
       error: () => {},
@@ -183,8 +192,8 @@ export async function computeStreamingPeaks(
       }
 
       if (i > 0 && i % (BATCH * 5) === 0) {
-        if (onProgress && intermediatePeaks.length > 0) {
-          onProgress(resamplePeaks(intermediatePeaks, numPeaks, intermediateCount), totalDuration)
+        if (onProgress) {
+          onProgress(resamplePeaks(intermediatePeaks, numPeaks), totalDuration)
         }
         await new Promise(r => setTimeout(r, 0))
       }
@@ -193,10 +202,16 @@ export async function computeStreamingPeaks(
     await decoder.flush()
     decoder.close()
 
-    if (peakFrames > 0) intermediatePeaks.push(peakMax)
-    if (intermediatePeaks.length === 0) return null
+    let hasData = false
+    for (let i = 0; i < intermediatePeaks.length; i++) {
+      if (intermediatePeaks[i] > 0) {
+        hasData = true
+        break
+      }
+    }
+    if (!hasData) return null
 
-    return { peaks: resamplePeaks(intermediatePeaks, numPeaks, intermediatePeaks.length), duration: totalDuration }
+    return { peaks: resamplePeaks(intermediatePeaks, numPeaks), duration: totalDuration }
   } catch {
     return null
   }
