@@ -303,9 +303,11 @@ export function ClipsManager({
 
       <div className='relative flex min-h-0 flex-1 flex-col'>
         {clips.length === 0 ? (
-          <p className='py-8 text-center text-fg/40 text-sm'>
-            No clips yet. Add a clip to define a time range for export.
-          </p>
+          <div className='flex flex-1 items-center justify-center p-3'>
+            <p className='text-center text-fg/30 text-sm'>
+              No clips yet. Add a clip to define a time range for export.
+            </p>
+          </div>
         ) : (
           <Virtuoso
             className='flex-1'
