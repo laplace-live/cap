@@ -155,7 +155,6 @@ export default function MediaEditor({
 
         if (transcriptFile) {
           handleSubtitleFile(transcriptFile)
-          toast.success(`Loaded subtitles: ${transcriptFile.name}`)
         }
       }
     },
