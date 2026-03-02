@@ -367,7 +367,7 @@ export default function AiChatter() {
                     </span>
                     {statusBadge(entry.status)}
                   </div>
-                  <p className='truncate text-fg/80'>
+                  <p className='text-fg/80'>
                     {entry.source === 'chat-context' ? 'Chat Context' : 'STT'}: {entry.sourceText}
                   </p>
                   {entry.generatedMessage && <p className='font-medium'>Chat: {entry.generatedMessage}</p>}
