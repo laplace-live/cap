@@ -253,7 +253,7 @@ export default function AiChatter() {
               />
             </Field>
 
-            <Field orientation='vertical' className='max-w-xs'>
+            <Field orientation='vertical'>
               <FieldLabel htmlFor='ai-chatter-leb-token'>Token</FieldLabel>
               <InputGroup>
                 <InputGroupInput
