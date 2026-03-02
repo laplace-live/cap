@@ -43,6 +43,8 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
     setClipAiTitlePrompt,
     clipAiSongPrompt,
     setClipAiSongPrompt,
+    clipShazamLanguage,
+    setClipShazamLanguage,
   } = useSettings()
 
   const mediaExt = clipStreamMode === 'audio' ? 'm4a' : 'mp4'
@@ -86,7 +88,7 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
           </FieldDescription>
           <p className='truncate whitespace-break-spaces break-all font-mono text-fg/40 text-xs'>{previewFilename}</p>
         </Field>
-        <Field orientation='horizontal'>
+        <Field orientation='horizontal' className='w-full'>
           <FieldContent>
             <FieldLabel htmlFor='clip-precise-mode'>Precise Trim</FieldLabel>
             <FieldDescription>
@@ -112,7 +114,7 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
             </SelectContent>
           </Select>
         </Field>
-        <Field orientation='horizontal' data-disabled={!hasSubtitles || undefined}>
+        <Field orientation='horizontal' className='w-full' data-disabled={!hasSubtitles || undefined}>
           <FieldContent>
             <FieldLabel htmlFor='clip-export-subtitles'>Export Subtitles</FieldLabel>
             <FieldDescription>
@@ -125,6 +127,34 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
             checked={clipExportSubtitles}
             onCheckedChange={setClipExportSubtitles}
           />
+        </Field>
+
+        <Separator />
+
+        <p className='font-medium text-sm'>Shazam</p>
+        <Field orientation='horizontal' className='w-full'>
+          <FieldContent>
+            <FieldLabel>Shazam Language</FieldLabel>
+            <FieldDescription>Language for Shazam song detection results.</FieldDescription>
+          </FieldContent>
+          <Select value={clipShazamLanguage} onValueChange={setClipShazamLanguage}>
+            <SelectTrigger className='w-36'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='en-US'>English</SelectItem>
+              <SelectItem value='zh-CN'>简体中文</SelectItem>
+              <SelectItem value='zh-TW'>繁體中文</SelectItem>
+              <SelectItem value='ja-JP'>日本語</SelectItem>
+              <SelectItem value='ko-KR'>한국어</SelectItem>
+              <SelectItem value='es-ES'>Español</SelectItem>
+              <SelectItem value='fr-FR'>Français</SelectItem>
+              <SelectItem value='de-DE'>Deutsch</SelectItem>
+              <SelectItem value='pt-BR'>Português</SelectItem>
+              <SelectItem value='ru-RU'>Русский</SelectItem>
+              <SelectItem value='ar-SA'>العربية</SelectItem>
+            </SelectContent>
+          </Select>
         </Field>
 
         <Separator />

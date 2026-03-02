@@ -156,6 +156,8 @@ type CaptionSettingsState = {
   setClipAiTitlePrompt: (prompt: string) => void
   clipAiSongPrompt: string
   setClipAiSongPrompt: (prompt: string) => void
+  clipShazamLanguage: string
+  setClipShazamLanguage: (lang: string) => void
 }
 
 export function isS3Configured(state: CaptionSettingsState): boolean {
@@ -277,6 +279,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setClipAiTitlePrompt: prompt => set({ clipAiTitlePrompt: prompt }),
       clipAiSongPrompt: DEFAULT_CLIP_SONG_PROMPT,
       setClipAiSongPrompt: prompt => set({ clipAiSongPrompt: prompt }),
+      clipShazamLanguage: 'en-US',
+      setClipShazamLanguage: lang => set({ clipShazamLanguage: lang }),
     }),
     {
       name: 'caption-settings',

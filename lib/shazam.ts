@@ -1,13 +1,10 @@
+import type { ShazamTrack } from 'shazam-api/dist/types'
+
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { extractClipPcmForShazam } from '@/lib/audio-extract'
 
-export type ShazamResult = {
-  title: string
-  artist: string
-  album?: string
-  year?: string
-}
+export type { ShazamTrack }
 
 /**
  * End-to-end Shazam recognition for a clip:
@@ -20,9 +17,9 @@ export async function detectShazam(
   source: ClipSource,
   startSec: number,
   endSec: number,
-  onProgress?: (ratio: number) => void,
-  signal?: AbortSignal
-): Promise<ShazamResult | null> {
+  options?: { language?: string; onProgress?: (ratio: number) => void; signal?: AbortSignal }
+): Promise<ShazamTrack | null> {
+  const { language = 'en-US', onProgress, signal } = options ?? {}
   if (source.type !== 'local') {
     throw new Error('Shazam detection only works with local media files')
   }
@@ -32,7 +29,7 @@ export async function detectShazam(
   signal?.throwIfAborted()
   onProgress?.(0.7)
 
-  const resp = await fetch('/api/shazam/detect', {
+  const resp = await fetch(`/api/shazam/detect?lang=${encodeURIComponent(language)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: new Uint8Array(pcm.buffer as ArrayBuffer),
@@ -46,7 +43,7 @@ export async function detectShazam(
     throw new Error(data?.error ?? `Shazam API error: ${resp.status}`)
   }
 
-  const data: { match: ShazamResult | null } = await resp.json()
+  const data: { match: ShazamTrack | null } = await resp.json()
   onProgress?.(1)
   return data.match
 }

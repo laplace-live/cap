@@ -89,6 +89,7 @@ export function ClipRow({
 
   const color = getClipColor(index)
   const hasLlm = useSettings(s => !!s.aiChatterLlmApiKey)
+  const shazamLanguage = useSettings(s => s.clipShazamLanguage)
 
   const subtitleTextContext = useMemo(() => {
     if (tokens.length === 0) return ''
@@ -160,9 +161,9 @@ export function ClipRow({
     if (clip.endSec <= clip.startSec) return
     setAiGenerating(true)
     try {
-      const result = await detectShazam(clipSource, clip.startSec, clip.endSec)
+      const result = await detectShazam(clipSource, clip.startSec, clip.endSec, { language: shazamLanguage })
       if (result) {
-        onUpdate(clip.id, { name: `${result.artist} - ${result.title}` })
+        onUpdate(clip.id, { name: `${result.subtitle} - ${result.title}` })
       } else {
         toast.info('No song detected by Shazam in this clip')
       }
