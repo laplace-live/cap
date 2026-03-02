@@ -4,6 +4,8 @@ import type { ClipSource } from '@/lib/mp4-clip'
 
 import { extractClipPcmForShazam, SHAZAM_MAX_DURATION_SEC } from '@/lib/audio-extract'
 
+import { EDGE_WORKERS_BASE_URL } from './const'
+
 export type { ShazamTrack }
 
 const MIN_SEGMENT_OFFSET = 3
@@ -68,7 +70,7 @@ export async function detectShazam(
     signal?.throwIfAborted()
     progress(0.7)
 
-    const resp = await fetch(`/api/shazam/detect?lang=${encodeURIComponent(language)}`, {
+    const resp = await fetch(`${EDGE_WORKERS_BASE_URL}/laplace/shazam?lang=${encodeURIComponent(language)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: new Uint8Array(pcm.buffer as ArrayBuffer),
