@@ -107,32 +107,10 @@ export async function computeStreamingPeaks(
     const trak = mp4.getTrackById(audioTrack.id)
     if (!trak?.samples?.length) return null
 
+    const totalDuration = audioTrack.duration / audioTrack.timescale
     const sampleRate = audioTrack.audio?.sample_rate || 44100
     const samples: Sample[] = [...trak.samples]
     const description = getAudioDescription(mp4, audioTrack.id)
-
-    // Parse edit list to account for encoder priming and initial silence.
-    // The browser applies the edit list during playback, so the waveform
-    // must match by skipping priming frames and inserting silence gaps.
-    let mediaStartSec = 0
-    let gapBeforeAudioSec = 0
-    if (audioTrack.edits?.length) {
-      for (const edit of audioTrack.edits) {
-        if (edit.media_time < 0) {
-          gapBeforeAudioSec += edit.segment_duration / audioTrack.movie_timescale
-        } else {
-          mediaStartSec = edit.media_time / audioTrack.timescale
-          break
-        }
-      }
-    }
-
-    // Presentation duration (tkhd) matches what the browser reports;
-    // fall back to raw media duration (mdhd) when movie_timescale is missing.
-    const totalDuration =
-      audioTrack.movie_timescale > 0
-        ? audioTrack.movie_duration / audioTrack.movie_timescale
-        : audioTrack.duration / audioTrack.timescale
 
     const config: AudioDecoderConfig = {
       codec: audioTrack.codec,
@@ -144,36 +122,20 @@ export async function computeStreamingPeaks(
     const supported = await AudioDecoder.isConfigSupported(config)
     if (!supported.supported) return null
 
-    const audioContentDuration = totalDuration - gapBeforeAudioSec
-    const totalFrames = audioContentDuration * sampleRate
+    const totalFrames = totalDuration * sampleRate
     const intermediateCount = numPeaks * 4
     const framesPerPeak = Math.max(1, Math.floor(totalFrames / intermediateCount))
-
-    const gapPeakCount =
-      gapBeforeAudioSec > 0 ? Math.round((gapBeforeAudioSec / audioContentDuration) * intermediateCount) : 0
-    const intermediatePeaks: number[] = new Array(gapPeakCount).fill(0)
-    const expectedIntermediateTotal = intermediateCount + gapPeakCount
-
+    const intermediatePeaks: number[] = []
     let peakMax = 0
     let peakFrames = 0
 
     const decoder = new AudioDecoder({
       output: frame => {
-        const frameTimeSec = frame.timestamp / 1_000_000
-        const frameDurSec = frame.numberOfFrames / sampleRate
-
-        if (frameTimeSec + frameDurSec <= mediaStartSec) {
-          frame.close()
-          return
-        }
-
         const buf = new Float32Array(frame.numberOfFrames)
         frame.copyTo(buf, { planeIndex: 0, format: 'f32-planar' })
         frame.close()
 
-        const startIdx = frameTimeSec < mediaStartSec ? Math.round((mediaStartSec - frameTimeSec) * sampleRate) : 0
-
-        for (let i = startIdx; i < buf.length; i++) {
+        for (let i = 0; i < buf.length; i++) {
           const abs = Math.abs(buf[i])
           if (abs > peakMax) peakMax = abs
           peakFrames++
@@ -222,7 +184,7 @@ export async function computeStreamingPeaks(
 
       if (i > 0 && i % (BATCH * 5) === 0) {
         if (onProgress && intermediatePeaks.length > 0) {
-          onProgress(resamplePeaks(intermediatePeaks, numPeaks, expectedIntermediateTotal), totalDuration)
+          onProgress(resamplePeaks(intermediatePeaks, numPeaks, intermediateCount), totalDuration)
         }
         await new Promise(r => setTimeout(r, 0))
       }
