@@ -56,6 +56,8 @@ type ClipsManagerProps = {
   activeClipId?: string | null
   /** Callback fired when the active clip changes. */
   onActiveClipChange?: (id: string | null) => void
+  /** Ref exposing addClip for external callers (e.g. hotkeys). */
+  addClipRef?: RefObject<(() => void) | null>
   /** Ref exposing the history-aware updateClip for external callers. */
   updateClipRef?: RefObject<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>
   /** Ref exposing undo for the clip history. */
@@ -88,6 +90,7 @@ export function ClipsManager({
   onExportingChange,
   activeClipId,
   onActiveClipChange,
+  addClipRef,
   updateClipRef,
   undoRef,
   redoRef,
@@ -178,12 +181,14 @@ export function ClipsManager({
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
     if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
+    if (addClipRef) addClipRef.current = addClip
     if (updateClipRef) updateClipRef.current = historyUpdate
     if (undoRef) undoRef.current = historyUndo
     if (redoRef) redoRef.current = historyRedo
     return () => {
       if (exportRef) exportRef.current = null
       if (exportLosslessCutRef) exportLosslessCutRef.current = null
+      if (addClipRef) addClipRef.current = null
       if (updateClipRef) updateClipRef.current = null
       if (undoRef) undoRef.current = null
       if (redoRef) redoRef.current = null
@@ -193,6 +198,8 @@ export function ClipsManager({
     handleExportAll,
     exportLosslessCutRef,
     handleExportLosslessCut,
+    addClipRef,
+    addClip,
     updateClipRef,
     undoRef,
     redoRef,

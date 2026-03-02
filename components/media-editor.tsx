@@ -181,6 +181,7 @@ export default function MediaEditor({
   const [isExportingClips, setIsExportingClips] = useState(false)
   const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
+  const addClipRef = useRef<(() => void) | null>(null)
   const undoClipRef = useRef<(() => void) | null>(null)
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
@@ -232,6 +233,7 @@ export default function MediaEditor({
     [sourceKey, clips]
   )
 
+  useHotkeys('c', () => addClipRef.current?.(), { enabled: open })
   useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys(
@@ -603,6 +605,7 @@ export default function MediaEditor({
             onExportingChange={setIsExportingClips}
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}
+            addClipRef={addClipRef}
             updateClipRef={updateClipRef}
             undoRef={undoClipRef}
             redoRef={redoClipRef}
