@@ -90,7 +90,8 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
           <FieldContent>
             <FieldLabel htmlFor='clip-precise-mode'>Precise Trim</FieldLabel>
             <FieldDescription>
-              Trim clips to exact start time using fMP4 edit lists. May cause audio issues in some players (e.g. VLC).
+              Trim clips to exact start time using fMP4 edit lists. May cause audio issues in some very old players.
+              Enable recommended.
             </FieldDescription>
           </FieldContent>
           <Switch id='clip-precise-mode' checked={clipPreciseMode} onCheckedChange={setClipPreciseMode} />
