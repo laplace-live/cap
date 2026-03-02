@@ -128,6 +128,8 @@ type CaptionSettingsState = {
   setAiChatterRoomSearchHistory: (history: RoomHistoryItem[] | ((prev: RoomHistoryItem[]) => RoomHistoryItem[])) => void
   aiChatterContextMaxChars: number
   setAiChatterContextMaxChars: (chars: number) => void
+  aiChatterViewerChatInterval: number
+  setAiChatterViewerChatInterval: (interval: number) => void
   transcriptShowSpeakerPerChunk: boolean
   setTranscriptShowSpeakerPerChunk: (enabled: boolean) => void
   transcriptFollowActive: boolean
@@ -247,6 +249,8 @@ export const useSettings = create<CaptionSettingsState>()(
         })),
       aiChatterContextMaxChars: 2048,
       setAiChatterContextMaxChars: chars => set({ aiChatterContextMaxChars: chars }),
+      aiChatterViewerChatInterval: 10,
+      setAiChatterViewerChatInterval: interval => set({ aiChatterViewerChatInterval: interval }),
       transcriptShowSpeakerPerChunk: false,
       setTranscriptShowSpeakerPerChunk: enabled => set({ transcriptShowSpeakerPerChunk: enabled }),
       transcriptFollowActive: true,

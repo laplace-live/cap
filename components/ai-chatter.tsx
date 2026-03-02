@@ -62,6 +62,8 @@ export default function AiChatter() {
     setAiChatterLebToken,
     aiChatterLebRoomIds,
     setAiChatterLebRoomIds,
+    aiChatterViewerChatInterval,
+    setAiChatterViewerChatInterval,
   } = useSettings()
 
   const {
@@ -268,6 +270,18 @@ export default function AiChatter() {
               <FieldDescription>
                 Comma-separated room IDs to pull viewer chat from. Leave empty to receive from all rooms.
               </FieldDescription>
+            </Field>
+
+            <Field orientation='vertical'>
+              <FieldLabel htmlFor='ai-chatter-viewer-chat-interval'>Context Interval</FieldLabel>
+              <Input
+                id='ai-chatter-viewer-chat-interval'
+                type='number'
+                min={1}
+                value={aiChatterViewerChatInterval}
+                onChange={e => setAiChatterViewerChatInterval(Math.max(1, Number.parseInt(e.target.value, 10) || 10))}
+              />
+              <FieldDescription>Send viewer chat context to LLM every N messages.</FieldDescription>
             </Field>
           </div>
 

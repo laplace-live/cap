@@ -17,7 +17,6 @@ const SENTENCE_END_RE = /[。！？!?.…~～\n]$/
 const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const DEFAULT_MAX_CONTEXT_CHARS = 2048
-const VIEWER_CHAT_CONTEXT_INTERVAL = 10
 const SEND_COOLDOWN_MS = 2000
 
 export type AiChatterLogEntry = {
@@ -245,6 +244,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
       aiChatterRoomId,
       loginSyncToken,
       aiChatterContextMaxChars,
+      aiChatterViewerChatInterval,
     } = useSettings.getState()
 
     if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
@@ -270,7 +270,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
       const startTime = performance.now()
       const includeViewerChats =
         viewerChatsRef.current.length > 0 &&
-        viewerChatCountRef.current - lastViewerContextSentRef.current >= VIEWER_CHAT_CONTEXT_INTERVAL
+        viewerChatCountRef.current - lastViewerContextSentRef.current >= aiChatterViewerChatInterval
       const result = await generateChatMessage(
         text,
         conversationHistoryRef.current,
@@ -437,13 +437,15 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
     return () => clearTimeout(timer)
   }, [buffer, endpointReached, enabled, processBuffer])
 
+  const aiChatterViewerChatInterval = useSettings(s => s.aiChatterViewerChatInterval)
+
   useEffect(() => {
     if (!enabled) return
     if (viewerChatTotalReceived === 0) return
-    if (viewerChatTotalReceived - lastViewerContextSentRef.current >= VIEWER_CHAT_CONTEXT_INTERVAL) {
+    if (viewerChatTotalReceived - lastViewerContextSentRef.current >= aiChatterViewerChatInterval) {
       processViewerChatContext()
     }
-  }, [enabled, viewerChatTotalReceived, processViewerChatContext])
+  }, [enabled, viewerChatTotalReceived, aiChatterViewerChatInterval, processViewerChatContext])
 
   useEffect(() => {
     if (!enabled) {
