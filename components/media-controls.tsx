@@ -26,6 +26,7 @@ import type { Clip } from '@/lib/db'
 import { computeFallbackPeaks, computeStreamingPeaks } from '@/lib/audio-peaks'
 import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
+import { db } from '@/lib/db'
 import { formatTime, parseTimeInput } from '@/lib/time'
 import { createPeakScheduler } from '@/lib/waveform'
 
@@ -41,6 +42,8 @@ export type MediaControlsProps = {
   src: string
   /** Local File for streaming waveform extraction. */
   mediaFile?: File | null
+  /** Stable key identifying the media source for waveform caching. */
+  sourceKey?: string | null
   /** Clip ranges to overlay on the progress bar. */
   clips?: Clip[]
   /** Currently active clip ID. */
@@ -57,6 +60,7 @@ export function MediaControls({
   player,
   src,
   mediaFile,
+  sourceKey,
   clips,
   activeClipId,
   onActiveClipChange,
@@ -128,6 +132,19 @@ export function MediaControls({
     syncCanvas()
 
     const compute = async () => {
+      if (sourceKey) {
+        try {
+          const cached = await db.waveforms.get(sourceKey)
+          if (cached) {
+            const peaks = new Float32Array(cached.peaks)
+            scheduler.schedule(peaks, false)
+            return
+          }
+        } catch {
+          // cache miss or DB error — fall through to compute
+        }
+      }
+
       let result: { peaks: Float32Array; duration: number } | null = null
 
       if (mediaFile) {
@@ -142,6 +159,19 @@ export function MediaControls({
 
       if (controller.signal.aborted || !result) return
       scheduler.schedule(result.peaks, false)
+
+      if (sourceKey) {
+        const buf = new Float32Array(result.peaks).buffer
+        db.waveforms
+          .put({
+            sourceKey,
+            peaks: buf,
+            peakCount: result.peaks.length,
+            duration: result.duration,
+            createdAt: Date.now(),
+          })
+          .catch(() => {})
+      }
     }
 
     compute()
@@ -151,7 +181,7 @@ export function MediaControls({
       scheduler.dispose()
       schedulerRef.current = null
     }
-  }, [mediaEl, src, duration, mediaFile, syncCanvas])
+  }, [mediaEl, src, duration, mediaFile, sourceKey, syncCanvas])
 
   const startEditingTime = () => {
     setTimeInputValue(formatTime(currentTime))

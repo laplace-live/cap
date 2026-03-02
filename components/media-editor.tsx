@@ -624,6 +624,7 @@ export default function MediaEditor({
             player={player}
             src={effectiveAudioUrl}
             mediaFile={manualMediaFile ?? localMediaFile}
+            sourceKey={sourceKey}
             clips={clips}
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}
