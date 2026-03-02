@@ -273,12 +273,13 @@ export async function computeFallbackPeaks(
     const channelData = audioBuffer.getChannelData(0)
     const { duration } = audioBuffer
     const peaks = new Float32Array(numPeaks)
-    const samplesPerPeak = Math.max(1, Math.floor(channelData.length / numPeaks))
+    const ratio = channelData.length / numPeaks
 
     for (let i = 0; i < numPeaks; i++) {
+      const start = Math.floor(i * ratio)
+      if (start >= channelData.length) break
+      const end = Math.min(Math.ceil((i + 1) * ratio), channelData.length)
       let max = 0
-      const start = i * samplesPerPeak
-      const end = Math.min(start + samplesPerPeak, channelData.length)
       for (let j = start; j < end; j++) {
         const abs = Math.abs(channelData[j])
         if (abs > max) max = abs
