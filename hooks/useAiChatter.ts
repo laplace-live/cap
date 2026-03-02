@@ -17,10 +17,12 @@ const SENTENCE_END_RE = /[。！？!?.…~～\n]$/
 const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const DEFAULT_MAX_CONTEXT_CHARS = 2048
+const VIEWER_CHAT_CONTEXT_INTERVAL = 25
 
 export type AiChatterLogEntry = {
   id: string
   timestamp: number
+  source: 'stt' | 'chat-context'
   sourceText: string
   generatedMessage: string
   status: 'generating' | 'sending' | 'sent' | 'skipped' | 'error'
@@ -127,7 +129,7 @@ async function generateChatMessage(
     `The transcript is delivered in short, real-time segments from speech-to-text. ` +
     `Each segment may appear incomplete on its own. Always combine the latest transcript ` +
     `with previous transcript context to understand the full topic before deciding. ` +
-    `Do not skip just because a single segment seems fragmented — look previous conversation history at the bigger picture.\n\n` +
+    `Do not skip just because a single segment seems fragmented — conbine with previous conversation history to make a bigger picture.\n\n` +
     `You MUST respond with a JSON object containing three fields:\n` +
     `- "send" (boolean): whether this message is worth sending as a chat message. Determined by user prompt\n` +
     `- "message" (string): the chat message, no longer than ${MAX_MESSAGE_LENGTH} characters. Empty string if send is false\n` +
@@ -174,7 +176,7 @@ async function sendLiveDanmaku(message: string, roomId: string, token: string): 
   }
 }
 
-export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
+export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalReceived = 0) {
   const buffer = useTranscriptStore(s => s.buffer)
   const endpointReached = useTranscriptStore(s => s.endpointReached)
   const [enabled, setEnabled] = useState(false)
@@ -183,10 +185,13 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
   const processingRef = useRef(false)
   const conversationHistoryRef = useRef<ContextEntry[]>([])
   const viewerChatsRef = useRef<ViewerChatEntry[]>([])
+  const viewerChatCountRef = useRef(0)
+  const lastViewerContextSentRef = useRef(0)
 
   useEffect(() => {
     viewerChatsRef.current = viewerChats ?? []
-  }, [viewerChats])
+    viewerChatCountRef.current = viewerChatTotalReceived
+  }, [viewerChats, viewerChatTotalReceived])
 
   const updateLogEntry = useCallback((id: string, patch: Partial<AiChatterLogEntry>) => {
     setLog(prev => prev.map(e => (e.id === id ? { ...e, ...patch } : e)))
@@ -217,6 +222,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
     const entry: AiChatterLogEntry = {
       id: entryId,
       timestamp: Date.now(),
+      source: 'stt',
       sourceText: text.trim(),
       generatedMessage: '',
       status: 'generating',
@@ -225,6 +231,9 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
 
     try {
       const startTime = performance.now()
+      const includeViewerChats =
+        viewerChatsRef.current.length > 0 &&
+        viewerChatCountRef.current - lastViewerContextSentRef.current >= VIEWER_CHAT_CONTEXT_INTERVAL
       const result = await generateChatMessage(
         text,
         conversationHistoryRef.current,
@@ -233,8 +242,11 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
         aiChatterLlmEndpoint,
         aiChatterLlmModel,
         aiChatterContextMaxChars || DEFAULT_MAX_CONTEXT_CHARS,
-        viewerChatsRef.current.length > 0 ? viewerChatsRef.current : undefined
+        includeViewerChats ? viewerChatsRef.current : undefined
       )
+      if (includeViewerChats) {
+        lastViewerContextSentRef.current = viewerChatCountRef.current
+      }
       const durationMs = Math.round(performance.now() - startTime)
 
       if (!result.send) {
@@ -283,6 +295,94 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
     }
   }, [updateLogEntry])
 
+  const processViewerChatContext = useCallback(async () => {
+    if (processingRef.current) return
+
+    const chats = viewerChatsRef.current
+    if (chats.length === 0) return
+
+    const {
+      aiChatterSystemPrompt,
+      aiChatterLlmApiKey,
+      aiChatterLlmEndpoint,
+      aiChatterLlmModel,
+      aiChatterRoomId,
+      loginSyncToken,
+      aiChatterContextMaxChars,
+    } = useSettings.getState()
+
+    if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
+
+    processingRef.current = true
+    setProcessing(true)
+    lastViewerContextSentRef.current = viewerChatCountRef.current
+
+    const sourceText = chats.map(c => `${c.username}: ${c.message}`).join('; ')
+    const entryId = crypto.randomUUID()
+    const entry: AiChatterLogEntry = {
+      id: entryId,
+      timestamp: Date.now(),
+      source: 'chat-context',
+      sourceText,
+      generatedMessage: '',
+      status: 'generating',
+    }
+    setLog(prev => [entry, ...prev].slice(0, MAX_LOG_ENTRIES))
+
+    try {
+      const startTime = performance.now()
+      const result = await generateChatMessage(
+        sourceText,
+        conversationHistoryRef.current,
+        aiChatterSystemPrompt,
+        aiChatterLlmApiKey,
+        aiChatterLlmEndpoint,
+        aiChatterLlmModel,
+        aiChatterContextMaxChars || DEFAULT_MAX_CONTEXT_CHARS,
+        chats
+      )
+      const durationMs = Math.round(performance.now() - startTime)
+
+      if (!result.send) {
+        conversationHistoryRef.current = [
+          ...conversationHistoryRef.current,
+          { transcript: `[chat-context] ${sourceText}`, chat: `[skipped: ${result.reason}]` },
+        ]
+        updateLogEntry(entryId, {
+          generatedMessage: '',
+          status: 'skipped',
+          reason: result.reason,
+          durationMs,
+          usage: result.usage,
+        })
+      } else {
+        updateLogEntry(entryId, {
+          generatedMessage: result.message,
+          status: 'sending',
+          reason: result.reason,
+          durationMs,
+          usage: result.usage,
+        })
+
+        await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
+
+        conversationHistoryRef.current = [
+          ...conversationHistoryRef.current,
+          { transcript: `[chat-context] ${sourceText}`, chat: result.message },
+        ]
+        updateLogEntry(entryId, { status: 'sent' })
+      }
+    } catch (error) {
+      updateLogEntry(entryId, {
+        status: 'error',
+        error: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      processingRef.current = false
+      setProcessing(false)
+    }
+  }, [updateLogEntry])
+
   useEffect(() => {
     if (!enabled || !buffer.trim()) return
 
@@ -295,9 +395,18 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[]) {
   }, [buffer, endpointReached, enabled, processBuffer])
 
   useEffect(() => {
+    if (!enabled) return
+    if (viewerChatTotalReceived === 0) return
+    if (viewerChatTotalReceived - lastViewerContextSentRef.current >= VIEWER_CHAT_CONTEXT_INTERVAL) {
+      processViewerChatContext()
+    }
+  }, [enabled, viewerChatTotalReceived, processViewerChatContext])
+
+  useEffect(() => {
     if (!enabled) {
       useTranscriptStore.getState().clearBuffer()
       conversationHistoryRef.current = []
+      lastViewerContextSentRef.current = 0
     }
   }, [enabled])
 

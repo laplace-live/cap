@@ -21,6 +21,7 @@ export function useViewerChat() {
 
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.DISCONNECTED)
   const [messages, setMessages] = useState<ViewerChatMessage[]>([])
+  const [totalReceived, setTotalReceived] = useState(0)
   const clientRef = useRef<LaplaceEventBridgeClient | null>(null)
   const seenIdsRef = useRef<Set<string>>(new Set())
 
@@ -57,6 +58,7 @@ export function useViewerChat() {
     clientRef.current = client
     seenIdsRef.current = new Set()
     setMessages([])
+    setTotalReceived(0)
 
     client.onConnectionStateChange(state => {
       setConnectionState(state)
@@ -80,6 +82,7 @@ export function useViewerChat() {
       }
 
       setMessages(prev => [msg, ...prev].slice(0, MAX_VIEWER_MESSAGES))
+      setTotalReceived(prev => prev + 1)
     })
 
     client.connect().catch(err => {
@@ -94,12 +97,14 @@ export function useViewerChat() {
     }
     setConnectionState(ConnectionState.DISCONNECTED)
     setMessages([])
+    setTotalReceived(0)
     seenIdsRef.current = new Set()
   }, [])
 
   return {
     connectionState,
     messages,
+    totalReceived,
     clearMessages,
     connect,
     disconnect,

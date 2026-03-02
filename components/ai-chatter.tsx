@@ -67,6 +67,7 @@ export default function AiChatter() {
   const {
     connectionState,
     messages: viewerMessages,
+    totalReceived: viewerChatTotalReceived,
     isConnected: lebConnected,
     connect: lebConnect,
     disconnect: lebDisconnect,
@@ -77,7 +78,10 @@ export default function AiChatter() {
     message: m.message,
   }))
 
-  const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(lebConnected ? viewerChats : undefined)
+  const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(
+    lebConnected ? viewerChats : undefined,
+    lebConnected ? viewerChatTotalReceived : 0
+  )
 
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
 
@@ -349,7 +353,9 @@ export default function AiChatter() {
                     </span>
                     {statusBadge(entry.status)}
                   </div>
-                  <p className='truncate text-fg/80'>STT: {entry.sourceText}</p>
+                  <p className='truncate text-fg/80'>
+                    {entry.source === 'chat-context' ? 'Chat Context' : 'STT'}: {entry.sourceText}
+                  </p>
                   {entry.generatedMessage && <p className='font-medium'>Chat: {entry.generatedMessage}</p>}
                   {entry.reason && <p className='text-fg/60 text-xs'>Reason: {entry.reason}</p>}
                   {entry.error && <p className='text-rose-500 text-xs'>{entry.error}</p>}
