@@ -149,7 +149,8 @@ export async function computeStreamingPeaks(
     const intermediateCount = numPeaks * 4
     const framesPerPeak = Math.max(1, Math.floor(totalFrames / intermediateCount))
 
-    const gapPeakCount = gapBeforeAudioSec > 0 ? Math.round((gapBeforeAudioSec / totalDuration) * intermediateCount) : 0
+    const gapPeakCount =
+      gapBeforeAudioSec > 0 ? Math.round((gapBeforeAudioSec / audioContentDuration) * intermediateCount) : 0
     const intermediatePeaks: number[] = new Array(gapPeakCount).fill(0)
     const expectedIntermediateTotal = intermediateCount + gapPeakCount
 
