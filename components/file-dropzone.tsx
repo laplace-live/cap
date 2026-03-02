@@ -7,8 +7,10 @@ import { cn } from '@/lib/cn'
 
 type FileDropZoneProps = {
   accept?: string
+  multiple?: boolean
   file?: File | null
   onFileSelect: (file: File) => void
+  onFilesSelect?: (files: File[]) => void
   description?: string
   hint?: string
   disabled?: boolean
@@ -17,8 +19,10 @@ type FileDropZoneProps = {
 
 export function FileDropZone({
   accept,
+  multiple,
   file,
   onFileSelect,
+  onFilesSelect,
   description = 'Drop a file here, or click to browse',
   hint,
   disabled,
@@ -29,10 +33,15 @@ export function FileDropZone({
 
   const handleFiles = useCallback(
     (files: FileList | null) => {
-      const f = files?.[0]
-      if (f) onFileSelect(f)
+      if (!files || files.length === 0) return
+      if (onFilesSelect) {
+        onFilesSelect(Array.from(files))
+      } else {
+        const f = files[0]
+        if (f) onFileSelect(f)
+      }
     },
-    [onFileSelect]
+    [onFileSelect, onFilesSelect]
   )
 
   const handleDrop = useCallback(
@@ -50,6 +59,7 @@ export function FileDropZone({
         ref={inputRef}
         type='file'
         accept={accept}
+        multiple={multiple}
         className='hidden'
         onChange={e => handleFiles(e.target.files)}
         disabled={disabled}

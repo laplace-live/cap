@@ -23,7 +23,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
 import { ClipsManager } from '@/components/clips-manager'
-import { FileDropZone } from '@/components/file-dropzone'
+import { DropOverlay } from '@/components/drop-overlay'
 import { MediaControls } from '@/components/media-controls'
 import { SegmentRow } from '@/components/transcript-segment'
 import { Button } from '@/components/ui/button'
@@ -113,6 +113,53 @@ export default function MediaEditor({
   const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
     audioUrl,
     localMediaUrl
+  )
+
+  const handleDroppedFiles = useCallback(
+    (files: File[]) => {
+      const mediaFiles: File[] = []
+      const subtitleFiles: File[] = []
+
+      for (const f of files) {
+        const type = f.type.toLowerCase()
+        const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
+        if (
+          type.startsWith('video/') ||
+          type.startsWith('audio/') ||
+          ['mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'flac', 'ogg', 'm4a', 'm4v'].includes(ext)
+        ) {
+          mediaFiles.push(f)
+        } else if (ext === 'srt' || ext === 'json') {
+          subtitleFiles.push(f)
+        }
+      }
+
+      const mediaFile = mediaFiles[0]
+      if (mediaFile) {
+        loadFile(mediaFile)
+      }
+
+      if (!externalTranscript && subtitleFiles.length > 0) {
+        let transcriptFile: File | undefined
+
+        if (mediaFile) {
+          const base = mediaFile.name.replace(/\.[^.]+$/, '')
+          transcriptFile = subtitleFiles.find(
+            f => f.name === `${base}_transcript.srt` || f.name === `${base}_transcript.json`
+          )
+        }
+
+        if (!transcriptFile) {
+          transcriptFile = subtitleFiles[0]
+        }
+
+        if (transcriptFile) {
+          handleSubtitleFile(transcriptFile)
+          toast.success(`Loaded subtitles: ${transcriptFile.name}`)
+        }
+      }
+    },
+    [loadFile, handleSubtitleFile, externalTranscript]
   )
 
   const transcript = externalTranscript ?? internalTranscript
@@ -310,7 +357,11 @@ export default function MediaEditor({
   if (!open) return null
 
   return (
-    <div className='fixed inset-0 z-50 flex flex-col bg-bg'>
+    <DropOverlay
+      className='fixed inset-0 z-50 flex flex-col bg-bg'
+      onFileDrop={handleDroppedFiles}
+      description='Video, audio, SRT subtitles, or JSON transcripts'
+    >
       {/* Hidden file inputs for menubar actions */}
       <input
         ref={mediaInputRef}
@@ -472,13 +523,13 @@ export default function MediaEditor({
               {/* Toolbar */}
             </>
           ) : (
-            <FileDropZone
-              accept={ACCEPTED_MEDIA_FORMATS}
-              file={manualMediaFile}
-              onFileSelect={loadFile}
-              description='Drop a video or audio file here, or click to browse'
-              hint='Supported: MP4, WebM, MOV, MKV, and audio formats'
-            />
+            <div className='flex size-full items-center justify-center'>
+              <p className='text-center text-fg/30 text-sm'>
+                Drag media files onto the editor
+                <br />
+                or use File &gt; Load Media…
+              </p>
+            </div>
           )}
         </ResizablePanel>
 
@@ -576,14 +627,12 @@ export default function MediaEditor({
                 <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
               </div>
             ) : (
-              <div className='flex-1 overflow-y-auto p-3'>
-                <FileDropZone
-                  accept='.srt,.json,text/srt,application/x-subrip,application/json'
-                  file={subtitleFile}
-                  onFileSelect={handleSubtitleFile}
-                  description='Drop a subtitle file here, or click to browse'
-                  hint='Supported: SRT subtitles or Soniox raw JSON'
-                />
+              <div className='flex flex-1 items-center justify-center p-3'>
+                <p className='text-center text-fg/30 text-sm'>
+                  Drag subtitle files onto the editor
+                  <br />
+                  or use the Subtitles menu
+                </p>
               </div>
             )}
           </div>
@@ -672,6 +721,6 @@ export default function MediaEditor({
           </span>
         )}
       </footer>
-    </div>
+    </DropOverlay>
   )
 }
