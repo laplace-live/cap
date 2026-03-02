@@ -182,6 +182,7 @@ export default function MediaEditor({
   const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
   const addClipRef = useRef<(() => void) | null>(null)
+  const sliceClipRef = useRef<(() => void) | null>(null)
   const undoClipRef = useRef<(() => void) | null>(null)
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
@@ -234,6 +235,7 @@ export default function MediaEditor({
   )
 
   useHotkeys('c', () => addClipRef.current?.(), { enabled: open })
+  useHotkeys('s', () => sliceClipRef.current?.(), { enabled: open && !!activeClipId })
   useHotkeys('meta+z, ctrl+z', () => undoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys('meta+shift+z, ctrl+shift+z', () => redoClipRef.current?.(), { preventDefault: true, enabled: open })
   useHotkeys(
@@ -606,6 +608,7 @@ export default function MediaEditor({
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}
             addClipRef={addClipRef}
+            sliceClipRef={sliceClipRef}
             updateClipRef={updateClipRef}
             undoRef={undoClipRef}
             redoRef={redoClipRef}
@@ -628,6 +631,7 @@ export default function MediaEditor({
               if (!player.mediaEl || !activeClipId) return
               updateClipRef.current?.(activeClipId, { [field]: player.mediaEl.currentTime })
             }}
+            onSliceClip={() => sliceClipRef.current?.()}
           />
         </div>
       )}

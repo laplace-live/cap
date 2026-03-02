@@ -15,6 +15,7 @@ import {
   IconLoader2,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
+  IconScissors,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
@@ -48,6 +49,8 @@ export type MediaControlsProps = {
   onActiveClipChange?: (id: string | null) => void
   /** Set the active clip's start or end to the current playhead position. */
   onSetClipBound?: (field: 'startSec' | 'endSec') => void
+  /** Slice the active clip at the current playhead position. */
+  onSliceClip?: () => void
 }
 
 export function MediaControls({
@@ -58,6 +61,7 @@ export function MediaControls({
   activeClipId,
   onActiveClipChange,
   onSetClipBound,
+  onSliceClip,
 }: MediaControlsProps) {
   const {
     mediaEl,
@@ -473,6 +477,23 @@ export function MediaControls({
               Set End
               <IconArrowRightDashed className='size-3' />
             </Button>
+            {onSliceClip &&
+              (() => {
+                const clip = activeClipId ? clips?.find(c => c.id === activeClipId) : null
+                const canSlice = clip != null && currentTime > clip.startSec && currentTime < clip.endSec
+                return (
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    onClick={onSliceClip}
+                    disabled={!canSlice}
+                    title='Slice active clip at playhead (S)'
+                  >
+                    <IconScissors className='size-3' />
+                    Slice
+                  </Button>
+                )
+              })()}
           </>
         )}
 

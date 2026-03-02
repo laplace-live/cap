@@ -58,6 +58,8 @@ type ClipsManagerProps = {
   onActiveClipChange?: (id: string | null) => void
   /** Ref exposing addClip for external callers (e.g. hotkeys). */
   addClipRef?: RefObject<(() => void) | null>
+  /** Ref exposing sliceClip for external callers (e.g. hotkeys). */
+  sliceClipRef?: RefObject<(() => void) | null>
   /** Ref exposing the history-aware updateClip for external callers. */
   updateClipRef?: RefObject<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>
   /** Ref exposing undo for the clip history. */
@@ -91,6 +93,7 @@ export function ClipsManager({
   activeClipId,
   onActiveClipChange,
   addClipRef,
+  sliceClipRef,
   updateClipRef,
   undoRef,
   redoRef,
@@ -159,6 +162,25 @@ export function ClipsManager({
     onActiveClipChange?.(clip.id)
   }, [clips.length, sourceKey, totalDurationSec, onActiveClipChange, historyAdd])
 
+  const sliceClip = useCallback(() => {
+    if (!sourceKey || !activeClipId) return
+    const clip = clips.find(c => c.id === activeClipId)
+    if (!clip) return
+    const t = audioElRef.current?.currentTime ?? 0
+    if (t <= clip.startSec || t >= clip.endSec) return
+    historyUpdate(activeClipId, { endSec: t })
+    const newClip: Clip = {
+      id: crypto.randomUUID(),
+      sourceKey,
+      name: `${clip.name} (2)`,
+      startSec: t,
+      endSec: clip.endSec,
+      createdAt: Date.now(),
+    }
+    historyAdd(newClip)
+    onActiveClipChange?.(newClip.id)
+  }, [sourceKey, activeClipId, clips, historyUpdate, historyAdd, onActiveClipChange])
+
   const removeClip = useCallback(
     (id: string) => {
       historyRemove(id)
@@ -182,6 +204,7 @@ export function ClipsManager({
     if (exportRef) exportRef.current = handleExportAll
     if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
     if (addClipRef) addClipRef.current = addClip
+    if (sliceClipRef) sliceClipRef.current = sliceClip
     if (updateClipRef) updateClipRef.current = historyUpdate
     if (undoRef) undoRef.current = historyUndo
     if (redoRef) redoRef.current = historyRedo
@@ -189,6 +212,7 @@ export function ClipsManager({
       if (exportRef) exportRef.current = null
       if (exportLosslessCutRef) exportLosslessCutRef.current = null
       if (addClipRef) addClipRef.current = null
+      if (sliceClipRef) sliceClipRef.current = null
       if (updateClipRef) updateClipRef.current = null
       if (undoRef) undoRef.current = null
       if (redoRef) redoRef.current = null
@@ -200,6 +224,8 @@ export function ClipsManager({
     handleExportLosslessCut,
     addClipRef,
     addClip,
+    sliceClipRef,
+    sliceClip,
     updateClipRef,
     undoRef,
     redoRef,
