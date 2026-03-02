@@ -68,7 +68,7 @@ function resamplePeaks(intermediatePeaks: number[], numPeaks: number, expectedTo
  */
 export async function computeStreamingPeaks(
   file: File,
-  numPeaks = 1000,
+  numPeaks = 10000,
   signal?: AbortSignal,
   onProgress?: (peaks: Float32Array, duration: number) => void
 ): Promise<{ peaks: Float32Array; duration: number } | null> {
@@ -216,7 +216,7 @@ const FALLBACK_MAX_FETCH_BYTES = 200 * 1024 * 1024
 export async function computeFallbackPeaks(
   src: string,
   mediaDuration: number,
-  numPeaks = 1000
+  numPeaks = 10000
 ): Promise<{ peaks: Float32Array; duration: number } | null> {
   try {
     if (!mediaDuration || mediaDuration <= 0) return null

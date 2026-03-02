@@ -109,7 +109,7 @@ export function MediaControls({
       let result: { peaks: Float32Array; duration: number } | null = null
 
       if (mediaFile) {
-        result = await computeStreamingPeaks(mediaFile, 1000, controller.signal, peaks => {
+        result = await computeStreamingPeaks(mediaFile, 10000, controller.signal, peaks => {
           scheduler.schedule(peaks, true)
         })
       }
