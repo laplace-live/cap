@@ -35,11 +35,15 @@ export function DropOverlay({
     [disabled]
   )
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    counterRef.current--
-    if (counterRef.current === 0) setDragOver(false)
-  }, [])
+  const handleDragLeave = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault()
+      if (disabled) return
+      counterRef.current = Math.max(0, counterRef.current - 1)
+      if (counterRef.current === 0) setDragOver(false)
+    },
+    [disabled]
+  )
 
   const handleDragOver = useCallback(
     (e: React.DragEvent) => {
