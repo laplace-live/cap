@@ -39,8 +39,6 @@ export type ClipRowProps = {
   clip: Clip
   /** Position in the clip list, used for color assignment. */
   index: number
-  /** Whether to display timestamps with an hours component. */
-  showHours: boolean
   /** Total media duration in seconds, shown as the end-time placeholder. */
   totalDurationSec: number
   /** When true, editing and action buttons are disabled. */
@@ -68,7 +66,6 @@ export type ClipRowProps = {
 export function ClipRow({
   clip,
   index,
-  showHours,
   totalDurationSec,
   isExporting,
   isActive,
@@ -270,7 +267,7 @@ export function ClipRow({
         <Input
           inputSize='sm'
           className='flex-1 font-mono'
-          defaultValue={formatTimestamp(clip.startSec * 1000, showHours)}
+          defaultValue={formatTimestamp(clip.startSec * 1000)}
           key={`start-${clip.startSec}`}
           placeholder='0:00'
           onBlur={e => handleStartChange(e.target.value)}
@@ -284,9 +281,9 @@ export function ClipRow({
         <Input
           inputSize='sm'
           className='flex-1 font-mono'
-          defaultValue={formatTimestamp(clip.endSec * 1000, showHours)}
+          defaultValue={formatTimestamp(clip.endSec * 1000)}
           key={`end-${clip.endSec}`}
-          placeholder={formatTimestamp(totalDurationSec * 1000, showHours)}
+          placeholder={formatTimestamp(totalDurationSec * 1000)}
           onBlur={e => handleEndChange(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter') handleEndChange(e.currentTarget.value)
@@ -297,7 +294,7 @@ export function ClipRow({
       {clip.endSec > clip.startSec && (
         <p className='mt-1.5 flex items-center gap-1 text-xs'>
           <IconViewportWide className='size-3 opacity-50' />
-          <Timestamp ms={(clip.endSec - clip.startSec) * 1000} showHours={showHours} />
+          <Timestamp ms={(clip.endSec - clip.startSec) * 1000} />
         </p>
       )}
       {clip.endSec <= clip.startSec && <p className='mt-1.5 text-red-500 text-xs'>End must be after start</p>}

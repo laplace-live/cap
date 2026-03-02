@@ -44,8 +44,6 @@ type ClipsManagerProps = {
   mediaFileName: string
   /** Filename without extension, used as a prefix for exported clip filenames. */
   baseName: string
-  /** Whether to display timestamps with an hours component. */
-  showHours: boolean
   /** Transcript tokens used for AI title generation per clip. */
   tokens: TranscriptToken[]
   /** Ref that the parent can call to trigger "Export All Clips". */
@@ -84,7 +82,6 @@ export function ClipsManager({
   totalDurationSec,
   mediaFileName,
   baseName,
-  showHours,
   tokens,
   exportRef,
   exportLosslessCutRef,
@@ -285,7 +282,6 @@ export function ClipsManager({
                 <ClipRow
                   clip={clip}
                   index={idx}
-                  showHours={showHours}
                   totalDurationSec={totalDurationSec}
                   isExporting={isExporting}
                   isActive={activeClipId === clip.id}

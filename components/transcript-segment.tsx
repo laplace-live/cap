@@ -225,8 +225,6 @@ export type SegmentRowProps = {
   showLabel: boolean
   /** Resolved display name for the speaker (custom rename or default). */
   displayName: string
-  /** Use `HH:MM:SS` timestamps instead of `MM:SS`. */
-  showHours: boolean
   /** Search terms to highlight within the segment text. */
   highlights: string[]
   /** Marks this row as the currently playing segment. */
@@ -249,7 +247,6 @@ export const SegmentRow = memo(function SegmentRow({
   seg,
   showLabel,
   displayName,
-  showHours,
   highlights,
   isActive,
   isClipCovered,
@@ -277,10 +274,10 @@ export const SegmentRow = memo(function SegmentRow({
               isActive ? 'text-ac' : 'text-fg'
             )}
           >
-            <Timestamp ms={seg.startMs} showHours={showHours} />
+            <Timestamp ms={seg.startMs} />
           </button>
         ) : (
-          <Timestamp ms={seg.startMs} showHours={showHours} className='font-mono text-sm' />
+          <Timestamp ms={seg.startMs} className='font-mono text-sm' />
         )}
         {showLabel && seg.speaker && (
           <SpeakerLabel

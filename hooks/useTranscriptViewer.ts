@@ -44,11 +44,6 @@ export function useTranscriptViewer({
     [hasSpeakers, tokens, isLocalSrt]
   )
 
-  const showHours = useMemo(() => {
-    const last = tokens.at(-1)
-    return last ? last.end_ms >= 3_600_000 : false
-  }, [tokens])
-
   // --- Speaker names ---
 
   const [speakerNames, setSpeakerNames] = useState<Record<string, string>>(() =>
@@ -152,7 +147,7 @@ export function useTranscriptViewer({
     const lines: string[] = []
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i]
-      const ts = formatTimestamp(seg.startMs, showHours)
+      const ts = formatTimestamp(seg.startMs)
       if (hasSpeakers && seg.speaker != null) {
         const showLabel = showSpeakerPerChunk || i === 0 || segments[i - 1].speaker !== seg.speaker
         lines.push(showLabel ? `${ts}  ${getDisplayName(seg.speaker)}` : ts)
@@ -162,13 +157,12 @@ export function useTranscriptViewer({
       lines.push(seg.text.trim(), '')
     }
     downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
-  }, [segments, transcript?.text, baseName, showHours, hasSpeakers, showSpeakerPerChunk, getDisplayName])
+  }, [segments, transcript?.text, baseName, hasSpeakers, showSpeakerPerChunk, getDisplayName])
 
   return {
     tokens,
     segments,
     hasSpeakers,
-    showHours,
     speakerNames,
     getDisplayName,
     handleRenameSpeaker,

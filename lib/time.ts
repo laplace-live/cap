@@ -1,42 +1,36 @@
 /**
- * Format milliseconds into h:mm:ss.mmm or m:ss.mmm.
- * When showHours is omitted, hours are shown only if the value is >= 1 hour.
- * The millisecond fraction is always shown (e.g. 0:12.847).
+ * Format milliseconds into h:mm:ss.mmm.
+ * Hours are always shown (e.g. 0:00:12.847).
  */
-export function formatTimestamp(ms: number, showHours?: boolean): string {
+export function formatTimestamp(ms: number): string {
   const rounded = Math.round(ms)
   const totalSec = Math.floor(rounded / 1000)
   const frac = rounded % 1000
   const h = Math.floor(totalSec / 3600)
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
-  const msPart = `.${String(frac).padStart(3, '0')}`
-  if (showHours || h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}${msPart}`
-  return `${m}:${String(s).padStart(2, '0')}${msPart}`
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(frac).padStart(3, '0')}`
 }
 
 /**
  * Return the main time string and the millisecond suffix as separate parts,
  * so callers can style them independently.
  */
-export function formatTimestampParts(ms: number, showHours?: boolean): { time: string; ms: string } {
+export function formatTimestampParts(ms: number): { time: string; ms: string } {
   const rounded = Math.round(ms)
   const totalSec = Math.floor(rounded / 1000)
   const frac = rounded % 1000
   const h = Math.floor(totalSec / 3600)
   const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
-  const msPart = `.${String(frac).padStart(3, '0')}`
-  const main =
-    showHours || h > 0
-      ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-      : `${m}:${String(s).padStart(2, '0')}`
-  return { time: main, ms: msPart }
+  return {
+    time: `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
+    ms: `.${String(frac).padStart(3, '0')}`,
+  }
 }
 
 /**
- * Format seconds into h:mm:ss.mmm or m:ss.mmm, auto-detecting hours.
- * Clamps negative values to 0.
+ * Format seconds into h:mm:ss.mmm. Clamps negative values to 0.
  */
 export function formatTime(seconds: number): string {
   return formatTimestamp(Math.max(0, seconds) * 1000)
@@ -45,8 +39,8 @@ export function formatTime(seconds: number): string {
 /**
  * Return parts for seconds (convenience wrapper around formatTimestampParts).
  */
-export function formatTimeParts(seconds: number, showHours?: boolean) {
-  return formatTimestampParts(Math.max(0, seconds) * 1000, showHours)
+export function formatTimeParts(seconds: number) {
+  return formatTimestampParts(Math.max(0, seconds) * 1000)
 }
 
 /**
