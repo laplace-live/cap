@@ -131,7 +131,7 @@ export function MediaControls({
       let result: { peaks: Float32Array; duration: number } | null = null
 
       if (mediaFile) {
-        result = await computeStreamingPeaks(mediaFile, 10000, controller.signal, peaks => {
+        result = await computeStreamingPeaks(mediaFile, 200000, controller.signal, peaks => {
           scheduler.schedule(peaks, true)
         })
       }
@@ -220,7 +220,7 @@ export function MediaControls({
         const timelinePos = (bar.scrollLeft + cursorX) / innerWidth
 
         const raw = zoom * Math.exp(-e.deltaY * 0.003)
-        const clamped = Math.max(1, Math.min(20, raw))
+        const clamped = Math.max(1, Math.min(200, raw))
         const newZoom = clamped < 1.01 ? 1 : clamped
 
         const newInnerWidth = newZoom * clientWidth
