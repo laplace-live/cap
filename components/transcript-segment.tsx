@@ -231,6 +231,8 @@ export type SegmentRowProps = {
   highlights: string[]
   /** Marks this row as the currently playing segment. */
   isActive?: boolean
+  /** Whether this segment is covered by the currently active clip. */
+  isClipCovered?: boolean
   /** Full token list — required for karaoke rendering in the active segment. */
   allTokens?: TranscriptToken[]
   /** Media element — required alongside `allTokens` for karaoke sync. */
@@ -250,6 +252,7 @@ export const SegmentRow = memo(function SegmentRow({
   showHours,
   highlights,
   isActive,
+  isClipCovered,
   allTokens,
   audioEl,
   onRename,
@@ -257,7 +260,13 @@ export const SegmentRow = memo(function SegmentRow({
   onSetActiveClipBound,
 }: SegmentRowProps) {
   return (
-    <div className={cn('p-3 transition-colors duration-400', isActive && 'bg-ac/10 transition-none')}>
+    <div
+      className={cn(
+        'p-3 transition-colors duration-400',
+        isActive && 'bg-ac/10 transition-none',
+        isClipCovered && !isActive && 'bg-ac/5'
+      )}
+    >
       <div className='flex h-6 items-center gap-2'>
         {onSeek ? (
           <button

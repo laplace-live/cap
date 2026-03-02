@@ -252,6 +252,11 @@ export default function MediaEditor({
     return last ? last.end_ms / 1000 : 0
   }, [tokens])
 
+  const activeClip = useMemo(
+    () => (activeClipId ? (clips.find(c => c.id === activeClipId) ?? null) : null),
+    [clips, activeClipId]
+  )
+
   const handleSetActiveClipBound = useCallback(
     (field: 'startSec' | 'endSec', sec: number) => {
       if (!activeClipId) return
@@ -529,6 +534,10 @@ export default function MediaEditor({
                         hasSpeakers &&
                         seg.speaker != null &&
                         (showSpeakerPerChunk || idx === 0 || filtered[idx - 1].speaker !== seg.speaker)
+                      const segEndMs = tokens?.[seg.tokenEndIdx - 1]?.end_ms ?? seg.startMs
+                      const isClipCovered = activeClip
+                        ? seg.startMs < activeClip.endSec * 1000 && segEndMs > activeClip.startSec * 1000
+                        : false
                       return (
                         <SegmentRow
                           seg={seg}
@@ -537,6 +546,7 @@ export default function MediaEditor({
                           showHours={showHours}
                           highlights={highlights}
                           isActive={activeSegId === seg.id}
+                          isClipCovered={isClipCovered}
                           allTokens={tokens}
                           audioEl={player.mediaEl}
                           onRename={handleRenameSpeaker}
