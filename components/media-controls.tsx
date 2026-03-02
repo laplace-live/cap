@@ -84,6 +84,11 @@ export function MediaControls({
 
   const [zoom, setZoom] = useState(1)
   const pendingScrollRef = useRef<number | null>(null)
+  const schedulerRef = useRef<ReturnType<typeof createPeakScheduler> | null>(null)
+  const zoomRef = useRef(zoom)
+  useLayoutEffect(() => {
+    zoomRef.current = zoom
+  }, [zoom])
 
   const [editingTime, setEditingTime] = useState(false)
   const [timeInputValue, setTimeInputValue] = useState('')
@@ -95,15 +100,28 @@ export function MediaControls({
   const frameInputRef = useRef<HTMLInputElement>(null)
   const frameCancelledRef = useRef(false)
 
+  const syncCanvas = useCallback(() => {
+    const bar = barRef.current
+    const canvas = canvasRef.current
+    if (!bar || !canvas) return
+    const viewportWidth = bar.clientWidth
+    if (viewportWidth === 0) return
+    const innerWidth = viewportWidth * zoomRef.current
+    canvas.style.width = `${viewportWidth}px`
+    canvas.style.left = `${bar.scrollLeft}px`
+    const start = bar.scrollLeft / innerWidth
+    const end = (bar.scrollLeft + viewportWidth) / innerWidth
+    schedulerRef.current?.setRange({ start, end })
+  }, [])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !mediaEl || !duration) return
 
     const controller = new AbortController()
     const scheduler = createPeakScheduler(canvas)
-
-    const observer = new ResizeObserver(() => scheduler.draw())
-    observer.observe(canvas)
+    schedulerRef.current = scheduler
+    syncCanvas()
 
     const compute = async () => {
       let result: { peaks: Float32Array; duration: number } | null = null
@@ -126,10 +144,10 @@ export function MediaControls({
 
     return () => {
       controller.abort()
-      observer.disconnect()
       scheduler.dispose()
+      schedulerRef.current = null
     }
-  }, [mediaEl, src, duration, mediaFile])
+  }, [mediaEl, src, duration, mediaFile, syncCanvas])
 
   const startEditingTime = () => {
     setTimeInputValue(formatTime(currentTime))
@@ -256,6 +274,21 @@ export function MediaControls({
     }
   }, [currentTime, duration, zoom])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-sync canvas when scroll-affecting state changes
+  useLayoutEffect(syncCanvas, [syncCanvas, currentTime, zoom, duration])
+
+  useEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    const observer = new ResizeObserver(syncCanvas)
+    observer.observe(bar)
+    bar.addEventListener('scroll', syncCanvas, { passive: true })
+    return () => {
+      observer.disconnect()
+      bar.removeEventListener('scroll', syncCanvas)
+    }
+  }, [syncCanvas])
+
   useHotkeys('left', () => seekBySeconds(-1), { preventDefault: true })
   useHotkeys('right', () => seekBySeconds(1), { preventDefault: true })
   useHotkeys('alt+left', () => stepFrame(-1), { preventDefault: true })
@@ -340,7 +373,7 @@ export function MediaControls({
           <div className='relative h-10 w-full bg-fg/5'>
             <div className='absolute inset-y-0 left-0 bg-fg/5' style={{ width: `${bufferProgress * 100}%` }} />
 
-            <canvas ref={canvasRef} className='pointer-events-none absolute inset-0 h-full w-full' />
+            <canvas ref={canvasRef} className='pointer-events-none absolute inset-y-0 h-full' />
 
             {duration > 0 &&
               clips?.map((clip, idx) => {
