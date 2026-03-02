@@ -115,10 +115,74 @@ function makeMdatHeader(dataSize: number): ArrayBuffer {
   return buf
 }
 
+function buildSttsArrays(samples: Sample[]) {
+  const sample_counts: number[] = []
+  const sample_deltas: number[] = []
+  for (const s of samples) {
+    if (sample_counts.length > 0 && sample_deltas[sample_deltas.length - 1] === s.duration) {
+      sample_counts[sample_counts.length - 1]++
+    } else {
+      sample_counts.push(1)
+      sample_deltas.push(s.duration)
+    }
+  }
+  return { sample_counts, sample_deltas }
+}
+
+function buildCttsArrays(samples: Sample[]) {
+  let needed = false
+  for (const s of samples) {
+    if (s.cts !== s.dts) {
+      needed = true
+      break
+    }
+  }
+  if (!needed) return null
+  const sample_counts: number[] = []
+  const sample_offsets: number[] = []
+  for (const s of samples) {
+    const offset = s.cts - s.dts
+    if (sample_counts.length > 0 && sample_offsets[sample_offsets.length - 1] === offset) {
+      sample_counts[sample_counts.length - 1]++
+    } else {
+      sample_counts.push(1)
+      sample_offsets.push(offset)
+    }
+  }
+  return { sample_counts, sample_offsets }
+}
+
+function computeTrackDataOffsets(trackBatches: TrackBatch[]): number[] {
+  const offsets: number[] = []
+  let pos = 0
+  for (const batch of trackBatches) {
+    offsets.push(pos)
+    pos += batch.totalDataSize
+  }
+  return offsets
+}
+
+function fixupChunkOffsets(
+  output: ReturnType<typeof createFile>,
+  trackBatches: TrackBatch[],
+  trackDataOffsets: number[],
+  mdatBodyStart: number
+) {
+  const moov = output.getBox('moov')
+  if (!moov) return
+  for (let i = 0; i < trackBatches.length; i++) {
+    const trak = moov.traks.find(t => t.tkhd.track_id === trackBatches[i].newTrackId)
+    if (!trak) continue
+    trak.mdia.minf.stbl.stco.chunk_offsets = [mdatBodyStart + trackDataOffsets[i]]
+  }
+}
+
 /**
  * Parse the moov atom, identify samples in the requested time range,
- * and build the output ISOFile skeleton (ftyp + moov with tracks and
- * edit lists, but no moof/mdat yet).
+ * and build the output ISOFile with tracks, sample tables, and edit lists.
+ * The resulting moov contains fully populated stbl boxes with placeholder
+ * chunk offsets (to be fixed by the caller once the moov serialized size
+ * is known).
  */
 async function prepareMp4Clip(
   source: ClipSource,
@@ -304,9 +368,9 @@ async function prepareMp4Clip(
 
     trackBatches.push({ newTrackId, sampleObjs, originalSamples: samples, totalDataSize })
 
-    // Edit lists (edts/elst) trim clips to the exact requested start time
-    // but are incompatible with fragmented MP4 in some players (VLC, older
-    // browsers). Only added when the user opts in via "Precise Trim".
+    // Edit lists (edts/elst) trim clips to the exact requested start time.
+    // Some older players may not handle them correctly, so they are only
+    // added when the user opts in via "Precise Trim".
     if (preciseMode) {
       const outputMoov = output.getBox('moov')
       if (outputMoov) {
@@ -334,6 +398,80 @@ async function prepareMp4Clip(
         }
       }
     }
+  }
+
+  // --- Populate sample tables for non-fragmented output ---
+  const outputMoov = output.getBox('moov')
+
+  // Remove Movie Extends (mvex) – its presence signals fragmented MP4.
+  if (outputMoov?.mvex) {
+    outputMoov.boxes = (outputMoov.boxes ?? []).filter((b: { type: string }) => b.type !== 'mvex')
+    delete outputMoov.mvex
+    outputMoov.mvexs = []
+  }
+
+  for (const { newTrackId, sampleObjs } of trackBatches) {
+    const outTrak = output.getTrackById(newTrackId)
+    if (!outTrak) continue
+    const stbl = outTrak.mdia.minf.stbl
+
+    const { sample_counts, sample_deltas } = buildSttsArrays(sampleObjs)
+    stbl.stts.sample_counts = sample_counts
+    stbl.stts.sample_deltas = sample_deltas
+
+    stbl.stsz.sample_size = 0
+    stbl.stsz.sample_count = sampleObjs.length
+    stbl.stsz.sample_sizes = sampleObjs.map(s => s.size)
+
+    stbl.stsc.first_chunk = [1]
+    stbl.stsc.samples_per_chunk = [sampleObjs.length]
+    stbl.stsc.sample_description_index = [1]
+
+    stbl.stco.chunk_offsets = [0]
+
+    const syncNumbers: number[] = []
+    for (let i = 0; i < sampleObjs.length; i++) {
+      if (sampleObjs[i].is_sync) syncNumbers.push(i + 1)
+    }
+    if (syncNumbers.length > 0 && syncNumbers.length < sampleObjs.length) {
+      const stss = new BoxParser.box.stss()
+      stss.version = 0
+      stss.flags = 0
+      stss.sample_numbers = syncNumbers
+      stbl.addBox(stss)
+    }
+
+    const cttsArrays = buildCttsArrays(sampleObjs)
+    if (cttsArrays) {
+      const ctts = new BoxParser.box.ctts()
+      ctts.version = cttsArrays.sample_offsets.some(o => o < 0) ? 1 : 0
+      ctts.flags = 0
+      ctts.sample_counts = cttsArrays.sample_counts
+      ctts.sample_offsets = cttsArrays.sample_offsets
+      stbl.addBox(ctts)
+    }
+
+    const trackDur = sampleObjs.reduce((sum, s) => sum + s.duration, 0)
+    outTrak.mdia.mdhd.duration = trackDur
+    const mvhdTs = outputMoov?.mvhd?.timescale || 1000
+    const mdhdTs = outTrak.mdia.mdhd.timescale || sampleObjs[0]?.timescale || mvhdTs
+
+    // When an edit list is present (preciseMode), tkhd.duration should
+    // reflect the trimmed presentation duration per ISO 14496-12.
+    const edtsBox = outTrak.boxes?.find((b: { type: string }) => b.type === 'edts')
+    if (preciseMode && edtsBox) {
+      outTrak.tkhd.duration = Math.round((endSec - startSec) * mvhdTs)
+    } else {
+      outTrak.tkhd.duration = Math.round((trackDur / mdhdTs) * mvhdTs)
+    }
+  }
+
+  if (outputMoov?.mvhd) {
+    let maxDur = 0
+    for (const trak of outputMoov.traks) {
+      if (trak.tkhd.duration > maxDur) maxDur = trak.tkhd.duration
+    }
+    outputMoov.mvhd.duration = maxDur
   }
 
   return { reader, output, trackBatches }
@@ -399,38 +537,54 @@ export async function extractMp4Clip(
 
   onProgress?.(0.85)
 
-  // --- Phase 4: build the output MP4 ---
-  for (const { sampleObjs, originalSamples, totalDataSize } of trackBatches) {
-    const moof = output.addBox(output.createMoof(sampleObjs))
-    moof.computeSize()
-    const mdatHdrSize = totalDataSize + 8 > 0xffffffff ? 16 : 8
-    moof.trafs[0].truns[0].data_offset = moof.size + mdatHdrSize
+  // --- Phase 4: build non-fragmented MP4 (ftyp + moov + single mdat) ---
+  const trackDataOffsets = computeTrackDataOffsets(trackBatches)
+  let mdatTotalSize = 0
+  for (const { totalDataSize } of trackBatches) mdatTotalSize += totalDataSize
 
-    const mdatData = new Uint8Array(totalDataSize)
-    let pos = 0
+  const ftypBox = output.boxes.find((b: { type: string }) => b.type === 'ftyp')
+  if (!ftypBox) throw new Error('ftyp box missing in output.')
+  const moovBox = output.getBox('moov')
+  if (!moovBox) throw new Error('moov box missing in output.')
+
+  const ftypBuf = serializeBox(ftypBox)
+  let moovBuf = serializeBox(moovBox)
+  const mdatHdr = makeMdatHeader(mdatTotalSize)
+
+  let mdatBodyStart = ftypBuf.byteLength + moovBuf.byteLength + mdatHdr.byteLength
+  fixupChunkOffsets(output, trackBatches, trackDataOffsets, mdatBodyStart)
+  moovBuf = serializeBox(moovBox)
+
+  const newStart = ftypBuf.byteLength + moovBuf.byteLength + mdatHdr.byteLength
+  if (newStart !== mdatBodyStart) {
+    mdatBodyStart = newStart
+    fixupChunkOffsets(output, trackBatches, trackDataOffsets, mdatBodyStart)
+    moovBuf = serializeBox(moovBox)
+  }
+
+  const mdatBody = new Uint8Array(mdatTotalSize)
+  let pos = 0
+  for (const { originalSamples } of trackBatches) {
     for (const sample of originalSamples) {
       const off = sample.offset - minOffset
-      mdatData.set(allData.subarray(off, off + sample.size), pos)
+      mdatBody.set(allData.subarray(off, off + sample.size), pos)
       pos += sample.size
     }
-
-    const mdat = output.addBox(new BoxParser.box.mdat())
-    mdat.data = mdatData
   }
 
   onProgress?.(0.95)
 
-  // --- Phase 5: serialize to an ArrayBuffer ---
-  const ds = new DataStream()
-  ds.endianness = Endianness.BIG_ENDIAN
-
-  for (const box of output.boxes) {
-    box.write(ds)
-  }
-
-  const written = ds.getPosition()
-  const rawBuf: ArrayBuffer = ds._buffer ?? ds.buffer
-  const result = rawBuf.slice(0, written)
+  // --- Phase 5: combine ftyp + moov + mdat ---
+  const totalSize = ftypBuf.byteLength + moovBuf.byteLength + mdatHdr.byteLength + mdatTotalSize
+  const result = new Uint8Array(totalSize)
+  let rp = 0
+  result.set(new Uint8Array(ftypBuf), rp)
+  rp += ftypBuf.byteLength
+  result.set(new Uint8Array(moovBuf), rp)
+  rp += moovBuf.byteLength
+  result.set(new Uint8Array(mdatHdr), rp)
+  rp += mdatHdr.byteLength
+  result.set(mdatBody, rp)
 
   onProgress?.(1)
 
@@ -466,37 +620,45 @@ export async function extractMp4ClipToStream(
       streamMode
     )
 
-    for (const box of output.boxes) {
-      await writable.write(serializeBox(box))
+    // Build non-fragmented header: ftyp + moov (with fixed chunk offsets) + mdat header
+    const trackDataOffsets = computeTrackDataOffsets(trackBatches)
+    let mdatTotalSize = 0
+    for (const { totalDataSize } of trackBatches) mdatTotalSize += totalDataSize
+
+    const ftypBox = output.boxes.find((b: { type: string }) => b.type === 'ftyp')
+    if (!ftypBox) throw new Error('ftyp box missing in output.')
+    const moovBox = output.getBox('moov')
+    if (!moovBox) throw new Error('moov box missing in output.')
+
+    const ftypBuf = serializeBox(ftypBox)
+    let moovBuf = serializeBox(moovBox)
+    const mdatHdr = makeMdatHeader(mdatTotalSize)
+
+    let mdatBodyStart = ftypBuf.byteLength + moovBuf.byteLength + mdatHdr.byteLength
+    fixupChunkOffsets(output, trackBatches, trackDataOffsets, mdatBodyStart)
+    moovBuf = serializeBox(moovBox)
+
+    const newStart = ftypBuf.byteLength + moovBuf.byteLength + mdatHdr.byteLength
+    if (newStart !== mdatBodyStart) {
+      mdatBodyStart = newStart
+      fixupChunkOffsets(output, trackBatches, trackDataOffsets, mdatBodyStart)
+      moovBuf = serializeBox(moovBox)
     }
 
-    let totalBytes = 0
-    for (const { totalDataSize } of trackBatches) {
-      totalBytes += totalDataSize
-    }
+    await writable.write(ftypBuf)
+    await writable.write(moovBuf)
+    await writable.write(mdatHdr)
+
+    // Stream sample data for each track into the single mdat
     let bytesWritten = 0
 
-    for (const { sampleObjs, originalSamples, totalDataSize } of trackBatches) {
-      signal?.throwIfAborted()
-
-      const moof = output.createMoof(sampleObjs)
-      moof.computeSize()
-
-      const mdatHeaderSize = totalDataSize + 8 > 0xffffffff ? 16 : 8
-      moof.trafs[0].truns[0].data_offset = moof.size + mdatHeaderSize
-
-      await writable.write(serializeBox(moof))
-      await writable.write(makeMdatHeader(totalDataSize))
-
+    for (const { originalSamples } of trackBatches) {
       let sampleIdx = 0
       let prevWrite: Promise<void> = Promise.resolve()
 
       while (sampleIdx < originalSamples.length) {
         signal?.throwIfAborted()
 
-        // Group consecutive DTS-order samples whose byte span fits in one batch.
-        // Samples within a track have roughly monotonic offsets, so this
-        // typically reads a contiguous range covering many samples.
         const batchStart = originalSamples[sampleIdx].offset
         let batchEnd = batchStart + originalSamples[sampleIdx].size
         let batchLimit = sampleIdx + 1
@@ -507,11 +669,8 @@ export async function extractMp4ClipToStream(
           batchLimit++
         }
 
-        // Read the next batch while the previous write is still flushing.
         const [rangeBuf] = await Promise.all([reader.readRange(batchStart, batchEnd), prevWrite])
 
-        // If every sample byte is contiguous (no inter-track gaps), write the
-        // read buffer directly and skip the copy into a separate write buffer.
         let batchWriteBytes = 0
         for (let k = sampleIdx; k < batchLimit; k++) {
           batchWriteBytes += originalSamples[k].size
@@ -536,7 +695,7 @@ export async function extractMp4ClipToStream(
 
         bytesWritten += batchWriteBytes
         sampleIdx = batchLimit
-        onProgress?.(0.2 + 0.8 * (bytesWritten / totalBytes))
+        onProgress?.(0.2 + 0.8 * (bytesWritten / mdatTotalSize))
       }
 
       await prevWrite
