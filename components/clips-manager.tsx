@@ -111,6 +111,7 @@ export function ClipsManager({
     removeClip: historyRemove,
     undo: historyUndo,
     redo: historyRedo,
+    batch: historyBatch,
   } = useClipHistory({
     clips,
     activeClipId: activeClipId ?? null,
@@ -168,7 +169,6 @@ export function ClipsManager({
     if (!clip) return
     const t = audioElRef.current?.currentTime ?? 0
     if (t <= clip.startSec || t >= clip.endSec) return
-    historyUpdate(activeClipId, { endSec: t })
     const newClip: Clip = {
       id: crypto.randomUUID(),
       sourceKey,
@@ -177,9 +177,12 @@ export function ClipsManager({
       endSec: clip.endSec,
       createdAt: Date.now(),
     }
-    historyAdd(newClip)
+    historyBatch(() => {
+      historyUpdate(activeClipId, { endSec: t })
+      historyAdd(newClip)
+    })
     onActiveClipChange?.(newClip.id)
-  }, [sourceKey, activeClipId, clips, historyUpdate, historyAdd, onActiveClipChange])
+  }, [sourceKey, activeClipId, clips, historyUpdate, historyAdd, historyBatch, onActiveClipChange])
 
   const removeClip = useCallback(
     (id: string) => {
