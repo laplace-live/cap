@@ -19,10 +19,12 @@ import { toast } from 'sonner'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
+import type { ClipSource } from '@/lib/mp4-clip'
 
 import { clipDotVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
 import { detectSongFromSubtitles, generateClipTitle } from '@/lib/llm'
+import { detectShazam } from '@/lib/shazam'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
 import { useSettings } from '@/hooks/useSettings'
@@ -61,6 +63,8 @@ export type ClipRowProps = {
   onExport: (clip: Clip, index: number) => void
   /** Whether the clip source is available for export. */
   canExport: boolean
+  /** The clip source (local file or remote URL). Needed for Shazam detection. */
+  clipSource: ClipSource | null
 }
 
 export function ClipRow({
@@ -77,6 +81,7 @@ export function ClipRow({
   onSeek,
   onExport,
   canExport,
+  clipSource,
 }: ClipRowProps) {
   const [editingName, setEditingName] = useState(false)
   const [aiGenerating, setAiGenerating] = useState(false)
@@ -143,6 +148,27 @@ export function ClipRow({
       }
     } catch (error) {
       console.error('Failed to detect song:', error)
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
+  const isLocalSource = clipSource?.type === 'local'
+
+  const handleDetectShazam = async () => {
+    if (!clipSource || clipSource.type !== 'local' || aiGenerating) return
+    if (clip.endSec <= clip.startSec) return
+    setAiGenerating(true)
+    try {
+      const result = await detectShazam(clipSource, clip.startSec, clip.endSec)
+      if (result) {
+        onUpdate(clip.id, { name: `${result.artist} - ${result.title}` })
+      } else {
+        toast.info('No song detected by Shazam in this clip')
+      }
+    } catch (error) {
+      console.error('Shazam detection failed:', error)
+      toast.error(`Shazam detection failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setAiGenerating(false)
     }
@@ -219,15 +245,14 @@ export function ClipRow({
               <IconMusic />
               {hasLlm ? 'Detect Song from Subtitles' : 'Detect Song (API Key Required)'}
             </DropdownMenuItem>
+            <DropdownMenuItem disabled={!isLocalSource || clip.endSec <= clip.startSec} onClick={handleDetectShazam}>
+              <IconMusic />
+              {isLocalSource ? 'Detect with Shazam' : 'Detect with Shazam (Local Media Only)'}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Tooltip label='Play clip'>
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            onClick={() => onSeek(clip.startSec)}
-            aria-label='Play clip'
-          >
+          <Button variant='ghost' size='icon-sm' onClick={() => onSeek(clip.startSec)} aria-label='Play clip'>
             <IconPlayerPlayFilled />
           </Button>
         </Tooltip>

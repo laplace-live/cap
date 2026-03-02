@@ -331,6 +331,7 @@ export function ClipsManager({
                   onSeek={seekTo}
                   onExport={handleExportSingle}
                   canExport={!!clipSource}
+                  clipSource={clipSource}
                 />
               )
             }}

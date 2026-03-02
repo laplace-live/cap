@@ -29,6 +29,7 @@
     "react-resizable-panels": "^4.7.0",
     "react-virtuoso": "^4.18.1",
     "search-string": "^4.1.0",
+    "shazam-api": "^0.3.0",
     "sonner": "^2.0.7",
     "swr": "^2.4.1",
     "tailwind-merge": "^3.5.0",
