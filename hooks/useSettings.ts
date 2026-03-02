@@ -261,7 +261,7 @@ export const useSettings = create<CaptionSettingsState>()(
       setS3BucketName: bucket => set({ s3BucketName: bucket }),
       s3PublicUrl: '',
       setS3PublicUrl: url => set({ s3PublicUrl: url }),
-      clipPreciseMode: false,
+      clipPreciseMode: true,
       setClipPreciseMode: enabled => set({ clipPreciseMode: enabled }),
       clipStreamMode: 'both',
       setClipStreamMode: mode => set({ clipStreamMode: mode }),
