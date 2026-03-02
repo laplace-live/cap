@@ -17,7 +17,8 @@ const SENTENCE_END_RE = /[。！？!?.…~～\n]$/
 const MAX_LOG_ENTRIES = 100
 const MAX_MESSAGE_LENGTH = 40
 const DEFAULT_MAX_CONTEXT_CHARS = 2048
-const VIEWER_CHAT_CONTEXT_INTERVAL = 25
+const VIEWER_CHAT_CONTEXT_INTERVAL = 10
+const SEND_COOLDOWN_MS = 2000
 
 export type AiChatterLogEntry = {
   id: string
@@ -176,13 +177,49 @@ async function sendLiveDanmaku(message: string, roomId: string, token: string): 
   }
 }
 
+function createSendQueue() {
+  let lastSentAt = 0
+  const queue: Array<{ resolve: () => void; reject: (err: Error) => void; fn: () => Promise<void> }> = []
+  let draining = false
+
+  async function drain() {
+    if (draining) return
+    draining = true
+    while (queue.length > 0) {
+      const elapsed = Date.now() - lastSentAt
+      if (elapsed < SEND_COOLDOWN_MS) {
+        await new Promise(r => setTimeout(r, SEND_COOLDOWN_MS - elapsed))
+      }
+      const item = queue.shift()
+      if (!item) break
+      try {
+        await item.fn()
+        lastSentAt = Date.now()
+        item.resolve()
+      } catch (err) {
+        item.reject(err instanceof Error ? err : new Error(String(err)))
+      }
+    }
+    draining = false
+  }
+
+  return function enqueue(fn: () => Promise<void>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      queue.push({ resolve, reject, fn })
+      drain()
+    })
+  }
+}
+
 export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalReceived = 0) {
   const buffer = useTranscriptStore(s => s.buffer)
   const endpointReached = useTranscriptStore(s => s.endpointReached)
   const [enabled, setEnabled] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [log, setLog] = useState<AiChatterLogEntry[]>([])
-  const processingRef = useRef(false)
+  const sttProcessingRef = useRef(false)
+  const chatContextProcessingRef = useRef(false)
+  const enqueueSendRef = useRef(createSendQueue())
   const conversationHistoryRef = useRef<ContextEntry[]>([])
   const viewerChatsRef = useRef<ViewerChatEntry[]>([])
   const viewerChatCountRef = useRef(0)
@@ -198,7 +235,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
   }, [])
 
   const processBuffer = useCallback(async () => {
-    if (processingRef.current) return
+    if (sttProcessingRef.current) return
 
     const {
       aiChatterSystemPrompt,
@@ -215,7 +252,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
     const text = useTranscriptStore.getState().consumeBuffer()
     if (!text.trim()) return
 
-    processingRef.current = true
+    sttProcessingRef.current = true
     setProcessing(true)
 
     const entryId = crypto.randomUUID()
@@ -270,7 +307,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
           usage: result.usage,
         })
 
-        await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
+        await enqueueSendRef.current(() => sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken))
 
         conversationHistoryRef.current = [
           ...conversationHistoryRef.current,
@@ -284,8 +321,8 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
         error: error instanceof Error ? error.message : String(error),
       })
     } finally {
-      processingRef.current = false
-      setProcessing(false)
+      sttProcessingRef.current = false
+      if (!chatContextProcessingRef.current) setProcessing(false)
 
       const { buffer: remaining, endpointReached: hasEndpoint } = useTranscriptStore.getState()
       if (remaining.trim()) {
@@ -296,7 +333,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
   }, [updateLogEntry])
 
   const processViewerChatContext = useCallback(async () => {
-    if (processingRef.current) return
+    if (chatContextProcessingRef.current) return
 
     const chats = viewerChatsRef.current
     if (chats.length === 0) return
@@ -313,7 +350,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
 
     if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
 
-    processingRef.current = true
+    chatContextProcessingRef.current = true
     setProcessing(true)
     lastViewerContextSentRef.current = viewerChatCountRef.current
 
@@ -364,7 +401,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
           usage: result.usage,
         })
 
-        await sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken)
+        await enqueueSendRef.current(() => sendLiveDanmaku(result.message, aiChatterRoomId, loginSyncToken))
 
         conversationHistoryRef.current = [
           ...conversationHistoryRef.current,
@@ -378,10 +415,16 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
         error: error instanceof Error ? error.message : String(error),
       })
     } finally {
-      processingRef.current = false
-      setProcessing(false)
+      chatContextProcessingRef.current = false
+      if (!sttProcessingRef.current) setProcessing(false)
+
+      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscriptStore.getState()
+      if (remaining.trim()) {
+        const ready = hasEndpoint || SENTENCE_END_RE.test(remaining.trim()) || remaining.length > MAX_BUFFER_LENGTH
+        setTimeout(() => processBuffer(), ready ? ENDPOINT_DELAY_MS : DEBOUNCE_MS)
+      }
     }
-  }, [updateLogEntry])
+  }, [updateLogEntry, processBuffer])
 
   useEffect(() => {
     if (!enabled || !buffer.trim()) return
