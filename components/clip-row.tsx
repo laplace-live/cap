@@ -227,7 +227,6 @@ export function ClipRow({
             size='icon-sm'
             onClick={() => onSeek(clip.startSec)}
             aria-label='Play clip'
-            disabled={isExporting}
           >
             <IconPlayerPlayFilled />
           </Button>
