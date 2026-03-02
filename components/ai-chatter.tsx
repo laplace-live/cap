@@ -1,6 +1,15 @@
 'use client'
 
-import { IconLink, IconLinkOff, IconPlayerStopFilled, IconPlus, IconRocket, IconTrash } from '@tabler/icons-react'
+import {
+  IconEye,
+  IconEyeOff,
+  IconLink,
+  IconLinkOff,
+  IconPlayerStopFilled,
+  IconPlus,
+  IconRocket,
+  IconTrash,
+} from '@tabler/icons-react'
 import { useState } from 'react'
 
 import { type AiChatterLogEntry, useAiChatter } from '@/hooks/useAiChatter'
@@ -24,6 +33,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
@@ -88,6 +98,7 @@ export default function AiChatter() {
   const canEnable = !!aiChatterLlmApiKey && !!aiChatterRoomId && !!loginSyncToken
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [showLebToken, setShowLebToken] = useState(false)
   const activePreset = aiChatterPromptPresets.find(p => p.id === aiChatterActivePresetId) || aiChatterPromptPresets[0]
 
   const handlePresetChange = (presetId: string) => {
@@ -244,15 +255,26 @@ export default function AiChatter() {
 
             <Field orientation='vertical' className='max-w-xs'>
               <FieldLabel htmlFor='ai-chatter-leb-token'>Token</FieldLabel>
-              <Input
-                id='ai-chatter-leb-token'
-                type='password'
-                placeholder='Auth token'
-                value={aiChatterLebToken}
-                onChange={e => setAiChatterLebToken(e.target.value)}
-                disabled={lebConnected}
-                className='font-mono'
-              />
+              <InputGroup>
+                <InputGroupInput
+                  id='ai-chatter-leb-token'
+                  type={showLebToken ? 'text' : 'password'}
+                  placeholder='Auth token'
+                  value={aiChatterLebToken}
+                  onChange={e => setAiChatterLebToken(e.target.value)}
+                  disabled={lebConnected}
+                  className='font-mono'
+                />
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton
+                    size='icon-xs'
+                    onClick={() => setShowLebToken(prev => !prev)}
+                    aria-label={showLebToken ? 'Hide token' : 'Show token'}
+                  >
+                    {showLebToken ? <IconEyeOff /> : <IconEye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
             </Field>
           </div>
 
