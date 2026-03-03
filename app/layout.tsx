@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Barlow_Condensed } from 'next/font/google'
 import './globals.css'
+import PlausibleProvider from 'next-plausible'
 
 const googleFontsBarlow = Barlow_Condensed({
   weight: ['600'],
@@ -21,6 +22,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en'>
+      <head>
+        <PlausibleProvider
+          domain='cap.laplace.live'
+          customDomain='https://p.vrp.moe'
+          selfHosted={true}
+          trackOutboundLinks={true}
+          trackLocalhost={true}
+          enabled={true}
+        />
+      </head>
       <body className={`${googleFontsBarlow.variable} antialiased`}>{children}</body>
     </html>
   )
