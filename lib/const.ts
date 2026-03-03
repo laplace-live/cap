@@ -9,4 +9,6 @@ export const SONIOX_API_BASE = 'https://api.soniox.com/v1'
 export const SONIOX_DEFAULT_STT_MODEL = 'stt-rt-v4'
 export const SONIOX_DEFAULT_ASYNC_MODEL = 'stt-async-v4'
 
+export const CDN_BASE_URL = 'https://rsrc.laplace.cn'
+
 export const ACCEPTED_MEDIA_FORMATS = 'video/mp4,video/webm,video/quicktime,video/x-matroska,audio/*'

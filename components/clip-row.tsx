@@ -24,6 +24,7 @@ import type { ClipSource } from '@/lib/mp4-clip'
 import { clipDotVariants, getClipColor } from '@/lib/clip-colors'
 import { cn } from '@/lib/cn'
 import { detectSongFromSubtitles, generateClipTitle } from '@/lib/llm'
+import { detectNcm } from '@/lib/ncm'
 import { detectShazam } from '@/lib/shazam'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
@@ -175,6 +176,26 @@ export function ClipRow({
     }
   }
 
+  const handleDetectNcm = async () => {
+    if (!clipSource || clipSource.type !== 'local' || aiGenerating) return
+    if (clip.endSec <= clip.startSec) return
+    setAiGenerating(true)
+    try {
+      const result = await detectNcm(clipSource, clip.startSec, clip.endSec)
+      if (result) {
+        const artists = result.song.artists.map(a => a.name).join('/')
+        onUpdate(clip.id, { name: `${artists} - ${result.song.name}` })
+      } else {
+        toast.info('No song detected by Netease Music in this clip')
+      }
+    } catch (error) {
+      console.error('NCM detection failed:', error)
+      toast.error(`Netease Music detection failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
   const handleStartChange = (value: string) => {
     const sec = parseTimeInput(value)
     if (sec !== null && sec >= 0) onUpdate(clip.id, { startSec: sec })
@@ -249,6 +270,10 @@ export function ClipRow({
             <DropdownMenuItem disabled={!isLocalSource || clip.endSec <= clip.startSec} onClick={handleDetectShazam}>
               <IconMusic />
               {isLocalSource ? 'Detect with Shazam' : 'Detect with Shazam (Local Media Only)'}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!isLocalSource || clip.endSec <= clip.startSec} onClick={handleDetectNcm}>
+              <IconMusic />
+              {isLocalSource ? 'Detect with Netease Music' : 'Detect with Netease Music (Local Media Only)'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
