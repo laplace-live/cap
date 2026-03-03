@@ -136,31 +136,49 @@ async function resampleTo8k(audioBuffer: AudioBuffer): Promise<Float32Array> {
 }
 
 /**
+ * Serialize worker access. The WASM worker is stateful (reset clears
+ * an internal buffer that record appends to), so the reset→record
+ * sequence must be atomic across concurrent callers.
+ */
+let encodeMutex: Promise<void> = Promise.resolve()
+
+/**
  * Encode a clip segment into a base64 fingerprint string using the
  * AFP WASM module running in a Web Worker.
  */
 async function encodeSegment(audioBlob: Blob): Promise<string> {
-  await ensureReady()
+  const prev = encodeMutex
+  let release!: () => void
+  encodeMutex = new Promise(r => {
+    release = r
+  })
+  await prev
 
-  const arrayBuffer = await audioBlob.arrayBuffer()
-  const audioCtx = new AudioContext()
-  const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer)
-  await audioCtx.close()
+  try {
+    await ensureReady()
 
-  const samples = await resampleTo8k(audioBuffer)
+    const arrayBuffer = await audioBlob.arrayBuffer()
+    const audioCtx = new AudioContext()
+    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer)
+    await audioCtx.close()
 
-  const fromSample = Math.min(4 * NCM_FINGERPRINT_RATE, Math.max(0, samples.length - NCM_FINGERPRINT_SAMPLES))
-  const numSamples = Math.min(NCM_FINGERPRINT_SAMPLES, samples.length - fromSample)
-  const chunk = samples.slice(fromSample, fromSample + numSamples)
+    const samples = await resampleTo8k(audioBuffer)
 
-  await workerSend('reset')
-  const result = await workerSend<MatchResult>('record', [chunk])
+    const fromSample = Math.min(4 * NCM_FINGERPRINT_RATE, Math.max(0, samples.length - NCM_FINGERPRINT_SAMPLES))
+    const numSamples = Math.min(NCM_FINGERPRINT_SAMPLES, samples.length - fromSample)
+    const chunk = samples.slice(fromSample, fromSample + numSamples)
 
-  if (!result?.result) {
-    throw new Error('Failed to extract fingerprint — audio may be too short')
+    await workerSend('reset')
+    const result = await workerSend<MatchResult>('record', [chunk])
+
+    if (!result?.result) {
+      throw new Error('Failed to extract fingerprint — audio may be too short')
+    }
+
+    return arrayBufferToBase64(result.result)
+  } finally {
+    release()
   }
-
-  return arrayBufferToBase64(result.result)
 }
 
 // ---------------------------------------------------------------------------
