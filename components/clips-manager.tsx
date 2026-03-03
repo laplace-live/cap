@@ -4,9 +4,9 @@ import {
   IconBrandNeteaseMusic,
   IconBrandShazam,
   IconDownload,
+  IconMovie,
   IconMusic,
   IconPlayerStopFilled,
-  IconPlus,
   IconSettings,
   IconSparkles,
 } from '@tabler/icons-react'
@@ -310,10 +310,10 @@ export function ClipsManager({
   return (
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-1 border-fg/10 border-b p-3'>
-        <span className='font-medium text-sm'>Clips</span>
+        <span className='sr-only font-medium text-sm'>Clips</span>
         <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting || isAnyBatchRunning}>
-          <IconPlus />
-          Add
+          <IconMovie />
+          Add Clip
         </Button>
         <div className='flex-1' />
         {clips.length > 0 && (
