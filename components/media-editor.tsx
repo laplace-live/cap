@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
 
+import { isBilibiliSubtitle, parseBilibiliSubtitle } from '@/lib/bilibili-subtitle'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
@@ -73,8 +74,10 @@ export default function MediaEditor({
 
   const [subtitleFile, setSubtitleFile] = useState<File | null>(null)
   const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
+  const [preserveSubtitleSegments, setPreserveSubtitleSegments] = useState(false)
   const handleSrtFile = useCallback((file: File) => {
     setSubtitleFile(file)
+    setPreserveSubtitleSegments(true)
     file.text().then(text => {
       const tokens = parseSRT(text)
       setInternalTranscript({
@@ -88,12 +91,24 @@ export default function MediaEditor({
     setSubtitleFile(file)
     file.text().then(text => {
       try {
-        const data = JSON.parse(text) as TranscriptResult
-        setInternalTranscript({
-          id: data.id ?? `local-${file.name}-${Date.now()}`,
-          text: data.text ?? '',
-          tokens: data.tokens ?? [],
-        })
+        const data = JSON.parse(text)
+        if (isBilibiliSubtitle(data)) {
+          setPreserveSubtitleSegments(true)
+          const tokens = parseBilibiliSubtitle(data)
+          setInternalTranscript({
+            id: `local-${file.name}-${Date.now()}`,
+            text: tokens.map(t => t.text).join(''),
+            tokens,
+          })
+        } else {
+          setPreserveSubtitleSegments(false)
+          const result = data as TranscriptResult
+          setInternalTranscript({
+            id: result.id ?? `local-${file.name}-${Date.now()}`,
+            text: result.text ?? '',
+            tokens: result.tokens ?? [],
+          })
+        }
       } catch {
         // invalid JSON
       }
@@ -177,7 +192,7 @@ export default function MediaEditor({
     storage: typeof window !== 'undefined' ? localStorage : undefined,
   })
 
-  const isLocalSrt = !externalTranscript && !!internalTranscript && !subtitleFile?.name.endsWith('.json')
+  const isLocalSrt = !externalTranscript && !!internalTranscript && preserveSubtitleSegments
 
   const {
     tokens,
