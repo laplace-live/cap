@@ -9,7 +9,7 @@ import { detectShazam } from '@/lib/shazam'
 
 import { useSettings } from '@/hooks/useSettings'
 
-const DETECT_BATCH_CONCURRENCY = 2
+const DETECT_BATCH_CONCURRENCY = 5
 
 type UseBatchDetectOptions = {
   clips: Clip[]

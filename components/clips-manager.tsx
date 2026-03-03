@@ -1,15 +1,16 @@
 'use client'
 
 import {
+  IconBrandNeteaseMusic,
+  IconBrandShazam,
   IconDownload,
   IconMusic,
   IconPlayerStopFilled,
   IconPlus,
   IconSettings,
   IconSparkles,
-  IconX,
 } from '@tabler/icons-react'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Virtuoso } from 'react-virtuoso'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
@@ -22,8 +23,19 @@ import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
 import { useSettings } from '@/hooks/useSettings'
 
+import { BatchProgressFooter } from '@/components/batch-progress-footer'
 import { ClipRow } from '@/components/clip-row'
 import { ClipsSettings } from '@/components/clips-settings'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -33,7 +45,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown'
 import Loading from '@/components/ui/loading'
-import { Progress } from '@/components/ui/progress'
 import { Tooltip } from '@/components/ui/tooltip'
 
 type ClipsManagerProps = {
@@ -167,6 +178,46 @@ export function ClipsManager({
   const hasLlm = useSettings(s => !!s.aiChatterLlmApiKey)
   const hasSubtitles = tokens.length > 0
 
+  type PendingBatchAction = { type: 'ai'; action: 'title' | 'song' } | { type: 'detect'; action: 'shazam' | 'ncm' }
+
+  const [pendingBatch, setPendingBatch] = useState<PendingBatchAction | null>(null)
+
+  const batchActionLabels: Record<string, { title: string; description: string; privacy: string }> = {
+    'ai:title': {
+      title: 'Generate All Titles',
+      description: `This will generate AI titles for ${clips.length} clips. Existing clip names will be overwritten.`,
+      privacy: 'Subtitle text from each clip will be sent to your configured LLM provider.',
+    },
+    'ai:song': {
+      title: 'Detect All Songs with AI',
+      description: `This will detect songs from subtitles for ${clips.length} clips. Existing clip names will be overwritten.`,
+      privacy: 'Subtitle text from each clip will be sent as lyrics to your configured LLM provider.',
+    },
+    'detect:shazam': {
+      title: 'Detect All with Shazam',
+      description: `This will run Shazam detection on ${clips.length} clips. Existing clip names will be overwritten.`,
+      privacy: 'Audio samples from each clip will be sent to the Shazam recognition service.',
+    },
+    'detect:ncm': {
+      title: 'Detect All with Netease Music',
+      description: `This will run Netease Music detection on ${clips.length} clips. Existing clip names will be overwritten.`,
+      privacy:
+        'Audio fingerprints for each clip will be generated locally and the fingerprints will be sent to the Netease Music recognition service.',
+    },
+  }
+
+  const pendingLabel = pendingBatch ? batchActionLabels[`${pendingBatch.type}:${pendingBatch.action}`] : null
+
+  const handleConfirmBatch = useCallback(() => {
+    if (!pendingBatch) return
+    if (pendingBatch.type === 'ai') {
+      runBatchAi(pendingBatch.action)
+    } else {
+      runBatchDetect(pendingBatch.action)
+    }
+    setPendingBatch(null)
+  }, [pendingBatch, runBatchAi, runBatchDetect])
+
   const addClip = useCallback(() => {
     if (!sourceKey) return
     const currentTime = audioElRef.current?.currentTime ?? 0
@@ -280,22 +331,34 @@ export function ClipsManager({
               </DropdownMenuTrigger>
             </Tooltip>
             <DropdownMenuContent align='end'>
-              <DropdownMenuItem disabled={!hasSubtitles || !hasLlm} onClick={() => runBatchAi('title')}>
+              <DropdownMenuItem
+                disabled={!hasSubtitles || !hasLlm}
+                onClick={() => setPendingBatch({ type: 'ai', action: 'title' })}
+              >
                 <IconSparkles />
-                {hasLlm ? 'Generate All Titles' : 'Generate All Titles (API Key Required)'}
+                {hasLlm ? 'Generate All Titles…' : 'Generate All Titles… (API Key Required)'}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!hasSubtitles || !hasLlm} onClick={() => runBatchAi('song')}>
+              <DropdownMenuItem
+                disabled={!hasSubtitles || !hasLlm}
+                onClick={() => setPendingBatch({ type: 'ai', action: 'song' })}
+              >
                 <IconMusic />
-                {hasLlm ? 'Detect All Songs' : 'Detect All Songs (API Key Required)'}
+                {hasLlm ? 'Detect All Songs with AI…' : 'Detect All Songs with AI… (API Key Required)'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!isLocalSource} onClick={() => runBatchDetect('shazam')}>
-                <IconMusic />
-                {isLocalSource ? 'Detect All with Shazam' : 'Detect All with Shazam (Local Media Only)'}
+              <DropdownMenuItem
+                disabled={!isLocalSource}
+                onClick={() => setPendingBatch({ type: 'detect', action: 'shazam' })}
+              >
+                <IconBrandShazam />
+                {isLocalSource ? 'Detect All with Shazam…' : 'Detect All with Shazam… (Local Media Only)'}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!isLocalSource} onClick={() => runBatchDetect('ncm')}>
-                <IconMusic />
-                {isLocalSource ? 'Detect All with Netease Music' : 'Detect All with Netease Music (Local Media Only)'}
+              <DropdownMenuItem
+                disabled={!isLocalSource}
+                onClick={() => setPendingBatch({ type: 'detect', action: 'ncm' })}
+              >
+                <IconBrandNeteaseMusic />
+                {isLocalSource ? 'Detect All with Netease Music…' : 'Detect All with Netease Music… (Local Media Only)'}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -368,58 +431,55 @@ export function ClipsManager({
       </div>
 
       {batchAiProgress && (
-        <div className='shrink-0 space-y-1 border-fg/10 border-t p-3 pt-2'>
-          <div className='flex items-center justify-between'>
-            <p className='text-fg/60 text-xs'>
-              AI processing {batchAiProgress.done} of {batchAiProgress.total} clips…
-            </p>
-            <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelBatchAi}>
-              <IconX className='size-3' />
-              Cancel
-            </Button>
-          </div>
-          <Progress className='h-2' value={Math.round((batchAiProgress.done / batchAiProgress.total) * 100)} />
-        </div>
+        <BatchProgressFooter
+          label={`AI processing ${batchAiProgress.done} of ${batchAiProgress.total} clips…`}
+          value={Math.round((batchAiProgress.done / batchAiProgress.total) * 100)}
+          onCancel={handleCancelBatchAi}
+        />
       )}
 
       {batchDetectProgress && (
-        <div className='shrink-0 space-y-1 border-fg/10 border-t p-3 pt-2'>
-          <div className='flex items-center justify-between'>
-            <p className='text-fg/60 text-xs'>
-              {batchDetectAction === 'shazam' ? 'Shazam' : 'Netease Music'} detecting {batchDetectProgress.done} of{' '}
-              {batchDetectProgress.total} clips…
-            </p>
-            <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelBatchDetect}>
-              <IconX className='size-3' />
-              Cancel
-            </Button>
-          </div>
-          <Progress className='h-2' value={Math.round((batchDetectProgress.done / batchDetectProgress.total) * 100)} />
-        </div>
+        <BatchProgressFooter
+          label={`${batchDetectAction === 'shazam' ? 'Shazam' : 'Netease Music'} detecting ${batchDetectProgress.done} of ${batchDetectProgress.total} clips…`}
+          value={Math.round((batchDetectProgress.done / batchDetectProgress.total) * 100)}
+          onCancel={handleCancelBatchDetect}
+        />
       )}
 
       {(exportState || exportError) && (
-        <div className='shrink-0 space-y-2 border-fg/10 border-t p-3 pt-2'>
-          {exportError && <p className='text-red-500 text-xs'>{exportError}</p>}
-
-          {exportState && (
-            <div className='space-y-1'>
-              <div className='flex items-center justify-between'>
-                <p className='text-fg/60 text-xs'>
-                  Exporting clip {exportState.clipIdx + 1} of {exportState.total}…
-                </p>
-                <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelExport}>
-                  Cancel
-                </Button>
-              </div>
-              <Progress
-                className='h-2'
-                value={Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)}
-              />
-            </div>
-          )}
-        </div>
+        <BatchProgressFooter
+          label={exportState ? `Exporting clip ${exportState.clipIdx + 1} of ${exportState.total}…` : undefined}
+          value={
+            exportState
+              ? Math.round(((exportState.clipIdx + exportState.clipProgress) / exportState.total) * 100)
+              : undefined
+          }
+          onCancel={exportState ? handleCancelExport : undefined}
+          error={exportError}
+        />
       )}
+
+      <AlertDialog open={!!pendingBatch} onOpenChange={open => !open && setPendingBatch(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingLabel?.title}</AlertDialogTitle>
+            <AlertDialogDescription className='space-y-3'>
+              <p>{pendingLabel?.description}</p>
+              <p>{pendingLabel?.privacy}</p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant='outline'>Cancel</Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button variant='solid' onClick={handleConfirmBatch}>
+                Continue
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -7,6 +7,8 @@
  */
 
 import {
+  IconBrandNeteaseMusic,
+  IconBrandShazam,
   IconDownload,
   IconMusic,
   IconPlayerPlayFilled,
@@ -31,7 +33,13 @@ import { formatTimestamp, parseTimeInput } from '@/lib/time'
 import { useSettings } from '@/hooks/useSettings'
 
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown'
 import { Input } from '@/components/ui/input'
 import Loading from '@/components/ui/loading'
 import { Timestamp } from '@/components/ui/timestamp'
@@ -267,12 +275,13 @@ export function ClipRow({
               <IconMusic />
               {hasLlm ? 'Detect Song from Subtitles' : 'Detect Song (API Key Required)'}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!isLocalSource || clip.endSec <= clip.startSec} onClick={handleDetectShazam}>
-              <IconMusic />
+              <IconBrandShazam />
               {isLocalSource ? 'Detect with Shazam' : 'Detect with Shazam (Local Media Only)'}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!isLocalSource || clip.endSec <= clip.startSec} onClick={handleDetectNcm}>
-              <IconMusic />
+              <IconBrandNeteaseMusic />
               {isLocalSource ? 'Detect with Netease Music' : 'Detect with Netease Music (Local Media Only)'}
             </DropdownMenuItem>
           </DropdownMenuContent>
