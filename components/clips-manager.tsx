@@ -17,6 +17,7 @@ import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { useBatchAi } from '@/hooks/useBatchAi'
+import { useBatchDetect } from '@/hooks/useBatchDetect'
 import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
 import { useSettings } from '@/hooks/useSettings'
@@ -24,7 +25,13 @@ import { useSettings } from '@/hooks/useSettings'
 import { ClipRow } from '@/components/clip-row'
 import { ClipsSettings } from '@/components/clips-settings'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown'
 import Loading from '@/components/ui/loading'
 import { Progress } from '@/components/ui/progress'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -145,6 +152,18 @@ export function ClipsManager({
     cancel: handleCancelBatchAi,
   } = useBatchAi({ clips, tokens, updateClip: historyUpdate })
 
+  const {
+    processingIds: batchDetectProcessingIds,
+    progress: batchDetectProgress,
+    isRunning: isBatchDetectRunning,
+    runningAction: batchDetectAction,
+    run: runBatchDetect,
+    cancel: handleCancelBatchDetect,
+  } = useBatchDetect({ clips, clipSource, updateClip: historyUpdate })
+
+  const isAnyBatchRunning = isBatchAiRunning || isBatchDetectRunning
+  const isLocalSource = clipSource?.type === 'local'
+
   const hasLlm = useSettings(s => !!s.aiChatterLlmApiKey)
   const hasSubtitles = tokens.length > 0
 
@@ -241,7 +260,7 @@ export function ClipsManager({
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-1 border-fg/10 border-b p-3'>
         <span className='font-medium text-sm'>Clips</span>
-        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting || isBatchAiRunning}>
+        <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting || isAnyBatchRunning}>
           <IconPlus />
           Add
         </Button>
@@ -254,9 +273,9 @@ export function ClipsManager({
                   variant='ghost'
                   size='icon-sm'
                   aria-label='AI batch actions'
-                  disabled={isExporting || isBatchAiRunning}
+                  disabled={isExporting || isAnyBatchRunning}
                 >
-                  {isBatchAiRunning ? <Loading /> : <IconSparkles />}
+                  {isAnyBatchRunning ? <Loading /> : <IconSparkles />}
                 </Button>
               </DropdownMenuTrigger>
             </Tooltip>
@@ -268,6 +287,15 @@ export function ClipsManager({
               <DropdownMenuItem disabled={!hasSubtitles || !hasLlm} onClick={() => runBatchAi('song')}>
                 <IconMusic />
                 {hasLlm ? 'Detect All Songs' : 'Detect All Songs (API Key Required)'}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!isLocalSource} onClick={() => runBatchDetect('shazam')}>
+                <IconMusic />
+                {isLocalSource ? 'Detect All with Shazam' : 'Detect All with Shazam (Local Media Only)'}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!isLocalSource} onClick={() => runBatchDetect('ncm')}>
+                <IconMusic />
+                {isLocalSource ? 'Detect All with Netease Music' : 'Detect All with Netease Music (Local Media Only)'}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -324,7 +352,7 @@ export function ClipsManager({
                   isExporting={isExporting}
                   isActive={activeClipId === clip.id}
                   tokens={tokens}
-                  isBatchAiProcessing={batchAiProcessingIds.has(clip.id)}
+                  isBatchAiProcessing={batchAiProcessingIds.has(clip.id) || batchDetectProcessingIds.has(clip.id)}
                   onActivate={() => onActiveClipChange?.(clip.id)}
                   onUpdate={historyUpdate}
                   onRemove={removeClip}
@@ -351,6 +379,22 @@ export function ClipsManager({
             </Button>
           </div>
           <Progress className='h-2' value={Math.round((batchAiProgress.done / batchAiProgress.total) * 100)} />
+        </div>
+      )}
+
+      {batchDetectProgress && (
+        <div className='shrink-0 space-y-1 border-fg/10 border-t p-3 pt-2'>
+          <div className='flex items-center justify-between'>
+            <p className='text-fg/60 text-xs'>
+              {batchDetectAction === 'shazam' ? 'Shazam' : 'Netease Music'} detecting {batchDetectProgress.done} of{' '}
+              {batchDetectProgress.total} clips…
+            </p>
+            <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={handleCancelBatchDetect}>
+              <IconX className='size-3' />
+              Cancel
+            </Button>
+          </div>
+          <Progress className='h-2' value={Math.round((batchDetectProgress.done / batchDetectProgress.total) * 100)} />
         </div>
       )}
 
