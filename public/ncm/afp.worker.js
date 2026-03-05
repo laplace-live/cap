@@ -40,7 +40,7 @@ self.addEventListener("message", function (event) {
   for (var i = 0; i < _sandboxHandlers.length; i++) {
     try {
       _sandboxHandlers[i](fakeEvent);
-    } catch (_) {
+    } catch {
       // WASM module may still be initializing — swallow and let caller retry
     }
   }

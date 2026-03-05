@@ -29,8 +29,10 @@ export function LoginSyncTokenInput() {
   } = useSettings()
 
   const [debouncedTokenInput] = useDebouncedValue(tokenInput, 400)
-  const { dataFromLoginSyncDryrun, isLoginSyncDryrunLoading, isLoginSyncDryrunValidating, isLoginSyncDryrunError } =
-    useLoginSyncDryrun(debouncedTokenInput, '')
+  const { dataFromLoginSyncDryrun, isLoginSyncDryrunLoading, isLoginSyncDryrunError } = useLoginSyncDryrun(
+    debouncedTokenInput,
+    ''
+  )
 
   const {
     dataFromLoginSyncDryrun: activeTokenData,
