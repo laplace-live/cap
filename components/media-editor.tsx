@@ -88,6 +88,19 @@ export default function MediaEditor({
   const [clipsUrlDialogOpen, setClipsUrlDialogOpen] = useState(false)
   const [clipsUrlInput, setClipsUrlInput] = useState('')
 
+  const [demoPromptOpen, setDemoPromptOpen] = useState(
+    () =>
+      !audioUrl &&
+      !localMediaUrl &&
+      !localMediaFile &&
+      typeof window !== 'undefined' &&
+      !localStorage.getItem('laplace-cap-demo-dismissed')
+  )
+  const dismissDemo = useCallback(() => {
+    localStorage.setItem('laplace-cap-demo-dismissed', '1')
+    setDemoPromptOpen(false)
+  }, [])
+
   const {
     transcript: internalTranscript,
     sourceName: subtitleSourceName,
@@ -482,6 +495,32 @@ export default function MediaEditor({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={demoPromptOpen} onOpenChange={open => !open && dismissDemo()}>
+        <DialogContent className='sm:max-w-md' showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Welcome to LAPLACE Cap Media Editor</DialogTitle>
+            <DialogDescription>
+              Want to explore the editor with a sample project? This will load a demo video, subtitles, and clip
+              markers. You can always reload the demo later from File &gt; Load Demo Project.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant='ghost' onClick={dismissDemo}>
+              Skip
+            </Button>
+            <Button
+              variant='solid'
+              onClick={() => {
+                dismissDemo()
+                loadDemoProject()
+              }}
+            >
+              Load Demo Project
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
