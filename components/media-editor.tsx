@@ -519,7 +519,7 @@ export default function MediaEditor({
       </Dialog>
 
       {/* Header */}
-      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4'>
+      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-3'>
         <h1 className='font-logo font-semibold text-xl tracking-tight'>LAPLACE Cap</h1>
         <Menubar className='border-none'>
           <MenubarMenu>
