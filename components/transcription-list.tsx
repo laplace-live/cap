@@ -193,6 +193,14 @@ export default function TranscriptionList() {
                 </Button>
               )}
 
+              {t.status === 'completed' && t.audio_url && (
+                <Button variant='ghost' size='icon-sm' asChild title='Download media'>
+                  <a href={t.audio_url} download={t.filename} target='_blank' rel='noopener noreferrer'>
+                    <IconPlayerPlay />
+                  </a>
+                </Button>
+              )}
+
               <Button
                 variant='ghost'
                 tint='red'
