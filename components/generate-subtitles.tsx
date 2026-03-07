@@ -172,13 +172,21 @@ export default function GenerateSubtitles() {
       {step === 'idle' && (
         <div className='space-y-4'>
           <div className='flex'>
-            <SegmentedControl value={inputMode} onValueChange={v => setInputMode(v as InputMode)}>
+            <SegmentedControl
+              value={inputMode}
+              onValueChange={v => {
+                const mode = v as InputMode
+                if (mode === 'url') setFile(null)
+                else setMediaUrl('')
+                setInputMode(mode)
+              }}
+            >
               <SegmentedControlItem value='file'>
-                <IconUpload className='size-3.5' />
+                <IconUpload />
                 File Upload
               </SegmentedControlItem>
               <SegmentedControlItem value='url'>
-                <IconLink className='size-3.5' />
+                <IconLink />
                 URL
               </SegmentedControlItem>
             </SegmentedControl>

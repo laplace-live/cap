@@ -17,9 +17,9 @@ const toggleVariants = cva(
       },
       // Should match Button
       size: {
-        sm: 'h-6 rounded-sm px-2 text-xs',
-        default: 'h-8 rounded-md px-3 text-sm',
-        lg: 'h-10 rounded-md px-4 text-base',
+        sm: 'h-6 rounded-sm px-2 text-xs [&>svg]:size-3',
+        default: 'h-8 rounded-md px-3 text-sm [&>svg]:-mx-0.5 [&>svg]:size-4',
+        lg: 'h-10 rounded-md px-4 text-base [&>svg]:-mx-1 [&>svg]:size-5',
         'icon-sm': 'size-6 rounded-sm text-xs [&>svg]:size-4',
         icon: 'size-8 rounded-md text-sm [&>svg]:size-5',
         'icon-lg': 'size-10 rounded-md text-base [&>svg]:size-6',
