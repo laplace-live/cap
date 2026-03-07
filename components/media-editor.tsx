@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
 
-import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
+import { ACCEPTED_MEDIA_FORMATS, DEMO_CLIPS_URL, DEMO_MEDIA_URL, DEMO_SUBTITLE_URL } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
 
@@ -196,15 +196,9 @@ export default function MediaEditor({
   })
 
   const loadDemoProject = useCallback(() => {
-    loadUrl(
-      'https://cap-rsrc.laplace.cn/audio/cbb08b22-b6e7-4866-b9b1-0ecef1f60792/20251006-210526_%E5%90%83%E7%9A%84%E5%A4%AA%E9%A5%B1%E4%BA%86%EF%BC%88%E5%97%9D_fix.mp4'
-    )
-    handleSubtitleUrl(
-      'https://cap-rsrc.laplace.cn/subtitles/20260219-190259_%E5%94%B1%E4%BC%9A%E6%AD%8C%EF%BC%81%EF%BC%81_fix_transcript.json'
-    )
-    loadClipUrl(
-      'https://cap-rsrc.laplace.cn/clips/20260219-190259_%E5%94%B1%E4%BC%9A%E6%AD%8C%EF%BC%81%EF%BC%81_fix-proj%20(2).llc'
-    )
+    loadUrl(DEMO_MEDIA_URL)
+    handleSubtitleUrl(DEMO_SUBTITLE_URL)
+    loadClipUrl(DEMO_CLIPS_URL)
   }, [loadUrl, handleSubtitleUrl, loadClipUrl])
 
   const handleDroppedFiles = useCallback(
