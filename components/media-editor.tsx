@@ -99,52 +99,6 @@ export default function MediaEditor({
     localMediaUrl
   )
 
-  const handleDroppedFiles = useCallback(
-    (files: File[]) => {
-      const mediaFiles: File[] = []
-      const subtitleFiles: File[] = []
-
-      for (const f of files) {
-        const type = f.type.toLowerCase()
-        const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
-        if (
-          type.startsWith('video/') ||
-          type.startsWith('audio/') ||
-          ['mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'flac', 'ogg', 'm4a', 'm4v'].includes(ext)
-        ) {
-          mediaFiles.push(f)
-        } else if (ext === 'srt' || ext === 'json') {
-          subtitleFiles.push(f)
-        }
-      }
-
-      const mediaFile = mediaFiles[0]
-      if (mediaFile) {
-        loadFile(mediaFile)
-      }
-
-      if (!externalTranscript && subtitleFiles.length > 0) {
-        let transcriptFile: File | undefined
-
-        if (mediaFile) {
-          const base = mediaFile.name.replace(/\.[^.]+$/, '')
-          transcriptFile = subtitleFiles.find(
-            f => f.name === `${base}_transcript.srt` || f.name === `${base}_transcript.json`
-          )
-        }
-
-        if (!transcriptFile) {
-          transcriptFile = subtitleFiles[0]
-        }
-
-        if (transcriptFile) {
-          handleSubtitleFile(transcriptFile)
-        }
-      }
-    },
-    [loadFile, handleSubtitleFile, externalTranscript]
-  )
-
   const transcript = externalTranscript ?? internalTranscript
   const filename = externalFilename ?? overrideFile?.name ?? localMediaFile?.name ?? 'Untitled'
   const baseName = filename.replace(/\.[^.]+$/, '')
@@ -219,11 +173,65 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  const clipsLoader = useClipSource({
+  const { loadFile: loadClipFile } = useClipSource({
     sourceKey,
     existingClips: clips,
     onImported: setActiveClipId,
   })
+
+  const handleDroppedFiles = useCallback(
+    (files: File[]) => {
+      const mediaFiles: File[] = []
+      const subtitleFiles: File[] = []
+      const clipProjectFiles: File[] = []
+
+      for (const f of files) {
+        const type = f.type.toLowerCase()
+        const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
+        if (
+          type.startsWith('video/') ||
+          type.startsWith('audio/') ||
+          ['mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'flac', 'ogg', 'm4a', 'm4v'].includes(ext)
+        ) {
+          mediaFiles.push(f)
+        } else if (ext === 'llc') {
+          clipProjectFiles.push(f)
+        } else if (ext === 'srt' || ext === 'json') {
+          subtitleFiles.push(f)
+        }
+      }
+
+      const mediaFile = mediaFiles[0]
+      if (mediaFile) {
+        loadFile(mediaFile)
+      }
+
+      if (!externalTranscript && subtitleFiles.length > 0) {
+        let transcriptFile: File | undefined
+
+        if (mediaFile) {
+          const base = mediaFile.name.replace(/\.[^.]+$/, '')
+          transcriptFile = subtitleFiles.find(
+            f => f.name === `${base}_transcript.srt` || f.name === `${base}_transcript.json`
+          )
+        }
+
+        if (!transcriptFile) {
+          transcriptFile = subtitleFiles[0]
+        }
+
+        if (transcriptFile) {
+          handleSubtitleFile(transcriptFile)
+        }
+      }
+
+      const clipProjectFile = clipProjectFiles[0]
+      if (clipProjectFile) {
+        loadClipFile(clipProjectFile)
+      }
+    },
+    [loadFile, handleSubtitleFile, externalTranscript, loadClipFile]
+  )
 
   useHotkeys('c', () => addClipRef.current?.(), { enabled: open })
   useHotkeys('s', () => sliceClipRef.current?.(), { enabled: open && !!activeClipId })
@@ -304,7 +312,7 @@ export default function MediaEditor({
     <DropOverlay
       className='fixed inset-0 z-50 flex flex-col bg-bg'
       onFileDrop={handleDroppedFiles}
-      description='Video, audio, SRT subtitles, or JSON transcripts'
+      description='Video, audio, SRT subtitles, JSON transcripts, or LosslessCut projects'
     >
       {/* Hidden file inputs for menubar actions */}
       <input
@@ -336,7 +344,7 @@ export default function MediaEditor({
         className='hidden'
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) clipsLoader.loadFile(f)
+          if (f) loadClipFile(f)
           e.target.value = ''
         }}
       />
@@ -494,14 +502,14 @@ export default function MediaEditor({
                 Load Local Clips…
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled={clips.length === 0} onClick={() => exportClipsProjectRef.current?.()}>
-                Export as LosslessCut Project
-              </MenubarItem>
               <MenubarItem
                 disabled={isExportingClips || !clipSource || clips.length === 0}
                 onClick={() => exportAllClipsRef.current?.()}
               >
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
+              </MenubarItem>
+              <MenubarItem disabled={clips.length === 0} onClick={() => exportClipsProjectRef.current?.()}>
+                Export as LosslessCut Project
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => setClipsSettingsOpen(true)}>Clips Settings…</MenubarItem>
