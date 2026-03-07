@@ -58,7 +58,7 @@ type ClipsManagerProps = {
   audioEl: HTMLMediaElement | null
   /** Total duration of the loaded media in seconds. */
   totalDurationSec: number
-  /** Original filename of the media (used in LosslessCut project export). */
+  /** Original filename of the media (used in clips project export). */
   mediaFileName: string
   /** Filename without extension, used as a prefix for exported clip filenames. */
   baseName: string
@@ -66,8 +66,8 @@ type ClipsManagerProps = {
   tokens: TranscriptToken[]
   /** Ref that the parent can call to trigger "Export All Clips". */
   exportRef?: RefObject<(() => void) | null>
-  /** Ref that the parent can call to trigger "Export LosslessCut Project". */
-  exportLosslessCutRef?: RefObject<(() => void) | null>
+  /** Ref that the parent can call to trigger "Export Clips Project". */
+  exportClipsProjectRef?: RefObject<(() => void) | null>
   /** Callback fired when the export-all operation starts or finishes. */
   onExportingChange?: (exporting: boolean) => void
   /** The currently active (selected) clip ID. */
@@ -106,7 +106,7 @@ export function ClipsManager({
   baseName,
   tokens,
   exportRef,
-  exportLosslessCutRef,
+  exportClipsProjectRef,
   onExportingChange,
   activeClipId,
   onActiveClipChange,
@@ -144,7 +144,7 @@ export function ClipsManager({
     handleExportAll,
     handleExportSingle,
     handleCancelExport,
-    handleExportLosslessCut,
+    handleExportClipsProject,
   } = useClipExport({
     clipSource,
     clips,
@@ -275,7 +275,7 @@ export function ClipsManager({
 
   useEffect(() => {
     if (exportRef) exportRef.current = handleExportAll
-    if (exportLosslessCutRef) exportLosslessCutRef.current = handleExportLosslessCut
+    if (exportClipsProjectRef) exportClipsProjectRef.current = handleExportClipsProject
     if (addClipRef) addClipRef.current = addClip
     if (sliceClipRef) sliceClipRef.current = sliceClip
     if (updateClipRef) updateClipRef.current = historyUpdate
@@ -283,7 +283,7 @@ export function ClipsManager({
     if (redoRef) redoRef.current = historyRedo
     return () => {
       if (exportRef) exportRef.current = null
-      if (exportLosslessCutRef) exportLosslessCutRef.current = null
+      if (exportClipsProjectRef) exportClipsProjectRef.current = null
       if (addClipRef) addClipRef.current = null
       if (sliceClipRef) sliceClipRef.current = null
       if (updateClipRef) updateClipRef.current = null
@@ -293,8 +293,8 @@ export function ClipsManager({
   }, [
     exportRef,
     handleExportAll,
-    exportLosslessCutRef,
-    handleExportLosslessCut,
+    exportClipsProjectRef,
+    handleExportClipsProject,
     addClipRef,
     addClip,
     sliceClipRef,

@@ -1,7 +1,7 @@
 /**
  * Manages the full clip export lifecycle: batch streaming export via the
  * File System Access API (Chrome/Edge), in-memory fallback for unsupported
- * browsers, LosslessCut project export, progress tracking, and cancellation.
+ * browsers, clips project export (LosslessCut-compatible), progress tracking, and cancellation.
  *
  * @module useClipExport
  */
@@ -347,9 +347,9 @@ export function useClipExport(opts: {
 
   const handleExportSingle = useCallback((clip: Clip, index: number) => exportClips([{ clip, index }]), [exportClips])
 
-  const handleExportLosslessCut = useCallback(() => {
+  const handleExportClipsProject = useCallback(() => {
     if (clips.length === 0) return
-    const llcProject = {
+    const clipsProject = {
       version: 1,
       mediaFileName,
       cutSegments: clips
@@ -360,7 +360,7 @@ export function useClipExport(opts: {
           name: c.name,
         })),
     }
-    downloadBlob(JSON.stringify(llcProject, null, 2), `${baseName}-proj.llc`, 'application/json')
+    downloadBlob(JSON.stringify(clipsProject, null, 2), `${baseName}-proj.llc`, 'application/json')
   }, [clips, mediaFileName, baseName])
 
   return {
@@ -370,6 +370,6 @@ export function useClipExport(opts: {
     handleExportAll,
     handleExportSingle,
     handleCancelExport,
-    handleExportLosslessCut,
+    handleExportClipsProject,
   }
 }

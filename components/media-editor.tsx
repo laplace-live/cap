@@ -77,7 +77,7 @@ export default function MediaEditor({
 }: MediaEditorProps) {
   const mediaInputRef = useRef<HTMLInputElement>(null)
   const subtitleInputRef = useRef<HTMLInputElement>(null)
-  const llcInputRef = useRef<HTMLInputElement>(null)
+  const clipsFileInputRef = useRef<HTMLInputElement>(null)
 
   const [urlDialogOpen, setUrlDialogOpen] = useState(false)
   const [urlInput, setUrlInput] = useState('')
@@ -208,7 +208,7 @@ export default function MediaEditor({
     []
   )
   const exportAllClipsRef = useRef<(() => void) | null>(null)
-  const exportLosslessCutRef = useRef<(() => void) | null>(null)
+  const exportClipsProjectRef = useRef<(() => void) | null>(null)
   const [isExportingClips, setIsExportingClips] = useState(false)
   const [clipsSettingsOpen, setClipsSettingsOpen] = useState(false)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
@@ -218,7 +218,7 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  const handleImportLosslessCut = useCallback(
+  const handleImportClips = useCallback(
     (file: File) => {
       if (!sourceKey) return
       file.text().then(text => {
@@ -226,7 +226,7 @@ export default function MediaEditor({
           const project = JSON5.parse(text)
           const segments = project.cutSegments
           if (!Array.isArray(segments)) {
-            toast.error('Invalid LosslessCut project: no cutSegments found')
+            toast.error('Invalid clips file: no cutSegments found')
             return
           }
 
@@ -258,7 +258,7 @@ export default function MediaEditor({
             toast.info('No new clips to import (all segments already exist)')
           }
         } catch {
-          toast.error('Failed to parse LosslessCut project file')
+          toast.error('Failed to parse clips file')
         }
       })
     },
@@ -370,13 +370,13 @@ export default function MediaEditor({
         }}
       />
       <input
-        ref={llcInputRef}
+        ref={clipsFileInputRef}
         type='file'
         accept='.llc,application/json'
         className='hidden'
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) handleImportLosslessCut(f)
+          if (f) handleImportClips(f)
           e.target.value = ''
         }}
       />
@@ -530,18 +530,18 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>Clips</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem disabled={!sourceKey} onClick={() => clipsFileInputRef.current?.click()}>
+                Load Local Clips…
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem disabled={clips.length === 0} onClick={() => exportClipsProjectRef.current?.()}>
+                Export as LosslessCut Project
+              </MenubarItem>
               <MenubarItem
                 disabled={isExportingClips || !clipSource || clips.length === 0}
                 onClick={() => exportAllClipsRef.current?.()}
               >
                 Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem disabled={!sourceKey} onClick={() => llcInputRef.current?.click()}>
-                Import LosslessCut Project…
-              </MenubarItem>
-              <MenubarItem disabled={clips.length === 0} onClick={() => exportLosslessCutRef.current?.()}>
-                Export as LosslessCut Project
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => setClipsSettingsOpen(true)}>Clips Settings…</MenubarItem>
@@ -703,7 +703,7 @@ export default function MediaEditor({
             baseName={baseName}
             tokens={tokens}
             exportRef={exportAllClipsRef}
-            exportLosslessCutRef={exportLosslessCutRef}
+            exportClipsProjectRef={exportClipsProjectRef}
             onExportingChange={setIsExportingClips}
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}

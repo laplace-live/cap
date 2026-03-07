@@ -42,7 +42,7 @@ const FEATURES = [
   {
     icon: IconDownload,
     title: 'Clip Export',
-    desc: 'Batch export clips to files in browser, plus LosslessCut project support',
+    desc: 'Batch export clips to files in browser, with LosslessCut compatibility',
   },
 ] as const
 
