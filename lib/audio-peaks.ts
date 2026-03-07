@@ -219,7 +219,7 @@ export async function computeStreamingPeaks(
 
 // Remote URL download limit — prevents fetching multi-GB video files
 // just for waveform rendering. Local blob URLs bypass this check.
-const FALLBACK_MAX_FETCH_BYTES = 200 * 1024 * 1024
+const FALLBACK_MAX_FETCH_BYTES = 512 * 1024 * 1024
 
 /**
  * Fallback peak computation for non-MP4 files or remote URLs without
