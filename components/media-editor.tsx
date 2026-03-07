@@ -182,6 +182,18 @@ export default function MediaEditor({
     onImported: setActiveClipId,
   })
 
+  const loadDemoProject = useCallback(() => {
+    loadUrl(
+      'https://cap-rsrc.laplace.cn/audio/cbb08b22-b6e7-4866-b9b1-0ecef1f60792/20251006-210526_%E5%90%83%E7%9A%84%E5%A4%AA%E9%A5%B1%E4%BA%86%EF%BC%88%E5%97%9D_fix.mp4'
+    )
+    handleSubtitleUrl(
+      'https://cap-rsrc.laplace.cn/subtitles/20260219-190259_%E5%94%B1%E4%BC%9A%E6%AD%8C%EF%BC%81%EF%BC%81_fix_transcript.json'
+    )
+    loadClipUrl(
+      'https://cap-rsrc.laplace.cn/clips/20260219-190259_%E5%94%B1%E4%BC%9A%E6%AD%8C%EF%BC%81%EF%BC%81_fix-proj%20(2).llc'
+    )
+  }, [loadUrl, handleSubtitleUrl, loadClipUrl])
+
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
       const mediaFiles: File[] = []
@@ -489,12 +501,11 @@ export default function MediaEditor({
                   </a>
                 </MenubarItem>
               )}
-              {hasOverride && (
-                <>
-                  <MenubarSeparator />
-                  <MenubarItem onClick={clearFile}>Unload Media</MenubarItem>
-                </>
-              )}
+              <MenubarItem onClick={clearFile} disabled={!hasOverride}>
+                Unload Media
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onClick={loadDemoProject}>Load Demo Project</MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => onOpenChange(false)}>Close Editor</MenubarItem>
             </MenubarContent>
@@ -522,15 +533,14 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarItem onClick={() => subtitleInputRef.current?.click()}>Load Local Subtitle…</MenubarItem>
               <MenubarItem onClick={() => setSubtitleUrlDialogOpen(true)}>Load Subtitle from URL…</MenubarItem>
-              {internalTranscript && (
-                <MenubarItem
-                  onClick={() => {
-                    clearSubtitle()
-                  }}
-                >
-                  Unload Subtitles
-                </MenubarItem>
-              )}
+              <MenubarItem
+                onClick={() => {
+                  clearSubtitle()
+                }}
+                disabled={!internalTranscript}
+              >
+                Unload Subtitles
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadSRT}>
                 Export SRT

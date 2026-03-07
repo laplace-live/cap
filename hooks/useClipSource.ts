@@ -1,7 +1,7 @@
 'use client'
 
 import JSON5 from 'json5'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { type Clip, db } from '@/lib/db'
@@ -53,9 +53,10 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
     [sourceKey, existingClips, onImported]
   )
 
-  const loadFile = useCallback(
+  const pendingRef = useRef<{ type: 'file'; file: File } | { type: 'url'; url: string } | null>(null)
+
+  const doLoadFile = useCallback(
     (file: File) => {
-      if (!sourceKey) return
       file.text().then(text => {
         try {
           const segments = parseClipSegments(text)
@@ -69,12 +70,11 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
         }
       })
     },
-    [sourceKey, importParsed]
+    [importParsed]
   )
 
-  const loadUrl = useCallback(
+  const doLoadUrl = useCallback(
     (url: string) => {
-      if (!sourceKey) return
       fetch(url)
         .then(res => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -92,7 +92,37 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
           toast.error(`Failed to fetch clips file: ${err.message}`)
         })
     },
-    [sourceKey, importParsed]
+    [importParsed]
+  )
+
+  useEffect(() => {
+    if (!sourceKey || !pendingRef.current) return
+    const pending = pendingRef.current
+    pendingRef.current = null
+    if (pending.type === 'file') doLoadFile(pending.file)
+    else doLoadUrl(pending.url)
+  }, [sourceKey, doLoadFile, doLoadUrl])
+
+  const loadFile = useCallback(
+    (file: File) => {
+      if (!sourceKey) {
+        pendingRef.current = { type: 'file', file }
+        return
+      }
+      doLoadFile(file)
+    },
+    [sourceKey, doLoadFile]
+  )
+
+  const loadUrl = useCallback(
+    (url: string) => {
+      if (!sourceKey) {
+        pendingRef.current = { type: 'url', url }
+        return
+      }
+      doLoadUrl(url)
+    },
+    [sourceKey, doLoadUrl]
   )
 
   return { loadFile, loadUrl }
