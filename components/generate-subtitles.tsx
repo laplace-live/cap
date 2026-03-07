@@ -1,6 +1,6 @@
 'use client'
 
-import { IconDownload, IconEye, IconX } from '@tabler/icons-react'
+import { IconDownload, IconEye, IconLink, IconUpload, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
@@ -19,10 +19,24 @@ import TranscriptionList from '@/components/transcription-list'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 
 import Loading from './ui/loading'
+
+type InputMode = 'file' | 'url'
+
+function filenameFromUrl(url: string): string {
+  try {
+    const pathname = new URL(url).pathname
+    const last = pathname.split('/').filter(Boolean).pop()
+    return last ? decodeURIComponent(last) : 'transcript'
+  } catch {
+    return 'transcript'
+  }
+}
 
 export default function GenerateSubtitles() {
   const {
@@ -44,7 +58,8 @@ export default function GenerateSubtitles() {
     subtitleContextText,
     setSubtitleContextText,
   } = useSettings()
-  const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, cancel, reset } = useAsyncTranscription()
+  const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, startFromUrl, cancel, reset } =
+    useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
 
   useEffect(() => {
@@ -58,8 +73,10 @@ export default function GenerateSubtitles() {
   }, [jobCreatedCount, mutateList])
 
   const s3Ready = useSettings(isS3Configured)
+  const [inputMode, setInputMode] = useState<InputMode>('file')
   const [useExternalStorage, setUseExternalStorage] = useState(true)
   const [file, setFile] = useState<File | null>(null)
+  const [mediaUrl, setMediaUrl] = useState('')
   const [viewerOpen, setViewerOpen] = useState(false)
 
   const localMediaUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
@@ -71,25 +88,35 @@ export default function GenerateSubtitles() {
 
   const busy = step === 'uploading' || step === 'transcribing'
 
-  const handleGenerate = async () => {
-    if (!file) return
-    await start(file, {
-      enableSpeakerDiarization: speakerDiarization,
-      enableLanguageIdentification: languageId,
-      languageHints: subtitleLanguageHints,
-      useExternalStorage,
-      context: buildTranscriptionContext({
-        domain: subtitleContextDomain,
-        topic: subtitleContextTopic,
-        terms: subtitleContextTerms,
-        text: subtitleContextText,
-      }),
-    })
+  const contextOpts = {
+    enableSpeakerDiarization: speakerDiarization,
+    enableLanguageIdentification: languageId,
+    languageHints: subtitleLanguageHints,
+    context: buildTranscriptionContext({
+      domain: subtitleContextDomain,
+      topic: subtitleContextTopic,
+      terms: subtitleContextTerms,
+      text: subtitleContextText,
+    }),
   }
+
+  const handleGenerate = async () => {
+    if (inputMode === 'url') {
+      const trimmed = mediaUrl.trim()
+      if (!trimmed) return
+      await startFromUrl(trimmed, contextOpts)
+    } else {
+      if (!file) return
+      await start(file, { ...contextOpts, useExternalStorage })
+    }
+  }
+
+  const canGenerate = inputMode === 'url' ? !!mediaUrl.trim() && !!sonioxApiKey : !!file && !!sonioxApiKey
 
   const handleReset = () => {
     reset()
     setFile(null)
+    setMediaUrl('')
     setViewerOpen(false)
   }
 
@@ -143,23 +170,51 @@ export default function GenerateSubtitles() {
       )}
 
       {step === 'idle' && (
-        <FileDropZone
-          accept={ACCEPTED_AUDIO_FORMATS}
-          file={file}
-          onFileSelect={setFile}
-          description='Drop an audio file here, or click to browse'
-          hint='Supported: AAC, AIFF, FLAC, MP3, OGG, WAV, WebM, M4A, MP4'
-        />
+        <div className='space-y-4'>
+          <div className='flex'>
+            <SegmentedControl value={inputMode} onValueChange={v => setInputMode(v as InputMode)}>
+              <SegmentedControlItem value='file'>
+                <IconUpload className='size-3.5' />
+                File Upload
+              </SegmentedControlItem>
+              <SegmentedControlItem value='url'>
+                <IconLink className='size-3.5' />
+                URL
+              </SegmentedControlItem>
+            </SegmentedControl>
+          </div>
+
+          {inputMode === 'file' ? (
+            <FileDropZone
+              accept={ACCEPTED_AUDIO_FORMATS}
+              file={file}
+              onFileSelect={setFile}
+              description='Drop an audio file here, or click to browse'
+              hint='Supported: AAC, AIFF, FLAC, MP3, OGG, WAV, WebM, M4A, MP4'
+            />
+          ) : (
+            <Field orientation='vertical'>
+              <FieldLabel htmlFor='media-url'>Media URL</FieldLabel>
+              <Input
+                id='media-url'
+                type='url'
+                placeholder='https://example.com/audio.m4a'
+                value={mediaUrl}
+                onChange={e => setMediaUrl(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
       )}
 
       {/* Actions */}
       <div className='flex items-center gap-3'>
         {step === 'idle' && (
           <>
-            <Button variant='solid' tint='accent' onClick={handleGenerate} disabled={!file || !sonioxApiKey}>
+            <Button variant='solid' tint='accent' onClick={handleGenerate} disabled={!canGenerate}>
               Generate Subtitles
             </Button>
-            {s3Ready && (
+            {inputMode === 'file' && s3Ready && (
               <span className='flex items-center gap-1.5'>
                 <Switch
                   id='use-external-storage'
@@ -196,7 +251,10 @@ export default function GenerateSubtitles() {
             <Button
               variant='outline'
               onClick={() => {
-                const baseName = file?.name?.replace(/\.[^.]+$/, '') ?? 'transcript'
+                const baseName = (file?.name ?? (mediaUrl ? filenameFromUrl(mediaUrl) : 'transcript')).replace(
+                  /\.[^.]+$/,
+                  ''
+                )
                 downloadBlob(JSON.stringify(transcript, null, 2), `${baseName}_transcript.json`, 'application/json')
               }}
             >
@@ -226,7 +284,7 @@ export default function GenerateSubtitles() {
       {transcript && (
         <MediaEditor
           transcript={transcript}
-          filename={file?.name ?? 'transcript'}
+          filename={file?.name ?? (mediaUrl ? filenameFromUrl(mediaUrl) : 'transcript')}
           audioUrl={audioUrl}
           localMediaUrl={localMediaUrl}
           localMediaFile={file}

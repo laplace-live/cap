@@ -449,6 +449,79 @@ export function useAsyncTranscription() {
     [transcribeFileAsync]
   )
 
+  const startFromUrl = useCallback(async (url: string, opts: Omit<StartOptions, 'useExternalStorage'> = {}) => {
+    const settings = useSettings.getState()
+    const { sonioxApiKey: apiKey, sonioxAsyncModel } = settings
+    if (!apiKey) {
+      setError('Please enter your Soniox API key first.')
+      setStep('error')
+      return
+    }
+
+    abortRef.current?.abort()
+    const ac = new AbortController()
+    abortRef.current = ac
+    const signal = ac.signal
+    const headers = authHeaders(apiKey)
+
+    try {
+      setStep('transcribing')
+      setError(null)
+      setTranscript(null)
+      setAudioUrl(url)
+      setChunkProgress(null)
+      setProgress('Creating transcription job…')
+
+      const transcriptionBody = {
+        model: sonioxAsyncModel || SONIOX_DEFAULT_ASYNC_MODEL,
+        audio_url: url,
+        enable_speaker_diarization: opts.enableSpeakerDiarization ?? false,
+        enable_language_identification: opts.enableLanguageIdentification ?? true,
+        ...(opts.languageHints?.length && { language_hints: opts.languageHints }),
+        ...(opts.context && { context: opts.context }),
+      }
+
+      const createRes = await fetch(`${API_BASE}/transcriptions`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(transcriptionBody),
+        signal,
+      })
+      await throwOnApiError(createRes, 'Failed to create transcription')
+      const job = await createRes.json()
+      transcriptionIdsRef.current.push(job.id)
+      setJobCreatedCount(c => c + 1)
+
+      setProgress('Transcribing audio…')
+      let status: string = job.status
+      while (status === 'queued' || status === 'processing') {
+        await new Promise(r => setTimeout(r, POLL_INTERVAL_MS))
+
+        const pollRes = await fetch(`${API_BASE}/transcriptions/${job.id}`, { headers, signal })
+        await throwOnApiError(pollRes, 'Failed to check transcription status')
+        const pollData = await pollRes.json()
+        status = pollData.status
+
+        if (status === 'error') throw new Error(pollData.error_message || 'Transcription failed')
+      }
+
+      const trRes = await fetch(`${API_BASE}/transcriptions/${job.id}/transcript`, { headers, signal })
+      await throwOnApiError(trRes, 'Failed to fetch transcript')
+      const result: TranscriptResult = await trRes.json()
+
+      setTranscript(result)
+      setStep('completed')
+      setProgress('')
+      setChunkProgress(null)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setStep('error')
+      setError(err instanceof Error ? err.message : 'An unknown error occurred')
+      setProgress('')
+      setChunkProgress(null)
+    }
+  }, [])
+
   const cancel = useCallback(() => {
     abortRef.current?.abort()
     cleanup()
@@ -470,7 +543,19 @@ export function useAsyncTranscription() {
     setChunkProgress(null)
   }, [])
 
-  return { step, error, transcript, audioUrl, progress, chunkProgress, jobCreatedCount, start, cancel, reset }
+  return {
+    step,
+    error,
+    transcript,
+    audioUrl,
+    progress,
+    chunkProgress,
+    jobCreatedCount,
+    start,
+    startFromUrl,
+    cancel,
+    reset,
+  }
 }
 
 function formatHours(seconds: number): string {
