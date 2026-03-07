@@ -2,7 +2,6 @@
 
 import { IconArrowDown, IconArrowUp, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import JSON5 from 'json5'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useDefaultLayout } from 'react-resizable-panels'
@@ -16,6 +15,7 @@ import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
 
+import { useClipSource } from '@/hooks/useClipSource'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
 import { useSettings } from '@/hooks/useSettings'
@@ -150,6 +150,7 @@ export default function MediaEditor({
   const baseName = filename.replace(/\.[^.]+$/, '')
 
   const player = useMediaPlayer()
+  const { handleRef } = player
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
   const setShowSpeakerPerChunk = useSettings(s => s.setTranscriptShowSpeakerPerChunk)
@@ -218,52 +219,11 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  const handleImportClips = useCallback(
-    (file: File) => {
-      if (!sourceKey) return
-      file.text().then(text => {
-        try {
-          const project = JSON5.parse(text)
-          const segments = project.cutSegments
-          if (!Array.isArray(segments)) {
-            toast.error('Invalid clips file: no cutSegments found')
-            return
-          }
-
-          const now = Date.now()
-          let addedCount = 0
-          const newClips: Clip[] = segments
-            .filter(
-              (s: { start?: unknown; end?: unknown }) =>
-                typeof s.start === 'number' && typeof s.end === 'number' && s.end > s.start
-            )
-            .filter(
-              (s: { start: number; end: number; name?: string }) =>
-                !clips.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
-            )
-            .map((s: { start: number; end: number; name?: string }) => ({
-              id: crypto.randomUUID(),
-              sourceKey,
-              name: s.name || `Clip ${clips.length + ++addedCount}`,
-              startSec: s.start,
-              endSec: s.end,
-              createdAt: now + addedCount,
-            }))
-
-          if (newClips.length > 0) {
-            db.clips.bulkAdd(newClips)
-            setActiveClipId(newClips[0].id)
-            toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
-          } else {
-            toast.info('No new clips to import (all segments already exist)')
-          }
-        } catch {
-          toast.error('Failed to parse clips file')
-        }
-      })
-    },
-    [sourceKey, clips]
-  )
+  const clipsLoader = useClipSource({
+    sourceKey,
+    existingClips: clips,
+    onImported: setActiveClipId,
+  })
 
   useHotkeys('c', () => addClipRef.current?.(), { enabled: open })
   useHotkeys('s', () => sliceClipRef.current?.(), { enabled: open && !!activeClipId })
@@ -376,7 +336,7 @@ export default function MediaEditor({
         className='hidden'
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) handleImportClips(f)
+          if (f) clipsLoader.loadFile(f)
           e.target.value = ''
         }}
       />
@@ -563,7 +523,7 @@ export default function MediaEditor({
             <>
               {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally */}
               <video
-                ref={player.handleRef}
+                ref={handleRef}
                 src={resolvedUrl}
                 preload='metadata'
                 playsInline
