@@ -18,6 +18,13 @@ export function useMediaSource(audioUrl?: string | null, localMediaUrl?: string 
     setOverrideFile(file)
   }, [])
 
+  const loadUrl = useCallback((url: string) => {
+    if (overrideUrlRef.current) URL.revokeObjectURL(overrideUrlRef.current)
+    overrideUrlRef.current = null
+    setOverrideUrl(url)
+    setOverrideFile(null)
+  }, [])
+
   const clearFile = useCallback(() => {
     if (overrideUrlRef.current) URL.revokeObjectURL(overrideUrlRef.current)
     overrideUrlRef.current = null
@@ -31,5 +38,5 @@ export function useMediaSource(audioUrl?: string | null, localMediaUrl?: string 
     }
   }, [])
 
-  return { resolvedUrl, hasOverride, overrideFile, loadFile, clearFile }
+  return { resolvedUrl, hasOverride, overrideFile, loadFile, loadUrl, clearFile }
 }

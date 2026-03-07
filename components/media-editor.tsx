@@ -29,6 +29,15 @@ import { MediaControls } from '@/components/media-controls'
 import { SegmentRow } from '@/components/transcript-segment'
 import { Button } from '@/components/ui/button'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -71,6 +80,9 @@ export default function MediaEditor({
   const srtInputRef = useRef<HTMLInputElement>(null)
   const transcriptJsonInputRef = useRef<HTMLInputElement>(null)
   const llcInputRef = useRef<HTMLInputElement>(null)
+
+  const [urlDialogOpen, setUrlDialogOpen] = useState(false)
+  const [urlInput, setUrlInput] = useState('')
 
   const [subtitleFile, setSubtitleFile] = useState<File | null>(null)
   const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
@@ -125,7 +137,10 @@ export default function MediaEditor({
     [handleSrtFile, handleJsonFile]
   )
 
-  const { resolvedUrl, hasOverride, overrideFile, loadFile, clearFile } = useMediaSource(audioUrl, localMediaUrl)
+  const { resolvedUrl, hasOverride, overrideFile, loadFile, loadUrl, clearFile } = useMediaSource(
+    audioUrl,
+    localMediaUrl
+  )
 
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
@@ -218,10 +233,11 @@ export default function MediaEditor({
 
   const clipSource = useMemo<ClipSource | null>(() => {
     if (overrideFile) return { type: 'local', file: overrideFile }
+    if (hasOverride && resolvedUrl) return { type: 'remote', url: resolvedUrl }
     if (localMediaFile) return { type: 'local', file: localMediaFile }
     if (audioUrl) return { type: 'remote', url: audioUrl }
     return null
-  }, [overrideFile, localMediaFile, audioUrl])
+  }, [overrideFile, hasOverride, resolvedUrl, localMediaFile, audioUrl])
 
   const sourceKey = useMemo(() => {
     if (!clipSource) return null
@@ -419,6 +435,45 @@ export default function MediaEditor({
         }}
       />
 
+      <Dialog
+        open={urlDialogOpen}
+        onOpenChange={open => {
+          setUrlDialogOpen(open)
+          if (!open) setUrlInput('')
+        }}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Load Media from URL</DialogTitle>
+            <DialogDescription>
+              The remote server must have proper CORS headers configured for playback to work.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={e => {
+              e.preventDefault()
+              if (urlInput.trim()) {
+                loadUrl(urlInput.trim())
+                setUrlDialogOpen(false)
+                setUrlInput('')
+              }
+            }}
+          >
+            <Input
+              placeholder='https://example.com/video.mp4'
+              value={urlInput}
+              onChange={e => setUrlInput(e.target.value)}
+              autoFocus
+            />
+            <DialogFooter className='mt-3'>
+              <Button type='submit' variant='solid' disabled={!urlInput.trim()}>
+                Load
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Header */}
       <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4'>
         <h1 className='font-logo font-semibold text-xl tracking-tight'>LAPLACE Cap</h1>
@@ -426,7 +481,8 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Media…</MenubarItem>
+              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Local Media…</MenubarItem>
+              <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Remote Media from URL…</MenubarItem>
               {audioUrl && (
                 <MenubarItem asChild>
                   <a href={audioUrl} download={filename} target='_blank'>
@@ -702,7 +758,7 @@ export default function MediaEditor({
         <span>
           Media:{' '}
           {hasOverride
-            ? (overrideFile?.name ?? 'Local file')
+            ? (overrideFile?.name ?? 'Remote URL')
             : localMediaUrl
               ? (localMediaFile?.name ?? 'Local file')
               : audioUrl
