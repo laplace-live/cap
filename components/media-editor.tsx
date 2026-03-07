@@ -18,8 +18,8 @@ import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
 import { parseSRT } from '@/lib/srt'
 
-import { useLocalMedia } from '@/hooks/useLocalMedia'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
+import { useMediaSource } from '@/hooks/useMediaSource'
 import { useSettings } from '@/hooks/useSettings'
 import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
@@ -125,10 +125,7 @@ export default function MediaEditor({
     [handleSrtFile, handleJsonFile]
   )
 
-  const { effectiveAudioUrl, hasManualMedia, manualMediaFile, loadFile, clearFile } = useLocalMedia(
-    audioUrl,
-    localMediaUrl
-  )
+  const { resolvedUrl, hasOverride, overrideFile, loadFile, clearFile } = useMediaSource(audioUrl, localMediaUrl)
 
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
@@ -177,7 +174,7 @@ export default function MediaEditor({
   )
 
   const transcript = externalTranscript ?? internalTranscript
-  const filename = externalFilename ?? manualMediaFile?.name ?? localMediaFile?.name ?? 'Untitled'
+  const filename = externalFilename ?? overrideFile?.name ?? localMediaFile?.name ?? 'Untitled'
   const baseName = filename.replace(/\.[^.]+$/, '')
 
   const player = useMediaPlayer()
@@ -220,11 +217,11 @@ export default function MediaEditor({
   // --- Clips state ---
 
   const clipSource = useMemo<ClipSource | null>(() => {
-    if (manualMediaFile) return { type: 'local', file: manualMediaFile }
+    if (overrideFile) return { type: 'local', file: overrideFile }
     if (localMediaFile) return { type: 'local', file: localMediaFile }
     if (audioUrl) return { type: 'remote', url: audioUrl }
     return null
-  }, [manualMediaFile, localMediaFile, audioUrl])
+  }, [overrideFile, localMediaFile, audioUrl])
 
   const sourceKey = useMemo(() => {
     if (!clipSource) return null
@@ -437,7 +434,7 @@ export default function MediaEditor({
                   </a>
                 </MenubarItem>
               )}
-              {hasManualMedia && (
+              {hasOverride && (
                 <>
                   <MenubarSeparator />
                   <MenubarItem onClick={clearFile}>Unload Media</MenubarItem>
@@ -522,12 +519,12 @@ export default function MediaEditor({
       <ResizableGroup defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         {/* Left: Media + Toolbar */}
         <ResizablePanel id='media' defaultSize='55%' minSize='20%' className='overflow-y-auto p-3'>
-          {effectiveAudioUrl ? (
+          {resolvedUrl ? (
             <>
               {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally */}
               <video
                 ref={player.handleRef}
-                src={effectiveAudioUrl}
+                src={resolvedUrl}
                 preload='metadata'
                 playsInline
                 className={player.hasVideo ? 'size-full self-center rounded-md object-contain' : 'hidden'}
@@ -617,7 +614,7 @@ export default function MediaEditor({
                           allTokens={tokens}
                           audioEl={player.mediaEl}
                           onRename={handleRenameSpeaker}
-                          onSeek={effectiveAudioUrl ? seekTo : undefined}
+                          onSeek={resolvedUrl ? seekTo : undefined}
                           onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
                         />
                       )
@@ -681,12 +678,12 @@ export default function MediaEditor({
         </ResizablePanel>
       </ResizableGroup>
 
-      {effectiveAudioUrl && (
+      {resolvedUrl && (
         <div className='border-fg/10 border-t px-3 pb-2'>
           <MediaControls
             player={player}
-            src={effectiveAudioUrl}
-            mediaFile={manualMediaFile ?? localMediaFile}
+            src={resolvedUrl}
+            mediaFile={overrideFile ?? localMediaFile}
             sourceKey={sourceKey}
             clips={clips}
             activeClipId={activeClipId}
@@ -704,8 +701,8 @@ export default function MediaEditor({
       <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
         <span>
           Media:{' '}
-          {hasManualMedia
-            ? (manualMediaFile?.name ?? 'Local file')
+          {hasOverride
+            ? (overrideFile?.name ?? 'Local file')
             : localMediaUrl
               ? (localMediaFile?.name ?? 'Local file')
               : audioUrl
