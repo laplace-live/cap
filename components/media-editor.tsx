@@ -12,15 +12,14 @@ import { toast } from 'sonner'
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
 
-import { isBilibiliSubtitle, parseBilibiliSubtitle } from '@/lib/bilibili-subtitle'
 import { ACCEPTED_MEDIA_FORMATS } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
-import { parseSRT } from '@/lib/srt'
 
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
 import { useSettings } from '@/hooks/useSettings'
+import { useSubtitleSource } from '@/hooks/useSubtitleSource'
 import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
 import { ClipsManager } from '@/components/clips-manager'
@@ -83,58 +82,17 @@ export default function MediaEditor({
   const [urlDialogOpen, setUrlDialogOpen] = useState(false)
   const [urlInput, setUrlInput] = useState('')
 
-  const [subtitleFile, setSubtitleFile] = useState<File | null>(null)
-  const [internalTranscript, setInternalTranscript] = useState<TranscriptResult | null>(null)
-  const [preserveSubtitleSegments, setPreserveSubtitleSegments] = useState(false)
-  const handleSrtFile = useCallback((file: File) => {
-    setSubtitleFile(file)
-    setPreserveSubtitleSegments(true)
-    file.text().then(text => {
-      const tokens = parseSRT(text)
-      setInternalTranscript({
-        id: `local-${file.name}-${Date.now()}`,
-        text: tokens.map(t => t.text).join(''),
-        tokens,
-      })
-    })
-  }, [])
-  const handleJsonFile = useCallback((file: File) => {
-    setSubtitleFile(file)
-    file.text().then(text => {
-      try {
-        const data = JSON.parse(text)
-        if (isBilibiliSubtitle(data)) {
-          setPreserveSubtitleSegments(true)
-          const tokens = parseBilibiliSubtitle(data)
-          setInternalTranscript({
-            id: `local-${file.name}-${Date.now()}`,
-            text: tokens.map(t => t.text).join(''),
-            tokens,
-          })
-        } else {
-          setPreserveSubtitleSegments(false)
-          const result = data as TranscriptResult
-          setInternalTranscript({
-            id: result.id ?? `local-${file.name}-${Date.now()}`,
-            text: result.text ?? '',
-            tokens: result.tokens ?? [],
-          })
-        }
-      } catch {
-        // invalid JSON
-      }
-    })
-  }, [])
-  const handleSubtitleFile = useCallback(
-    (file: File) => {
-      if (file.name.endsWith('.json')) {
-        handleJsonFile(file)
-      } else {
-        handleSrtFile(file)
-      }
-    },
-    [handleSrtFile, handleJsonFile]
-  )
+  const [subtitleUrlDialogOpen, setSubtitleUrlDialogOpen] = useState(false)
+  const [subtitleUrlInput, setSubtitleUrlInput] = useState('')
+
+  const {
+    transcript: internalTranscript,
+    sourceName: subtitleSourceName,
+    preserveSegments: preserveSubtitleSegments,
+    loadFile: handleSubtitleFile,
+    loadUrl: handleSubtitleUrl,
+    clear: clearSubtitle,
+  } = useSubtitleSource()
 
   const { resolvedUrl, hasOverride, overrideFile, loadFile, loadUrl, clearFile } = useMediaSource(
     audioUrl,
@@ -462,6 +420,45 @@ export default function MediaEditor({
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={subtitleUrlDialogOpen}
+        onOpenChange={open => {
+          setSubtitleUrlDialogOpen(open)
+          if (!open) setSubtitleUrlInput('')
+        }}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Load Subtitle from URL</DialogTitle>
+            <DialogDescription>
+              Supports SRT and JSON subtitle formats. The remote server must have proper CORS headers configured.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={e => {
+              e.preventDefault()
+              if (subtitleUrlInput.trim()) {
+                handleSubtitleUrl(subtitleUrlInput.trim())
+                setSubtitleUrlDialogOpen(false)
+                setSubtitleUrlInput('')
+              }
+            }}
+          >
+            <Input
+              placeholder='https://example.com/subtitles.srt'
+              value={subtitleUrlInput}
+              onChange={e => setSubtitleUrlInput(e.target.value)}
+              autoFocus
+            />
+            <DialogFooter className='mt-3'>
+              <Button type='submit' variant='solid' disabled={!subtitleUrlInput.trim()}>
+                Load
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Header */}
       <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-4'>
         <h1 className='font-logo font-semibold text-xl tracking-tight'>LAPLACE Cap</h1>
@@ -470,7 +467,7 @@ export default function MediaEditor({
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Local Media…</MenubarItem>
-              <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Remote Media from URL…</MenubarItem>
+              <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Media from URL…</MenubarItem>
               {audioUrl && (
                 <MenubarItem asChild>
                   <a href={audioUrl} download={filename} target='_blank'>
@@ -496,11 +493,13 @@ export default function MediaEditor({
                 Follow Active Segment
                 <MenubarShortcut>⌥F</MenubarShortcut>
               </MenubarCheckboxItem>
-              {hasSpeakers && (
-                <MenubarCheckboxItem checked={showSpeakerPerChunk} onCheckedChange={setShowSpeakerPerChunk}>
-                  Always Show Speaker Labels
-                </MenubarCheckboxItem>
-              )}
+              <MenubarCheckboxItem
+                checked={showSpeakerPerChunk}
+                onCheckedChange={setShowSpeakerPerChunk}
+                disabled={!transcript}
+              >
+                Always Show Speaker Labels
+              </MenubarCheckboxItem>
             </MenubarContent>
           </MenubarMenu>
 
@@ -508,11 +507,11 @@ export default function MediaEditor({
             <MenubarTrigger>Subtitles</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onClick={() => subtitleInputRef.current?.click()}>Load Local Subtitle…</MenubarItem>
-              {subtitleFile && (
+              <MenubarItem onClick={() => setSubtitleUrlDialogOpen(true)}>Load Subtitle from URL…</MenubarItem>
+              {internalTranscript && (
                 <MenubarItem
                   onClick={() => {
-                    setSubtitleFile(null)
-                    setInternalTranscript(null)
+                    clearSubtitle()
                   }}
                 >
                   Unload Subtitles
@@ -755,9 +754,9 @@ export default function MediaEditor({
           {externalTranscript
             ? `Soniox (${nf.format(tokens.length)} tokens)`
             : internalTranscript
-              ? subtitleFile?.name.endsWith('.json')
-                ? `JSON — ${subtitleFile?.name} (${nf.format(tokens.length)} tokens)`
-                : `SRT — ${subtitleFile?.name} (${nf.format(tokens.length)} cues)`
+              ? subtitleSourceName?.endsWith('.json')
+                ? `JSON — ${subtitleSourceName} (${nf.format(tokens.length)} tokens)`
+                : `SRT — ${subtitleSourceName} (${nf.format(tokens.length)} cues)`
               : 'None'}
         </span>
         {player.detectedFps !== null && (
