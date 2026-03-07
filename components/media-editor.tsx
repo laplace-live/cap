@@ -85,6 +85,9 @@ export default function MediaEditor({
   const [subtitleUrlDialogOpen, setSubtitleUrlDialogOpen] = useState(false)
   const [subtitleUrlInput, setSubtitleUrlInput] = useState('')
 
+  const [clipsUrlDialogOpen, setClipsUrlDialogOpen] = useState(false)
+  const [clipsUrlInput, setClipsUrlInput] = useState('')
+
   const {
     transcript: internalTranscript,
     sourceName: subtitleSourceName,
@@ -173,7 +176,7 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  const { loadFile: loadClipFile } = useClipSource({
+  const { loadFile: loadClipFile, loadUrl: loadClipUrl } = useClipSource({
     sourceKey,
     existingClips: clips,
     onImported: setActiveClipId,
@@ -357,13 +360,8 @@ export default function MediaEditor({
         }}
       >
         <DialogContent className='sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle>Load Media from URL</DialogTitle>
-            <DialogDescription>
-              The remote server must have proper CORS headers configured for playback to work.
-            </DialogDescription>
-          </DialogHeader>
           <form
+            className='contents'
             onSubmit={e => {
               e.preventDefault()
               if (urlInput.trim()) {
@@ -373,13 +371,19 @@ export default function MediaEditor({
               }
             }}
           >
+            <DialogHeader>
+              <DialogTitle>Load Media from URL</DialogTitle>
+              <DialogDescription>
+                The remote server must have proper CORS headers configured for playback to work.
+              </DialogDescription>
+            </DialogHeader>
             <Input
               placeholder='https://example.com/video.mp4'
               value={urlInput}
               onChange={e => setUrlInput(e.target.value)}
               autoFocus
             />
-            <DialogFooter className='mt-3'>
+            <DialogFooter>
               <Button type='submit' variant='solid' disabled={!urlInput.trim()}>
                 Load
               </Button>
@@ -396,13 +400,8 @@ export default function MediaEditor({
         }}
       >
         <DialogContent className='sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle>Load Subtitle from URL</DialogTitle>
-            <DialogDescription>
-              Supports SRT and JSON subtitle formats. The remote server must have proper CORS headers configured.
-            </DialogDescription>
-          </DialogHeader>
           <form
+            className='contents'
             onSubmit={e => {
               e.preventDefault()
               if (subtitleUrlInput.trim()) {
@@ -412,14 +411,61 @@ export default function MediaEditor({
               }
             }}
           >
+            <DialogHeader>
+              <DialogTitle>Load Subtitle from URL</DialogTitle>
+              <DialogDescription>
+                Supports SRT and JSON subtitle formats. The remote server must have proper CORS headers configured.
+              </DialogDescription>
+            </DialogHeader>
             <Input
               placeholder='https://example.com/subtitles.srt'
               value={subtitleUrlInput}
               onChange={e => setSubtitleUrlInput(e.target.value)}
               autoFocus
             />
-            <DialogFooter className='mt-3'>
+            <DialogFooter>
               <Button type='submit' variant='solid' disabled={!subtitleUrlInput.trim()}>
+                Load
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={clipsUrlDialogOpen}
+        onOpenChange={open => {
+          setClipsUrlDialogOpen(open)
+          if (!open) setClipsUrlInput('')
+        }}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <form
+            className='contents'
+            onSubmit={e => {
+              e.preventDefault()
+              if (clipsUrlInput.trim()) {
+                loadClipUrl(clipsUrlInput.trim())
+                setClipsUrlDialogOpen(false)
+                setClipsUrlInput('')
+              }
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Load Clips from URL</DialogTitle>
+              <DialogDescription>
+                Supports LosslessCut project files (.llc) and JSON. The remote server must have proper CORS headers
+                configured.
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              placeholder='https://example.com/project.llc'
+              value={clipsUrlInput}
+              onChange={e => setClipsUrlInput(e.target.value)}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button type='submit' variant='solid' disabled={!clipsUrlInput.trim()}>
                 Load
               </Button>
             </DialogFooter>
@@ -500,6 +546,9 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarItem disabled={!sourceKey} onClick={() => clipsFileInputRef.current?.click()}>
                 Load Local Clips…
+              </MenubarItem>
+              <MenubarItem disabled={!sourceKey} onClick={() => setClipsUrlDialogOpen(true)}>
+                Load Clips from URL…
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
