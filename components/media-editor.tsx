@@ -77,8 +77,7 @@ export default function MediaEditor({
   onOpenChange,
 }: MediaEditorProps) {
   const mediaInputRef = useRef<HTMLInputElement>(null)
-  const srtInputRef = useRef<HTMLInputElement>(null)
-  const transcriptJsonInputRef = useRef<HTMLInputElement>(null)
+  const subtitleInputRef = useRef<HTMLInputElement>(null)
   const llcInputRef = useRef<HTMLInputElement>(null)
 
   const [urlDialogOpen, setUrlDialogOpen] = useState(false)
@@ -402,24 +401,13 @@ export default function MediaEditor({
         }}
       />
       <input
-        ref={srtInputRef}
+        ref={subtitleInputRef}
         type='file'
-        accept='.srt,text/srt,application/x-subrip'
+        accept='.srt,.json,text/srt,application/x-subrip,application/json'
         className='hidden'
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) handleSrtFile(f)
-          e.target.value = ''
-        }}
-      />
-      <input
-        ref={transcriptJsonInputRef}
-        type='file'
-        accept='.json,application/json'
-        className='hidden'
-        onChange={e => {
-          const f = e.target.files?.[0]
-          if (f) handleJsonFile(f)
+          if (f) handleSubtitleFile(f)
           e.target.value = ''
         }}
       />
@@ -519,10 +507,7 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>Subtitles</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => srtInputRef.current?.click()}>Load SRT Subtitles…</MenubarItem>
-              <MenubarItem onClick={() => transcriptJsonInputRef.current?.click()}>
-                Load Soniox JSON Subtitles…
-              </MenubarItem>
+              <MenubarItem onClick={() => subtitleInputRef.current?.click()}>Load Local Subtitle…</MenubarItem>
               {subtitleFile && (
                 <MenubarItem
                   onClick={() => {
