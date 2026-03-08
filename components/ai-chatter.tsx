@@ -66,6 +66,7 @@ export default function AiChatter() {
     aiChatterRoomId,
     setAiChatterRoomId,
     loginSyncToken,
+    loginSyncTokenHistory,
     aiChatterLebUrl,
     setAiChatterLebUrl,
     aiChatterLebToken,
@@ -85,10 +86,13 @@ export default function AiChatter() {
     disconnect: lebDisconnect,
   } = useViewerChat()
 
-  const viewerChats = viewerMessages.map(m => ({
-    username: m.username,
-    message: m.message,
-  }))
+  const activeTokenUid = loginSyncTokenHistory.find(item => item.token === loginSyncToken)?.uid
+  const viewerChats = viewerMessages
+    .filter(m => !activeTokenUid || m.uid.toString() !== activeTokenUid)
+    .map(m => ({
+      username: m.username,
+      message: m.message,
+    }))
 
   const { enabled, setEnabled, processing, log, clearLog } = useAiChatter(
     lebConnected ? viewerChats : undefined,
