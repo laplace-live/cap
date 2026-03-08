@@ -61,10 +61,12 @@ export function useViewerChat() {
     setTotalReceived(0)
 
     client.onConnectionStateChange(state => {
+      if (clientRef.current !== client) return
       setConnectionState(state)
     })
 
     client.on('message', event => {
+      if (clientRef.current !== client) return
       if (roomIds.length > 0 && !roomIds.includes(event.origin)) {
         return
       }
