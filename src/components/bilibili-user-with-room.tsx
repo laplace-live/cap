@@ -3,11 +3,13 @@ import { cn } from '@/lib/cn'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function BilibiliUserWithRoom({
+  uid,
   username,
   roomId,
   className,
   ...props
 }: {
+  uid: string
   username: React.ReactNode
   roomId: React.ReactNode
   className?: string
@@ -16,6 +18,7 @@ export function BilibiliUserWithRoom({
     <div className={cn('flex items-center gap-2 [--avatar-size:40px]', className)} {...props}>
       <div>
         <div className='text-base'>{username}</div>
+        <div className='hidden text-sm opacity-60'>uid:{uid}</div>
         <div className='text-sm opacity-60'>{roomId}</div>
       </div>
     </div>
