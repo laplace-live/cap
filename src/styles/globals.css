@@ -12,7 +12,7 @@
   --font-sans:
     ui-sans-serif, system-ui, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'WenQuanYi Micro Hei', Arial, sans-serif;
-  --font-logo: var(--google-fonts-barlow), var(--font-sans);
+  --font-logo: 'Barlow Condensed', var(--font-sans);
 }
 
 @keyframes caption-blurIn {

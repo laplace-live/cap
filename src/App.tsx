@@ -1,5 +1,3 @@
-'use client'
-
 import { useSettings } from '@/hooks/useSettings'
 
 import AiChatter from '@/components/ai-chatter'
@@ -12,7 +10,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
-export default function Home() {
+export default function App() {
   const { activeTab, setActiveTab } = useSettings()
 
   return (
