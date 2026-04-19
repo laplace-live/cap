@@ -1,14 +1,26 @@
+import { lazy, Suspense } from 'react'
+
 import { useSettings } from '@/hooks/useSettings'
 
 import AiChatter from '@/components/ai-chatter'
-import GeneralSettings from '@/components/general-settings'
-import GenerateSubtitles from '@/components/generate-subtitles'
-import MediaEditorTab from '@/components/media-editor-tab'
 import SpeechToText from '@/components/speech-to-text'
+import { Loading } from '@/components/ui/loading'
 import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
+
+const GeneralSettings = lazy(() => import('@/components/general-settings'))
+const GenerateSubtitles = lazy(() => import('@/components/generate-subtitles'))
+const MediaEditorTab = lazy(() => import('@/components/media-editor-tab'))
+
+function TabFallback() {
+  return (
+    <div className='flex items-center justify-center py-12'>
+      <Loading />
+    </div>
+  )
+}
 
 export default function App() {
   const { activeTab, setActiveTab } = useSettings()
@@ -36,17 +48,23 @@ export default function App() {
             </div>
 
             <TabsContent value='general' className='pt-4'>
-              <GeneralSettings />
+              <Suspense fallback={<TabFallback />}>
+                <GeneralSettings />
+              </Suspense>
             </TabsContent>
 
             <SpeechToText />
 
             <TabsContent value='subtitles' className='pt-4'>
-              <GenerateSubtitles />
+              <Suspense fallback={<TabFallback />}>
+                <GenerateSubtitles />
+              </Suspense>
             </TabsContent>
 
             <TabsContent value='media-editor' className='pt-4'>
-              <MediaEditorTab />
+              <Suspense fallback={<TabFallback />}>
+                <MediaEditorTab />
+              </Suspense>
             </TabsContent>
 
             <AiChatter />
