@@ -208,7 +208,7 @@ async function prepareMp4Clip(
 
   const probeSize = Math.min(MOOV_PROBE_SIZE, fileSize)
   const headBuf = await reader.readRange(0, probeSize)
-  let nextPos: number = mp4.appendBuffer(MP4BoxBuffer.fromArrayBuffer(headBuf, 0))
+  const nextPos: number = mp4.appendBuffer(MP4BoxBuffer.fromArrayBuffer(headBuf, 0))
 
   // moov is often at the end of the file, after a large mdat.
   if (!movieInfo && nextPos >= probeSize && nextPos < fileSize) {
@@ -217,7 +217,7 @@ async function prepareMp4Clip(
     while (!movieInfo && offset < fileSize) {
       const end = Math.min(offset + MOOV_CHUNK, fileSize)
       const buf = await reader.readRange(offset, end)
-      nextPos = mp4.appendBuffer(MP4BoxBuffer.fromArrayBuffer(buf, offset))
+      mp4.appendBuffer(MP4BoxBuffer.fromArrayBuffer(buf, offset))
       offset = end
     }
   }
