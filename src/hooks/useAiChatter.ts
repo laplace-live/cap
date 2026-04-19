@@ -2,6 +2,7 @@
 
 import type OpenAI from 'openai'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
 import { chatCompletion, type LlmUsage } from '@/lib/llm'
@@ -171,7 +172,9 @@ async function sendLiveDanmaku(message: string, roomId: string, token: string): 
     try {
       const body = await resp.json()
       if (body.message) errorMsg = body.message
-    } catch {}
+    } catch {
+      toast.warning(`Failed to parse Bilibili send error response (status ${resp.status})`)
+    }
     throw new Error(errorMsg)
   }
 }

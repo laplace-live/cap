@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import {
   CHUNK_DURATION_SEC,
@@ -81,7 +82,9 @@ async function throwOnApiError(res: Response, fallback: string) {
   try {
     const body = await res.json()
     if (body.message) message = body.message
-  } catch {}
+  } catch {
+    toast.warning(`Failed to parse Soniox API error response (status ${res.status})`)
+  }
   throw new Error(message)
 }
 

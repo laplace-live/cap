@@ -2,6 +2,7 @@
 
 import { IconDownload, IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { cn } from '@/lib/cn'
 import { downloadBlob } from '@/lib/download'
@@ -57,7 +58,8 @@ export default function TranscriptionList() {
     try {
       const data = await getTranscriptById(sonioxApiKey, t.id)
       setViewingTranscript({ id: t.id, filename: t.filename, audioUrl: t.audio_url, data })
-    } catch {
+    } catch (err) {
+      toast.error(`Failed to load transcript: ${err instanceof Error ? err.message : 'Unknown error'}`)
     } finally {
       setViewLoading(null)
     }
@@ -73,7 +75,8 @@ export default function TranscriptionList() {
         `${t.filename.replace(/\.[^.]+$/, '')}_transcript.json`,
         'application/json'
       )
-    } catch {
+    } catch (err) {
+      toast.error(`Failed to download transcript JSON: ${err instanceof Error ? err.message : 'Unknown error'}`)
     } finally {
       setDownloadingId(null)
     }
@@ -88,7 +91,8 @@ export default function TranscriptionList() {
       await deleteTranscriptionById(sonioxApiKey, id)
       if (viewingTranscript?.id === id) setViewingTranscript(null)
       mutateList()
-    } catch {
+    } catch (err) {
+      toast.error(`Failed to delete transcription: ${err instanceof Error ? err.message : 'Unknown error'}`)
     } finally {
       setDeletingId(null)
     }

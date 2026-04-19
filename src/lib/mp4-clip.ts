@@ -11,6 +11,7 @@ import {
   type SampleEntryFourCC,
   type Track,
 } from 'mp4box'
+import { toast } from 'sonner'
 
 export type ClipSource = { type: 'remote'; url: string } | { type: 'local'; file: File }
 
@@ -709,7 +710,11 @@ export async function extractMp4ClipToStream(
   } catch (err) {
     try {
       await writable.abort()
-    } catch {}
+    } catch (abortErr) {
+      toast.warning(
+        `Failed to abort writable stream during cleanup: ${abortErr instanceof Error ? abortErr.message : 'Unknown error'}`
+      )
+    }
     throw err
   }
 }

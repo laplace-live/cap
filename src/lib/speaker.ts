@@ -1,5 +1,7 @@
 /** Speaker display utilities — color mapping, label formatting, and localStorage persistence. */
 
+import { toast } from 'sonner'
+
 export const SPEAKER_COLORS = [
   'text-sky-600',
   'text-green-600',
@@ -40,5 +42,9 @@ export function saveSpeakerNames(transcriptId: string, names: Record<string, str
     } else {
       localStorage.setItem(`speaker-names:${transcriptId}`, JSON.stringify(names))
     }
-  } catch {}
+  } catch (err) {
+    toast.error(
+      `Failed to save speaker names to local storage: ${err instanceof Error ? err.message : 'Unknown error'}`
+    )
+  }
 }

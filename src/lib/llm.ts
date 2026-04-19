@@ -1,4 +1,5 @@
 import type OpenAI from 'openai'
+import { toast } from 'sonner'
 
 export type LlmUsage = OpenAI.CompletionUsage & {
   /**
@@ -39,7 +40,9 @@ export async function chatCompletion(opts: ChatCompletionOptions): Promise<LlmRe
     try {
       const body = await resp.json()
       if (body.error?.message) message = body.error.message
-    } catch {}
+    } catch {
+      toast.warning(`Failed to parse LLM API error response (status ${resp.status})`)
+    }
     throw new Error(message)
   }
 
