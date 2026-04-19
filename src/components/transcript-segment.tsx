@@ -36,7 +36,6 @@ function HighlightedText({ text, highlights }: { text: string; highlights: strin
             {part}
           </mark>
         ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: stable text fragments from split
           <span key={i}>{part}</span>
         )
       )}
@@ -129,7 +128,7 @@ function KaraokeText({
         return (
           // biome-ignore lint/a11y/noStaticElementInteractions: inline karaoke text seek
           <span
-            key={`${token.start_ms}-${i}`}
+            key={`${token.start_ms}-${token.end_ms}`}
             className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/50')}
             onDoubleClick={() => {
               audioEl.currentTime = token.start_ms / 1000

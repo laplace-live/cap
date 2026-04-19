@@ -35,7 +35,9 @@
         "noDuplicateProperties": "off",
         "noDuplicateCustomProperties": "off",
         // https://github.com/biomejs/biome/issues/7223
-        "noUnknownAtRules": "off"
+        "noUnknownAtRules": "off",
+        // ui components are safe to use array index key. only storybook demo components are affected
+        "noArrayIndexKey": "off"
       },
       "complexity": {
         "noImportantStyles": "off"

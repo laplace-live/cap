@@ -15,7 +15,6 @@ function CaptionText({ finalizedText, pendingText }: { finalizedText: string; pe
   return (
     <>
       {[...combined].map((char, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: index IS the stable identity — appended chars mount at new indices triggering animation
         <span key={i} data-caption-animate className={i >= splitPoint ? 'opacity-70' : undefined}>
           {char}
         </span>

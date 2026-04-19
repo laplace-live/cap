@@ -165,7 +165,7 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
                   onClick={() => selectRoom(newRoom)}
                 >
                   <BilibiliUserWithRoom
-                    uid={roomData.room_info.uid}
+                    uid={String(roomData.room_info.uid)}
                     username={roomData.anchor_info.base_info.uname}
                     roomId={
                       <>
