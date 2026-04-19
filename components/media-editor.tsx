@@ -529,7 +529,7 @@ export default function MediaEditor({
               <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Media from URL…</MenubarItem>
               {audioUrl && (
                 <MenubarItem asChild>
-                  <a href={audioUrl} download={filename} target='_blank'>
+                  <a href={audioUrl} download={filename} target='_blank' rel='noopener'>
                     Download Media
                   </a>
                 </MenubarItem>
