@@ -3,13 +3,11 @@ import { cn } from '@/lib/cn'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function BilibiliUserWithRoom({
-  uid,
   username,
   roomId,
   className,
   ...props
 }: {
-  uid: number | string
   username: React.ReactNode
   roomId: React.ReactNode
   className?: string
