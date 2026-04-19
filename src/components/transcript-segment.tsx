@@ -128,7 +128,7 @@ function KaraokeText({
         return (
           // biome-ignore lint/a11y/noStaticElementInteractions: inline karaoke text seek
           <span
-            key={`${token.start_ms}-${token.end_ms}`}
+            key={`${token.start_ms}-${token.end_ms}-${i}`}
             className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/50')}
             onDoubleClick={() => {
               audioEl.currentTime = token.start_ms / 1000
