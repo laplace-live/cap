@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-type TranscriptStore = {
+type TranscriptState = {
   buffer: string
   endpointReached: boolean
   appendToBuffer: (text: string) => void
@@ -9,7 +9,7 @@ type TranscriptStore = {
   clearBuffer: () => void
 }
 
-export const useTranscriptStore = create<TranscriptStore>((set, get) => ({
+export const useTranscript = create<TranscriptState>((set, get) => ({
   buffer: '',
   endpointReached: false,
   appendToBuffer: text => set(state => ({ buffer: state.buffer + text })),

@@ -6,7 +6,7 @@ import type { Clip } from '@/lib/db'
 
 import { detectSongFromSubtitles, generateClipTitle } from '@/lib/llm'
 
-import { useSettings } from '@/hooks/useSettings'
+import { useSettings } from '@/stores/useSettings'
 
 const AI_BATCH_CONCURRENCY = 10
 

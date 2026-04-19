@@ -3,9 +3,10 @@
 import { IconSearch, IconTrash, IconX } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 
+import { type RoomHistoryItem, useSettings } from '@/stores/useSettings'
+
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import useRoomInfo from '@/hooks/useRoomInfo'
-import { type RoomHistoryItem, useSettings } from '@/hooks/useSettings'
 
 import { BilibiliUserWithRoom, BilibiliUserWithRoomSkeleton } from '@/components/bilibili-user-with-room'
 import { Button } from '@/components/ui/button'

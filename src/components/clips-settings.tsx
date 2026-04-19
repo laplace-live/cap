@@ -5,13 +5,14 @@ import { useMemo } from 'react'
 import type { Clip } from '@/lib/db'
 import type { ClipStreamMode } from '@/lib/mp4-clip'
 
-import { formatClipFilename, formatFilenameTimestamp } from '@/hooks/useClipExport'
 import {
   DEFAULT_CLIP_FILENAME_TEMPLATE,
   DEFAULT_CLIP_SONG_PROMPT,
   DEFAULT_CLIP_TITLE_PROMPT,
   useSettings,
-} from '@/hooks/useSettings'
+} from '@/stores/useSettings'
+
+import { formatClipFilename, formatFilenameTimestamp } from '@/hooks/useClipExport'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field'

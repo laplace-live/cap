@@ -30,7 +30,7 @@ import { detectNcm } from '@/lib/ncm'
 import { detectShazam } from '@/lib/shazam'
 import { formatTimestamp, parseTimeInput } from '@/lib/time'
 
-import { useSettings } from '@/hooks/useSettings'
+import { useSettings } from '@/stores/useSettings'
 
 import { Button } from '@/components/ui/button'
 import {

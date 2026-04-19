@@ -3,7 +3,7 @@
 import { ConnectionState, LaplaceEventBridgeClient } from '@laplace.live/event-bridge-sdk'
 import { useCallback, useRef, useState } from 'react'
 
-import { useSettings } from '@/hooks/useSettings'
+import { useSettings } from '@/stores/useSettings'
 
 const MAX_VIEWER_MESSAGES = 50
 

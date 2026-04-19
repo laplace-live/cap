@@ -7,7 +7,7 @@ import type { ClipSource } from '@/lib/mp4-clip'
 import { detectNcm } from '@/lib/ncm'
 import { detectShazam } from '@/lib/shazam'
 
-import { useSettings } from '@/hooks/useSettings'
+import { useSettings } from '@/stores/useSettings'
 
 const DETECT_BATCH_CONCURRENCY = 5
 

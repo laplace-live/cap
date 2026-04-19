@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 
-import { useSettings } from '@/hooks/useSettings'
-import { useTranscriptStore } from '@/hooks/useTranscriptStore'
+import { useSettings } from '@/stores/useSettings'
+import { useTranscript } from '@/stores/useTranscript'
 
 import { buildTranscriptionContext } from '@/components/context-settings'
 
@@ -230,11 +230,11 @@ export function useSpeechToText() {
       })
 
       if (originalFinal) {
-        useTranscriptStore.getState().appendToBuffer(originalFinal)
+        useTranscript.getState().appendToBuffer(originalFinal)
       }
     },
     onEndpoint: () => {
-      useTranscriptStore.getState().markEndpoint()
+      useTranscript.getState().markEndpoint()
     },
     onError: err => {
       const statusCode = (err as { statusCode?: number }).statusCode

@@ -10,9 +10,8 @@ import {
   IconUserCircle,
   IconWaveSine,
 } from '@tabler/icons-react'
-import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 
-import MediaEditor from '@/components/media-editor'
 import { Button } from '@/components/ui/button'
 
 const FEATURES = [
@@ -47,8 +46,6 @@ const FEATURES = [
 ] as const
 
 export default function MediaEditorTab() {
-  const [editorOpen, setEditorOpen] = useState(false)
-
   return (
     <div className='space-y-3'>
       <p>
@@ -56,10 +53,19 @@ export default function MediaEditorTab() {
         subtitles — all inside the browser.
       </p>
 
-      <Button variant='solid' tint='accent' onClick={() => setEditorOpen(true)}>
-        <IconMovie />
-        Open Media Editor
+      <Button asChild variant='solid' tint='accent'>
+        <Link to='/editor' target='_blank'>
+          <IconMovie />
+          Open Media Editor
+        </Link>
       </Button>
+
+      <p className='text-fg/60 text-sm'>
+        Tip: pass <code className='rounded bg-fg/10 px-1'>?audioUrl=</code>,{' '}
+        <code className='rounded bg-fg/10 px-1'>?subtitleUrl=</code>, or{' '}
+        <code className='rounded bg-fg/10 px-1'>?clipsUrl=</code> on{' '}
+        <code className='rounded bg-fg/10 px-1'>/editor</code> to deep-link a project.
+      </p>
 
       <ul className='grid gap-3 sm:grid-cols-2'>
         {FEATURES.map(({ icon: Icon, title, desc }) => (
@@ -72,8 +78,6 @@ export default function MediaEditorTab() {
           </li>
         ))}
       </ul>
-
-      <MediaEditor open={editorOpen} onOpenChange={setEditorOpen} />
     </div>
   )
 }

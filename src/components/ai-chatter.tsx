@@ -12,8 +12,9 @@ import {
 } from '@tabler/icons-react'
 import { useState } from 'react'
 
+import { useSettings } from '@/stores/useSettings'
+
 import { type AiChatterLogEntry, useAiChatter } from '@/hooks/useAiChatter'
-import { useSettings } from '@/hooks/useSettings'
 import { useViewerChat } from '@/hooks/useViewerChat'
 
 import { RoomSelect } from '@/components/room-select'

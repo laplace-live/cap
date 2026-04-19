@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 references/
+
+# tanstack router (auto-generated)
+src/routeTree.gen.ts

@@ -3,7 +3,7 @@
 import { IconEye, IconEyeOff } from '@tabler/icons-react'
 import { useState } from 'react'
 
-import { isS3Configured, useSettings } from '@/hooks/useSettings'
+import { isS3Configured, useSettings } from '@/stores/useSettings'
 
 import { LoginSyncTokenInput } from '@/components/login-sync-token-input'
 import { ModelSelector } from '@/components/model-selector'

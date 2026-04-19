@@ -5,7 +5,8 @@ import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
 
-import { BG_OPTIONS, useSettings } from '@/hooks/useSettings'
+import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
+
 import { LANGUAGES, useSpeechToText } from '@/hooks/useSpeechToText'
 
 import { CaptionBar } from '@/components/caption-overlay'

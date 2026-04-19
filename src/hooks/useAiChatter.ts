@@ -7,8 +7,8 @@ import { toast } from 'sonner'
 import { ORBIT_WORKERS_BASE_URL } from '@/lib/const'
 import { chatCompletion, type LlmUsage } from '@/lib/llm'
 
-import { useSettings } from '@/hooks/useSettings'
-import { useTranscriptStore } from '@/hooks/useTranscriptStore'
+import { useSettings } from '@/stores/useSettings'
+import { useTranscript } from '@/stores/useTranscript'
 
 const DEBOUNCE_MS = 3000
 const ENDPOINT_DELAY_MS = 500
@@ -214,8 +214,8 @@ function createSendQueue() {
 }
 
 export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalReceived = 0) {
-  const buffer = useTranscriptStore(s => s.buffer)
-  const endpointReached = useTranscriptStore(s => s.endpointReached)
+  const buffer = useTranscript(s => s.buffer)
+  const endpointReached = useTranscript(s => s.endpointReached)
   const [enabled, setEnabled] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [log, setLog] = useState<AiChatterLogEntry[]>([])
@@ -252,7 +252,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
 
     if (!aiChatterLlmApiKey || !aiChatterRoomId || !loginSyncToken) return
 
-    const text = useTranscriptStore.getState().consumeBuffer()
+    const text = useTranscript.getState().consumeBuffer()
     if (!text.trim()) return
 
     sttProcessingRef.current = true
@@ -327,7 +327,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
       sttProcessingRef.current = false
       if (!chatContextProcessingRef.current) setProcessing(false)
 
-      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscriptStore.getState()
+      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscript.getState()
       if (remaining.trim()) {
         const ready = hasEndpoint || SENTENCE_END_RE.test(remaining.trim()) || remaining.length > MAX_BUFFER_LENGTH
         setTimeout(() => processBuffer(), ready ? ENDPOINT_DELAY_MS : DEBOUNCE_MS)
@@ -421,7 +421,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
       chatContextProcessingRef.current = false
       if (!sttProcessingRef.current) setProcessing(false)
 
-      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscriptStore.getState()
+      const { buffer: remaining, endpointReached: hasEndpoint } = useTranscript.getState()
       if (remaining.trim()) {
         const ready = hasEndpoint || SENTENCE_END_RE.test(remaining.trim()) || remaining.length > MAX_BUFFER_LENGTH
         setTimeout(() => processBuffer(), ready ? ENDPOINT_DELAY_MS : DEBOUNCE_MS)
@@ -452,7 +452,7 @@ export function useAiChatter(viewerChats?: ViewerChatEntry[], viewerChatTotalRec
 
   useEffect(() => {
     if (!enabled) {
-      useTranscriptStore.getState().clearBuffer()
+      useTranscript.getState().clearBuffer()
       conversationHistoryRef.current = []
       lastViewerContextSentRef.current = 0
     }

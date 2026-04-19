@@ -1,6 +1,7 @@
 'use client'
 
 import { IconDownload, IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -9,11 +10,12 @@ import { downloadBlob } from '@/lib/download'
 import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'
 
-import { deleteTranscriptionById, getTranscriptById, type TranscriptResult } from '@/hooks/useAsyncTranscription'
-import { useSettings } from '@/hooks/useSettings'
+import { useEditorPayload } from '@/stores/useEditorPayload'
+import { useSettings } from '@/stores/useSettings'
+
+import { deleteTranscriptionById, getTranscriptById } from '@/hooks/useAsyncTranscription'
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 
-import MediaEditor from '@/components/media-editor'
 import { Alert } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -40,13 +42,9 @@ const STATUS_STYLES: Record<string, keyof typeof badgeVariantsConfig.tint> = {
 export default function TranscriptionList() {
   const { sonioxApiKey } = useSettings()
   const { transcriptions, isValidating: listValidating, error: listError, mutate: mutateList } = useTranscriptionList()
+  const navigate = useNavigate()
+  const setEditorPayload = useEditorPayload(s => s.setPayload)
 
-  const [viewingTranscript, setViewingTranscript] = useState<{
-    id: string
-    filename: string
-    audioUrl: string | null
-    data: TranscriptResult
-  } | null>(null)
   const [viewLoading, setViewLoading] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
@@ -57,7 +55,13 @@ export default function TranscriptionList() {
     setViewLoading(t.id)
     try {
       const data = await getTranscriptById(sonioxApiKey, t.id)
-      setViewingTranscript({ id: t.id, filename: t.filename, audioUrl: t.audio_url, data })
+      setEditorPayload({
+        filename: t.filename,
+        audioUrl: t.audio_url,
+        transcript: data,
+        localMediaFile: null,
+      })
+      navigate({ to: '/editor' })
     } catch (err) {
       toast.error(`Failed to load transcript: ${err instanceof Error ? err.message : 'Unknown error'}`)
     } finally {
@@ -89,7 +93,6 @@ export default function TranscriptionList() {
     setDeletingId(id)
     try {
       await deleteTranscriptionById(sonioxApiKey, id)
-      if (viewingTranscript?.id === id) setViewingTranscript(null)
       mutateList()
     } catch (err) {
       toast.error(`Failed to delete transcription: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -217,18 +220,6 @@ export default function TranscriptionList() {
             </div>
           ))}
         </div>
-      )}
-
-      {viewingTranscript && (
-        <MediaEditor
-          transcript={viewingTranscript.data}
-          filename={viewingTranscript.filename}
-          audioUrl={viewingTranscript.audioUrl}
-          open={true}
-          onOpenChange={open => {
-            if (!open) setViewingTranscript(null)
-          }}
-        />
       )}
 
       <AlertDialog

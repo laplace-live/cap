@@ -23,20 +23,30 @@ interface UseClipSourceOptions {
 }
 
 export function useClipSource({ sourceKey, existingClips, onImported }: UseClipSourceOptions) {
+  // Read existingClips through a ref so importParsed (and the loadFile/loadUrl callbacks
+  // derived from it) keep stable identities. Otherwise the effect in MediaEditor that
+  // calls loadClipUrl(clipsUrl) re-fires after every Dexie write, re-fetching the same
+  // URL and producing a spurious "No new clips to import" toast.
+  const existingClipsRef = useRef(existingClips)
+  useEffect(() => {
+    existingClipsRef.current = existingClips
+  }, [existingClips])
+
   const importParsed = useCallback(
     (segments: Array<{ start: number; end: number; name?: string }>) => {
       if (!sourceKey) return
 
+      const existing = existingClipsRef.current
       const now = Date.now()
       let addedCount = 0
       const newClips: Clip[] = segments
         .filter(
-          s => !existingClips.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
+          s => !existing.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
         )
         .map(s => ({
           id: crypto.randomUUID(),
           sourceKey,
-          name: s.name || `Clip ${existingClips.length + ++addedCount}`,
+          name: s.name || `Clip ${existing.length + ++addedCount}`,
           startSec: s.start,
           endSec: s.end,
           createdAt: now + addedCount,
@@ -50,7 +60,7 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
         toast.info('No new clips to import (all segments already exist)')
       }
     },
-    [sourceKey, existingClips, onImported]
+    [sourceKey, onImported]
   )
 
   const pendingRef = useRef<{ type: 'file'; file: File } | { type: 'url'; url: string } | null>(null)

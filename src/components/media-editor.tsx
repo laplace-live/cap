@@ -15,10 +15,11 @@ import { ACCEPTED_MEDIA_FORMATS, DEMO_CLIPS_URL, DEMO_MEDIA_URL, DEMO_SUBTITLE_U
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
 
+import { useSettings } from '@/stores/useSettings'
+
 import { useClipSource } from '@/hooks/useClipSource'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
-import { useSettings } from '@/hooks/useSettings'
 import { useSubtitleSource } from '@/hooks/useSubtitleSource'
 import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
@@ -60,6 +61,10 @@ type MediaEditorProps = {
   transcript?: TranscriptResult | null
   filename?: string
   audioUrl?: string | null
+  /** URL to a remote subtitle file (.srt or .json), loaded on mount when set. */
+  subtitleUrl?: string | null
+  /** URL to a remote clips/LosslessCut project file, loaded on mount when set. */
+  clipsUrl?: string | null
   localMediaUrl?: string | null
   localMediaFile?: File | null
   open: boolean
@@ -70,6 +75,8 @@ export default function MediaEditor({
   transcript: externalTranscript,
   filename: externalFilename,
   audioUrl,
+  subtitleUrl,
+  clipsUrl,
   localMediaUrl,
   localMediaFile,
   open,
@@ -90,7 +97,10 @@ export default function MediaEditor({
 
   const [demoPromptOpen, setDemoPromptOpen] = useState(
     () =>
+      !externalTranscript &&
       !audioUrl &&
+      !subtitleUrl &&
+      !clipsUrl &&
       !localMediaUrl &&
       !localMediaFile &&
       typeof window !== 'undefined' &&
@@ -194,6 +204,16 @@ export default function MediaEditor({
     existingClips: clips,
     onImported: setActiveClipId,
   })
+
+  // Load initial subtitle/clips URLs (e.g. from /editor?subtitleUrl=&clipsUrl=). Audio URL is
+  // already wired through `useMediaSource` as a fallback so it doesn't need an effect here.
+  useEffect(() => {
+    if (subtitleUrl) handleSubtitleUrl(subtitleUrl)
+  }, [subtitleUrl, handleSubtitleUrl])
+
+  useEffect(() => {
+    if (clipsUrl) loadClipUrl(clipsUrl)
+  }, [clipsUrl, loadClipUrl])
 
   const loadDemoProject = useCallback(() => {
     loadUrl(DEMO_MEDIA_URL)

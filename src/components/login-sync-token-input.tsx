@@ -4,10 +4,11 @@ import { IconCopy, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/ico
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useSettings } from '@/stores/useSettings'
+
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import useLoginSyncDryrun from '@/hooks/useLoginSyncDryrun'
-import { useSettings } from '@/hooks/useSettings'
 
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'

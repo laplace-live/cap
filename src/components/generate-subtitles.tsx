@@ -1,19 +1,21 @@
 'use client'
 
 import { IconDownload, IconEye, IconLink, IconUpload, IconX } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 
 import { SONIOX_API_BASE } from '@/lib/const'
 import { downloadBlob } from '@/lib/download'
 
+import { useEditorPayload } from '@/stores/useEditorPayload'
+import { isS3Configured, useSettings } from '@/stores/useSettings'
+
 import { ACCEPTED_AUDIO_FORMATS, useAsyncTranscription } from '@/hooks/useAsyncTranscription'
-import { isS3Configured, useSettings } from '@/hooks/useSettings'
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 
 import ContextSettings, { buildTranscriptionContext } from '@/components/context-settings'
 import { FileDropZone } from '@/components/file-dropzone'
 import LanguageHintsDropdown from '@/components/language-hints-dropdown'
-import MediaEditor from '@/components/media-editor'
 import { ModelSelector } from '@/components/model-selector'
 import TranscriptionList from '@/components/transcription-list'
 import { Alert } from '@/components/ui/alert'
@@ -61,6 +63,8 @@ export default function GenerateSubtitles() {
   const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, startFromUrl, cancel, reset } =
     useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
+  const navigate = useNavigate()
+  const setEditorPayload = useEditorPayload(s => s.setPayload)
 
   useEffect(() => {
     if (step === 'transcribing' || step === 'completed') {
@@ -77,14 +81,6 @@ export default function GenerateSubtitles() {
   const [useExternalStorage, setUseExternalStorage] = useState(true)
   const [file, setFile] = useState<File | null>(null)
   const [mediaUrl, setMediaUrl] = useState('')
-  const [viewerOpen, setViewerOpen] = useState(false)
-
-  const localMediaUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => {
-    return () => {
-      if (localMediaUrl) URL.revokeObjectURL(localMediaUrl)
-    }
-  }, [localMediaUrl])
 
   const busy = step === 'uploading' || step === 'transcribing'
 
@@ -117,7 +113,17 @@ export default function GenerateSubtitles() {
     reset()
     setFile(null)
     setMediaUrl('')
-    setViewerOpen(false)
+  }
+
+  const openInEditor = () => {
+    if (!transcript) return
+    setEditorPayload({
+      transcript,
+      filename: file?.name ?? (mediaUrl ? filenameFromUrl(mediaUrl) : 'transcript'),
+      audioUrl,
+      localMediaFile: file,
+    })
+    navigate({ to: '/editor' })
   }
 
   return (
@@ -252,7 +258,7 @@ export default function GenerateSubtitles() {
 
         {step === 'completed' && transcript && (
           <>
-            <Button variant='outline' onClick={() => setViewerOpen(true)}>
+            <Button variant='outline' onClick={openInEditor}>
               <IconEye />
               View Transcript
             </Button>
@@ -287,18 +293,6 @@ export default function GenerateSubtitles() {
         <Alert tint='danger' label='Error'>
           <p className='text-sm'>{error}</p>
         </Alert>
-      )}
-
-      {transcript && (
-        <MediaEditor
-          transcript={transcript}
-          filename={file?.name ?? (mediaUrl ? filenameFromUrl(mediaUrl) : 'transcript')}
-          audioUrl={audioUrl}
-          localMediaUrl={localMediaUrl}
-          localMediaFile={file}
-          open={viewerOpen}
-          onOpenChange={setViewerOpen}
-        />
       )}
 
       <TranscriptionList />

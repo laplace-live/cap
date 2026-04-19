@@ -28,8 +28,9 @@ import {
   FALLBACK_SIZE_LIMIT,
 } from '@/lib/mp4-clip'
 
+import { DEFAULT_CLIP_FILENAME_TEMPLATE, useSettings } from '@/stores/useSettings'
+
 import { tokensToSRT } from '@/hooks/useAsyncTranscription'
-import { DEFAULT_CLIP_FILENAME_TEMPLATE, useSettings } from '@/hooks/useSettings'
 
 /** Progress state for the batch export operation. */
 export type ExportState = {

@@ -14,7 +14,7 @@ import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
 import { getMediaDuration, isMp4Like } from '@/lib/media-duration'
 import { uploadToS3 } from '@/lib/s3'
 
-import { isS3Configured, useSettings } from '@/hooks/useSettings'
+import { isS3Configured, useSettings } from '@/stores/useSettings'
 
 const API_BASE = SONIOX_API_BASE
 const POLL_INTERVAL_MS = 2000

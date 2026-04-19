@@ -2,8 +2,9 @@
 
 import useSWR from 'swr'
 
+import { useSettings } from '@/stores/useSettings'
+
 import { listTranscriptions } from '@/hooks/useAsyncTranscription'
-import { useSettings } from '@/hooks/useSettings'
 
 const SWR_KEY = 'soniox-transcriptions'
 

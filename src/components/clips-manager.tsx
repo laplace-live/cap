@@ -17,11 +17,12 @@ import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
+import { useSettings } from '@/stores/useSettings'
+
 import { useBatchAi } from '@/hooks/useBatchAi'
 import { useBatchDetect } from '@/hooks/useBatchDetect'
 import { useClipExport } from '@/hooks/useClipExport'
 import { useClipHistory } from '@/hooks/useClipHistory'
-import { useSettings } from '@/hooks/useSettings'
 
 import { BatchProgressFooter } from '@/components/batch-progress-footer'
 import { ClipRow } from '@/components/clip-row'
