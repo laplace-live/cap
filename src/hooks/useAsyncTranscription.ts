@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 
 import {
   CHUNK_DURATION_SEC,
@@ -83,7 +82,8 @@ async function throwOnApiError(res: Response, fallback: string) {
     const body = await res.json()
     if (body.message) message = body.message
   } catch {
-    toast.warning(`Failed to parse Soniox API error response (status ${res.status})`)
+    // Non-JSON error body — keep the fallback message. Callers surface the thrown
+    // error via their own toast, so emitting one here would double-notify.
   }
   throw new Error(message)
 }
