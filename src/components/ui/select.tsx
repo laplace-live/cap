@@ -209,6 +209,7 @@ function SelectScrollDownButton({
 
 export {
   Select,
+  SelectBlankTrigger,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -217,6 +218,5 @@ export {
   SelectScrollUpButton,
   SelectSeparator,
   SelectTrigger,
-  SelectBlankTrigger,
   SelectValue,
 }

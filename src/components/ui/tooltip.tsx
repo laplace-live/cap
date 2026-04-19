@@ -85,4 +85,4 @@ function Tooltip({ children, label, triggerOptions, contentOptions }: TooltipPro
   )
 }
 
-export { TooltipRoot, TooltipTrigger, TooltipContent, TooltipProvider, Tooltip }
+export { Tooltip, TooltipContent, TooltipProvider, TooltipRoot, TooltipTrigger }
