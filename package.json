@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b --noEmit && vite build",
+    "generate-routes": "tsr generate",
+    "build": "tsc -b --noEmit && bun run generate-routes && vite build",
     "preview": "vite preview",
     "lint": "eslint",
     "lint:biome": "biome check"
@@ -44,6 +45,7 @@
     "@eslint/js": "^10.0.1",
     "@laplace.live/internal": "^1.3.9",
     "@tailwindcss/vite": "^4.2.2",
+    "@tanstack/router-cli": "^1.166.33",
     "@tanstack/router-plugin": "^1.167.22",
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
