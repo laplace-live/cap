@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
+import type { MediaPlayerHandle } from '@/hooks/useMediaPlayer'
 
 import { downloadBlob } from '@/lib/download'
 import { formatSpeakerLabel, loadSpeakerNames, saveSpeakerNames } from '@/lib/speaker'
@@ -17,7 +18,11 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 
 export type UseTranscriptViewerOpts = {
   transcript: TranscriptResult | null | undefined
-  mediaEl: HTMLMediaElement | null | undefined
+  /**
+   * Player handle whose `currentTime`/`seekTo` drive active-segment tracking.
+   * `null` when no media is loaded yet.
+   */
+  player: MediaPlayerHandle | null
   showSpeakerPerChunk: boolean
   baseName: string
   isLocalSrt: boolean
@@ -25,15 +30,15 @@ export type UseTranscriptViewerOpts = {
 
 export function useTranscriptViewer({
   transcript,
-  mediaEl,
+  player,
   showSpeakerPerChunk,
   baseName,
   isLocalSrt,
 }: UseTranscriptViewerOpts) {
-  const mediaElRef = useRef(mediaEl)
+  const playerRef = useRef(player)
   useEffect(() => {
-    mediaElRef.current = mediaEl
-  }, [mediaEl])
+    playerRef.current = player
+  }, [player])
 
   const tokens = useMemo(() => transcript?.tokens ?? [], [transcript?.tokens])
 
@@ -86,50 +91,37 @@ export function useTranscriptViewer({
 
   // --- Active segment tracking ---
 
-  const [activeSegId, setActiveSegId] = useState<number | null>(null)
-  const activeSegIdRef = useRef<number | null>(null)
+  // Driven by `player.currentTime`, which is RAF-cadenced for `<video>` and
+  // poll-cadenced for the Bilibili bridge. The previous implementation
+  // attached `timeupdate`/`ended` listeners directly to the media element,
+  // which is no longer possible when the source is an iframe.
+  const playerCurrentTime = player?.currentTime ?? 0
+  const playerDuration = player?.duration ?? 0
 
-  useEffect(() => {
-    if (!mediaEl) return
-
-    const onTimeUpdate = () => {
-      const currentMs = mediaEl.currentTime * 1000
-      let found: number | null = null
-      for (let i = segments.length - 1; i >= 0; i--) {
-        if (currentMs >= segments[i].startMs) {
-          found = segments[i].id
-          break
-        }
-      }
-      if (found !== null && !filteredIds.has(found)) {
-        found = null
-      }
-      if (found !== activeSegIdRef.current) {
-        activeSegIdRef.current = found
-        setActiveSegId(found)
+  const activeSegId = useMemo<number | null>(() => {
+    if (!player) return null
+    // Treat a position at (or beyond) the end as "no active segment", matching
+    // the old `ended` handler's behaviour.
+    if (playerDuration > 0 && playerCurrentTime >= playerDuration) return null
+    const currentMs = playerCurrentTime * 1000
+    let found: number | null = null
+    for (let i = segments.length - 1; i >= 0; i--) {
+      if (currentMs >= segments[i].startMs) {
+        found = segments[i].id
+        break
       }
     }
-
-    const onEnded = () => {
-      activeSegIdRef.current = null
-      setActiveSegId(null)
-    }
-
-    mediaEl.addEventListener('timeupdate', onTimeUpdate)
-    mediaEl.addEventListener('ended', onEnded)
-    return () => {
-      mediaEl.removeEventListener('timeupdate', onTimeUpdate)
-      mediaEl.removeEventListener('ended', onEnded)
-    }
-  }, [mediaEl, segments, filteredIds])
+    if (found !== null && !filteredIds.has(found)) return null
+    return found
+  }, [player, playerCurrentTime, playerDuration, segments, filteredIds])
 
   // --- Seek ---
 
   const seekTo = useCallback((ms: number) => {
-    const el = mediaElRef.current
-    if (!el) return
-    el.currentTime = ms / 1000
-    if (el.paused) el.play()
+    const p = playerRef.current
+    if (!p) return
+    p.seekTo(ms / 1000)
+    if (!p.playing) p.togglePlay()
   }, [])
 
   // --- Export ---

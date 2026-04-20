@@ -54,6 +54,20 @@ export type MediaControlsProps = {
   onSetClipBound?: (field: 'startSec' | 'endSec') => void
   /** Slice the active clip at the current playhead position. */
   onSliceClip?: () => void
+  /**
+   * When set, frame-stepping (and the keyboard shortcut) are disabled and the
+   * relevant buttons display this string as a tooltip. Used for Bilibili
+   * sources where `requestVideoFrameCallback` isn't reachable through the
+   * postMessage bridge.
+   */
+  frameSteppingDisabledReason?: string | null
+  /**
+   * When true, the progress bar still renders (background + playhead + clip
+   * overlays) but the waveform-peaks layer is skipped. Use for sources whose
+   * raw bytes can't be fetched/decoded by the parent page (e.g. Bilibili
+   * iframe sources whose `src` is an HTML page URL, not an audio stream).
+   */
+  peaksDisabled?: boolean
 }
 
 export function MediaControls({
@@ -66,9 +80,11 @@ export function MediaControls({
   onActiveClipChange,
   onSetClipBound,
   onSliceClip,
+  frameSteppingDisabledReason,
+  peaksDisabled,
 }: MediaControlsProps) {
+  const frameStepDisabled = !!frameSteppingDisabledReason
   const {
-    mediaEl,
     playing,
     buffering,
     currentTime,
@@ -124,7 +140,7 @@ export function MediaControls({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !mediaEl || !duration) return
+    if (!canvas || !duration || peaksDisabled) return
 
     const controller = new AbortController()
     const scheduler = createPeakScheduler(canvas)
@@ -181,7 +197,7 @@ export function MediaControls({
       scheduler.dispose()
       schedulerRef.current = null
     }
-  }, [mediaEl, src, duration, mediaFile, sourceKey, syncCanvas])
+  }, [src, duration, mediaFile, sourceKey, syncCanvas, peaksDisabled])
 
   const startEditingTime = () => {
     setTimeInputValue(formatTime(currentTime))
@@ -237,7 +253,7 @@ export function MediaControls({
   const handleWheel = useCallback(
     (e: WheelEvent) => {
       e.preventDefault()
-      if (!mediaEl) return
+      if (!duration) return
 
       if (e.metaKey || e.ctrlKey) {
         const bar = barRef.current
@@ -266,13 +282,10 @@ export function MediaControls({
       const absDelta = Math.abs(delta)
       const frameStep = 1 / effectiveFps
       const seconds = absDelta < 10 ? frameStep : (absDelta / 100) * 1
-      const newTime = Math.max(
-        0,
-        Math.min(mediaEl.duration || 0, mediaEl.currentTime + (delta > 0 ? -seconds : seconds))
-      )
+      const newTime = Math.max(0, Math.min(duration, currentTime + (delta > 0 ? -seconds : seconds)))
       seekTo(newTime)
     },
-    [effectiveFps, mediaEl, seekTo, zoom]
+    [effectiveFps, duration, currentTime, seekTo, zoom]
   )
 
   useEffect(() => {
@@ -325,8 +338,8 @@ export function MediaControls({
 
   useHotkeys('left', () => seekBySeconds(-1), { preventDefault: true })
   useHotkeys('right', () => seekBySeconds(1), { preventDefault: true })
-  useHotkeys('alt+left', () => stepFrame(-1), { preventDefault: true })
-  useHotkeys('alt+right', () => stepFrame(1), { preventDefault: true })
+  useHotkeys('alt+left', () => !frameStepDisabled && stepFrame(-1), { preventDefault: true })
+  useHotkeys('alt+right', () => !frameStepDisabled && stepFrame(1), { preventDefault: true })
   useHotkeys('ctrl+left, meta+left', () => seekBySeconds(-5), { preventDefault: true })
   useHotkeys('ctrl+right, meta+right', () => seekBySeconds(5), { preventDefault: true })
   useHotkeys('space', () => togglePlay(), { preventDefault: true })
@@ -464,9 +477,21 @@ export function MediaControls({
           </button>
         )}
 
-        <Button size='icon-sm' variant='ghost' onClick={() => stepFrame(-1)} title='Previous frame'>
-          <IconCaretLeftFilled />
-        </Button>
+        <Tooltip label={frameSteppingDisabledReason ?? 'Previous frame'} triggerOptions={{ asChild: true }}>
+          {/* Wrapper span receives pointer events so the tooltip works even
+              while the button is disabled. */}
+          <span className='inline-flex'>
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              onClick={() => stepFrame(-1)}
+              disabled={frameStepDisabled}
+              aria-label='Previous frame'
+            >
+              <IconCaretLeftFilled />
+            </Button>
+          </span>
+        </Tooltip>
 
         <Button size='icon-sm' variant='ghost' onClick={togglePlay}>
           {buffering ? (
@@ -478,9 +503,19 @@ export function MediaControls({
           )}
         </Button>
 
-        <Button onClick={() => stepFrame(1)} size='icon-sm' variant='ghost' title='Next frame'>
-          <IconCaretRightFilled />
-        </Button>
+        <Tooltip label={frameSteppingDisabledReason ?? 'Next frame'} triggerOptions={{ asChild: true }}>
+          <span className='inline-flex'>
+            <Button
+              onClick={() => stepFrame(1)}
+              size='icon-sm'
+              variant='ghost'
+              disabled={frameStepDisabled}
+              aria-label='Next frame'
+            >
+              <IconCaretRightFilled />
+            </Button>
+          </span>
+        </Tooltip>
 
         <Timestamp seconds={duration} className='shrink-0 font-mono text-xs' />
 

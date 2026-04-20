@@ -14,6 +14,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Virtuoso } from 'react-virtuoso'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
+import type { MediaPlayerHandle } from '@/hooks/useMediaPlayer'
 import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
@@ -55,8 +56,8 @@ type ClipsManagerProps = {
   sourceKey: string | null
   /** Remote URL or local File to extract clip data from. */
   clipSource: ClipSource | null
-  /** The active `<audio>`/`<video>` element used for playhead position and seeking. */
-  audioEl: HTMLMediaElement | null
+  /** Player handle used to read the playhead and to seek when a clip row is clicked. */
+  player: MediaPlayerHandle
   /** Total duration of the loaded media in seconds. */
   totalDurationSec: number
   /** Original filename of the media (used in clips project export). */
@@ -101,7 +102,7 @@ export function ClipsManager({
   clips,
   sourceKey,
   clipSource,
-  audioEl,
+  player,
   totalDurationSec,
   mediaFileName,
   baseName,
@@ -119,10 +120,13 @@ export function ClipsManager({
   clipsSettingsOpen,
   onClipsSettingsOpenChange,
 }: ClipsManagerProps) {
-  const audioElRef = useRef(audioEl)
+  // Keep `player` available to imperative callbacks (addClip, sliceClip, seekTo)
+  // through a ref, so they can stay stable across re-renders without depending
+  // on the live `player.currentTime` / `player.playing` for their identity.
+  const playerRef = useRef(player)
   useEffect(() => {
-    audioElRef.current = audioEl
-  }, [audioEl])
+    playerRef.current = player
+  }, [player])
 
   const {
     addClip: historyAdd,
@@ -221,7 +225,7 @@ export function ClipsManager({
 
   const addClip = useCallback(() => {
     if (!sourceKey) return
-    const currentTime = audioElRef.current?.currentTime ?? 0
+    const currentTime = playerRef.current?.currentTime ?? 0
     const clip: Clip = {
       id: crypto.randomUUID(),
       sourceKey,
@@ -238,7 +242,7 @@ export function ClipsManager({
     if (!sourceKey || !activeClipId) return
     const clip = clips.find(c => c.id === activeClipId)
     if (!clip) return
-    const t = audioElRef.current?.currentTime ?? 0
+    const t = playerRef.current?.currentTime ?? 0
     if (t <= clip.startSec || t >= clip.endSec) return
     const newClip: Clip = {
       id: crypto.randomUUID(),
@@ -268,10 +272,10 @@ export function ClipsManager({
   )
 
   const seekTo = useCallback((sec: number) => {
-    const el = audioElRef.current
-    if (!el) return
-    el.currentTime = sec
-    if (el.paused) el.play()
+    const p = playerRef.current
+    if (!p) return
+    p.seekTo(sec)
+    if (!p.playing) p.togglePlay()
   }, [])
 
   useEffect(() => {

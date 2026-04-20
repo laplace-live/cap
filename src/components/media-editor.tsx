@@ -11,12 +11,14 @@ import { toast } from 'sonner'
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 import type { ClipSource } from '@/lib/mp4-clip'
 
+import { buildBilibiliPlayerSrc, isBilibiliUrl, parseBilibiliUrl } from '@/lib/bilibili'
 import { ACCEPTED_MEDIA_FORMATS, DEMO_CLIPS_URL, DEMO_MEDIA_URL, DEMO_SUBTITLE_URL } from '@/lib/const'
 import { type Clip, db } from '@/lib/db'
 import { nf } from '@/lib/numbers'
 
 import { useSettings } from '@/stores/useSettings'
 
+import { useBiliBridge } from '@/hooks/useBiliBridge'
 import { type PendingClipImport, useClipSource } from '@/hooks/useClipSource'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
@@ -164,7 +166,35 @@ export default function MediaEditor({
   const filename = externalFilename ?? overrideFile?.name ?? localMediaFile?.name ?? 'Untitled'
   const baseName = filename.replace(/\.[^.]+$/, '')
 
-  const player = useMediaPlayer()
+  // --- Source routing ---
+  // Bilibili URLs go through `useBiliBridge` (postMessage to the helper
+  // userscript inside the iframe). Everything else uses the `<video>`-backed
+  // `useMediaPlayer`. We always call both hooks (Rules of Hooks), then
+  // pick one as the active `MediaPlayerHandle` for the editor.
+  const biliRef = useMemo(() => parseBilibiliUrl(resolvedUrl), [resolvedUrl])
+  const isBili = biliRef != null
+  const biliSrc = useMemo(
+    () =>
+      biliRef
+        ? buildBilibiliPlayerSrc({
+            bvid: biliRef.bvid,
+            aid: biliRef.aid,
+            page: biliRef.page,
+            startSec: biliRef.startSec,
+            // Match the local-`<video>` UX: load metadata only, wait for the
+            // user to press Play. The bridge still polls `currentTime` once
+            // playback starts, so transcript sync kicks in the moment the
+            // user hits play (or seeks via the timeline).
+            autoplay: false,
+            muted: false,
+          })
+        : null,
+    [biliRef]
+  )
+
+  const nativePlayer = useMediaPlayer()
+  const biliBridge = useBiliBridge(isBili)
+  const player = isBili ? biliBridge : nativePlayer
   const { handleRef } = player
 
   const showSpeakerPerChunk = useSettings(s => s.transcriptShowSpeakerPerChunk)
@@ -196,7 +226,7 @@ export default function MediaEditor({
     handleDownloadTXT,
   } = useTranscriptViewer({
     transcript,
-    mediaEl: player.mediaEl,
+    player,
     showSpeakerPerChunk,
     baseName,
     isLocalSrt,
@@ -207,19 +237,31 @@ export default function MediaEditor({
   // Local-file branches win over remote-URL branches at the same precedence
   // level so clip export can stream-copy bytes directly from the `File` —
   // remote `mediaUrl` would force a network re-fetch (and CORS) for every cut.
+  //
+  // Bilibili sources are intentionally *not* turned into a `ClipSource`: the
+  // page URL isn't a directly fetchable MP4. Clip metadata (markers,
+  // LosslessCut JSON) still works because that path uses `sourceKey` —
+  // computed below from the page URL — to namespace the clips. The MP4
+  // export flow checks `!!clipSource` and stays disabled.
   const clipSource = useMemo<ClipSource | null>(() => {
     if (overrideFile) return { type: 'local', file: overrideFile }
-    if (hasOverride && resolvedUrl) return { type: 'remote', url: resolvedUrl }
+    if (hasOverride && resolvedUrl && !isBilibiliUrl(resolvedUrl)) return { type: 'remote', url: resolvedUrl }
     if (localMediaFile) return { type: 'local', file: localMediaFile }
-    if (mediaUrl) return { type: 'remote', url: mediaUrl }
+    if (mediaUrl && !isBilibiliUrl(mediaUrl)) return { type: 'remote', url: mediaUrl }
     return null
   }, [overrideFile, hasOverride, resolvedUrl, localMediaFile, mediaUrl])
 
   const sourceKey = useMemo(() => {
-    if (!clipSource) return null
+    // Bilibili sources have no `clipSource` but still benefit from
+    // clip-metadata persistence keyed off the page URL so re-opening the
+    // same video re-loads its markers.
+    if (!clipSource) {
+      if (isBili && resolvedUrl) return resolvedUrl
+      return null
+    }
     if (clipSource.type === 'remote') return clipSource.url
     return `${clipSource.file.name}:${clipSource.file.size}`
-  }, [clipSource])
+  }, [clipSource, isBili, resolvedUrl])
 
   const clips = useLiveQuery(
     () => (sourceKey ? db.clips.where('sourceKey').equals(sourceKey).sortBy('createdAt') : []),
@@ -258,6 +300,30 @@ export default function MediaEditor({
   useEffect(() => {
     if (clipsUrl) loadClipUrl(clipsUrl)
   }, [clipsUrl, loadClipUrl])
+
+  // Helper-missing prompt: when a Bilibili source is loaded but the
+  // userscript hasn't responded to the handshake within 5 s, surface a
+  // single, dismissable toast with a one-click install link. The stable
+  // `id` keeps re-renders from spamming the same toast.
+  useEffect(() => {
+    if (!isBili) return
+    if (biliBridge.bridgeStatus !== 'missing') return
+    toast.message('Install LAPLACE Cap Helper to control Bilibili playback', {
+      id: 'laplace-cap-helper-install',
+      description:
+        'Without the helper userscript, the editor can show the Bilibili player but cannot drive playback for transcript sync.',
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: 'Install',
+        onClick: () => {
+          window.open('/laplace-cap-helper.user.js', '_blank', 'noopener,noreferrer')
+        },
+      },
+    })
+    return () => {
+      toast.dismiss('laplace-cap-helper-install')
+    }
+  }, [isBili, biliBridge.bridgeStatus])
 
   const loadDemoProject = useCallback(() => {
     loadUrl(DEMO_MEDIA_URL)
@@ -457,11 +523,12 @@ export default function MediaEditor({
             <DialogHeader>
               <DialogTitle>Load Media from URL</DialogTitle>
               <DialogDescription>
-                The remote server must have proper CORS headers configured for playback to work.
+                Direct video URLs (.mp4 / .webm / .mov) require CORS headers on the remote server. Bilibili video URLs
+                are supported via the LAPLACE Cap Helper userscript.
               </DialogDescription>
             </DialogHeader>
             <Input
-              placeholder='https://example.com/video.mp4'
+              placeholder='https://domain.tld/video.mp4 or https://b23.tv/BV1CtQkBRE9w'
               value={urlInput}
               onChange={e => setUrlInput(e.target.value)}
               autoFocus
@@ -632,13 +699,19 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Local Media…</MenubarItem>
               <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Media from URL…</MenubarItem>
-              {mediaUrl && (
-                <MenubarItem asChild>
-                  <a href={mediaUrl} download={filename} target='_blank' rel='noopener'>
-                    Download Media
-                  </a>
-                </MenubarItem>
-              )}
+              {mediaUrl &&
+                (isBili ? (
+                  // The Bilibili page URL isn't a directly downloadable
+                  // stream, so the menu item would 404 / show an HTML page
+                  // dump. Surface the limitation rather than hiding it.
+                  <MenubarItem disabled>Download Media (not available for Bilibili)</MenubarItem>
+                ) : (
+                  <MenubarItem asChild>
+                    <a href={mediaUrl} download={filename} target='_blank' rel='noopener'>
+                      Download Media
+                    </a>
+                  </MenubarItem>
+                ))}
               <MenubarItem onClick={clearFile} disabled={!hasOverride}>
                 Unload Media
               </MenubarItem>
@@ -703,7 +776,9 @@ export default function MediaEditor({
                 disabled={isExportingClips || !clipSource || clips.length === 0}
                 onClick={() => exportAllClipsRef.current?.()}
               >
-                Export All Clips{clips.length > 0 ? ` (${clips.length})` : ''}
+                {isBili
+                  ? 'Export All Clips (not available for Bilibili)'
+                  : `Export All Clips${clips.length > 0 ? ` (${clips.length})` : ''}`}
               </MenubarItem>
               <MenubarItem disabled={clips.length === 0} onClick={() => exportClipsProjectRef.current?.()}>
                 Export as LosslessCut Project
@@ -725,25 +800,43 @@ export default function MediaEditor({
         {/* Left: Media + Toolbar */}
         <ResizablePanel id='media' defaultSize='55%' minSize='20%' className='overflow-y-auto p-3'>
           {resolvedUrl ? (
-            <>
-              {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally */}
-              <video
-                ref={handleRef}
-                src={resolvedUrl}
-                preload='metadata'
-                playsInline
-                className={player.hasVideo ? 'size-full self-center rounded-md object-contain' : 'hidden'}
-                onClick={player.togglePlay}
-              />
-
-              {/* Toolbar */}
-            </>
+            isBili && biliSrc ? (
+              // Bilibili source: render the official iframe player. The
+              // helper userscript inside that iframe drives playback through
+              // `useBiliBridge` (the active `player` in scope). The iframe
+              // is `key`'d on its src so re-loading a different video forces
+              // a fresh handshake.
+              <div className='size-full overflow-hidden rounded-md bg-black'>
+                <iframe
+                  ref={handleRef}
+                  title='Bilibili Player'
+                  src={biliSrc}
+                  key={biliSrc}
+                  className='size-full'
+                  allow='autoplay; fullscreen; encrypted-media'
+                  allowFullScreen
+                  referrerPolicy='no-referrer'
+                />
+              </div>
+            ) : (
+              <>
+                {/* biome-ignore lint/a11y/useMediaCaption: captions are handled externally */}
+                <video
+                  ref={handleRef}
+                  src={resolvedUrl}
+                  preload='metadata'
+                  playsInline
+                  className={player.hasVideo ? 'size-full self-center rounded-md object-contain' : 'hidden'}
+                  onClick={player.togglePlay}
+                />
+              </>
+            )
           ) : (
             <div className='flex size-full items-center justify-center'>
               <p className='text-center text-fg/30 text-sm'>
                 Drag media files onto the editor
                 <br />
-                or use File &gt; Load Media…
+                or use File &gt; Load Media… (local file or Bilibili URL)
               </p>
             </div>
           )}
@@ -817,7 +910,7 @@ export default function MediaEditor({
                           isActive={activeSegId === seg.id}
                           isClipCovered={isClipCovered}
                           allTokens={tokens}
-                          audioEl={player.mediaEl}
+                          currentTimeMs={resolvedUrl ? player.currentTime * 1000 : null}
                           onRename={handleRenameSpeaker}
                           onSeek={resolvedUrl ? seekTo : undefined}
                           onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}
@@ -862,7 +955,7 @@ export default function MediaEditor({
             clips={clips}
             sourceKey={sourceKey}
             clipSource={clipSource}
-            audioEl={player.mediaEl}
+            player={player}
             totalDurationSec={totalDurationSec}
             mediaFileName={filename}
             baseName={baseName}
@@ -894,10 +987,19 @@ export default function MediaEditor({
             activeClipId={activeClipId}
             onActiveClipChange={setActiveClipId}
             onSetClipBound={(field: 'startSec' | 'endSec') => {
-              if (!player.mediaEl || !activeClipId) return
-              updateClipRef.current?.(activeClipId, { [field]: player.mediaEl.currentTime })
+              if (!activeClipId || !resolvedUrl) return
+              updateClipRef.current?.(activeClipId, { [field]: player.currentTime })
             }}
             onSliceClip={() => sliceClipRef.current?.()}
+            frameSteppingDisabledReason={
+              isBili
+                ? 'Frame stepping is not available for Bilibili sources — load a local file or non-Bilibili URL to enable.'
+                : null
+            }
+            // Bilibili page URLs aren't fetchable as audio bytes, so the
+            // waveform-peaks layer can't be computed. The progress bar
+            // itself (background, playhead, clip overlays) still renders.
+            peaksDisabled={isBili}
           />
         </div>
       )}
@@ -914,6 +1016,7 @@ export default function MediaEditor({
                 ? `Remote — ${filename}`
                 : 'None'}
         </span>
+        {isBili && <BiliBridgeStatus bridge={biliBridge} />}
         <span>
           Subtitles:{' '}
           {externalTranscript
@@ -938,5 +1041,42 @@ export default function MediaEditor({
         )}
       </footer>
     </DropOverlay>
+  )
+}
+
+/**
+ * Footer status pill for the LAPLACE Cap Helper bridge. Mirrors the same
+ * color scheme as the `/bili-probe` page so users see consistent feedback.
+ */
+function BiliBridgeStatus({ bridge }: { bridge: ReturnType<typeof useBiliBridge> }) {
+  const dot = (() => {
+    switch (bridge.bridgeStatus) {
+      case 'detected':
+        return bridge.playerReady ? 'bg-emerald-500' : 'bg-amber-500'
+      case 'pinging':
+        return 'bg-blue-500 animate-pulse'
+      case 'missing':
+        return 'bg-rose-500'
+      default:
+        return 'bg-fg/30'
+    }
+  })()
+  const label = (() => {
+    switch (bridge.bridgeStatus) {
+      case 'idle':
+        return 'Helper: idle'
+      case 'pinging':
+        return 'Helper: pinging…'
+      case 'detected':
+        return `Helper v${bridge.helperVersion ?? '?'}${bridge.playerReady ? ' · ready' : ' · waiting'}`
+      case 'missing':
+        return 'Helper: not detected'
+    }
+  })()
+  return (
+    <span className='flex items-center gap-1.5'>
+      <span className={`size-2 rounded-full ${dot}`} aria-hidden />
+      <span>{label}</span>
+    </span>
   )
 }

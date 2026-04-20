@@ -4,7 +4,7 @@
  */
 
 import { IconArrowLeftDashed, IconArrowRightDashed } from '@tabler/icons-react'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { TranscriptSegment } from '@/lib/transcript'
@@ -47,13 +47,18 @@ function KaraokeText({
   allTokens,
   startIdx,
   endIdx,
-  audioEl,
+  currentTimeMs,
+  onSeek,
   highlights,
 }: {
   allTokens: TranscriptToken[]
   startIdx: number
   endIdx: number
-  audioEl: HTMLMediaElement
+  /** Live playback position in milliseconds. Parent re-renders this at the
+   *  cadence of its player (RAF for `<video>`, ~100 ms for the Bilibili bridge). */
+  currentTimeMs: number
+  /** Seek the player to a token's start time (in ms) and play. */
+  onSeek: (ms: number) => void
   highlights: string[]
 }) {
   const tokens = useMemo(
@@ -61,64 +66,17 @@ function KaraokeText({
     [allTokens, startIdx, endIdx]
   )
 
-  const [spokenCount, setSpokenCount] = useState(0)
-  const spokenCountRef = useRef(0)
-  const rafRef = useRef(0)
-
-  useEffect(() => {
-    const sync = () => {
-      const ms = audioEl.currentTime * 1000
-      let count = 0
-      for (let i = 0; i < tokens.length; i++) {
-        if (ms >= tokens[i].start_ms) count = i + 1
-        else break
-      }
-      if (count !== spokenCountRef.current) {
-        spokenCountRef.current = count
-        setSpokenCount(count)
-      }
+  // Highlighting is now a pure function of `currentTimeMs` — no event
+  // listeners or RAF loop required, since the parent already re-renders this
+  // component every time the player's `currentTime` changes.
+  const spokenCount = useMemo(() => {
+    let count = 0
+    for (let i = 0; i < tokens.length; i++) {
+      if (currentTimeMs >= tokens[i].start_ms) count = i + 1
+      else break
     }
-
-    const tick = () => {
-      sync()
-      rafRef.current = requestAnimationFrame(tick)
-    }
-
-    const startLoop = () => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = requestAnimationFrame(tick)
-    }
-
-    const stopLoop = () => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = 0
-    }
-
-    sync()
-    if (!audioEl.paused) startLoop()
-
-    const onPlay = () => startLoop()
-    const onStop = () => {
-      stopLoop()
-      sync()
-    }
-
-    audioEl.addEventListener('play', onPlay)
-    audioEl.addEventListener('playing', onPlay)
-    audioEl.addEventListener('pause', onStop)
-    audioEl.addEventListener('ended', onStop)
-    audioEl.addEventListener('timeupdate', sync)
-    audioEl.addEventListener('seeked', sync)
-    return () => {
-      stopLoop()
-      audioEl.removeEventListener('play', onPlay)
-      audioEl.removeEventListener('playing', onPlay)
-      audioEl.removeEventListener('pause', onStop)
-      audioEl.removeEventListener('ended', onStop)
-      audioEl.removeEventListener('timeupdate', sync)
-      audioEl.removeEventListener('seeked', sync)
-    }
-  }, [audioEl, tokens])
+    return count
+  }, [tokens, currentTimeMs])
 
   return (
     <>
@@ -130,10 +88,7 @@ function KaraokeText({
           <span
             key={`${token.start_ms}-${token.end_ms}-${i}`}
             className={cn('cursor-pointer transition-colors duration-150', spoken ? 'text-fg' : 'text-fg/50')}
-            onDoubleClick={() => {
-              audioEl.currentTime = token.start_ms / 1000
-              if (audioEl.paused) audioEl.play()
-            }}
+            onDoubleClick={() => onSeek(token.start_ms)}
           >
             {highlights.length > 0 ? <HighlightedText text={text} highlights={highlights} /> : text}
           </span>
@@ -232,11 +187,15 @@ export type SegmentRowProps = {
   isClipCovered?: boolean
   /** Full token list — required for karaoke rendering in the active segment. */
   allTokens?: TranscriptToken[]
-  /** Media element — required alongside `allTokens` for karaoke sync. */
-  audioEl?: HTMLMediaElement | null
+  /**
+   * Live playback position in ms. When provided alongside `allTokens` and
+   * `onSeek`, the active row renders karaoke-highlighted tokens that track
+   * the playhead. `null`/`undefined` falls back to the static text view.
+   */
+  currentTimeMs?: number | null
   /** Called when the user renames a speaker via the inline popover. */
   onRename: (speaker: string, name: string) => void
-  /** Seek media to a timestamp. When absent, timestamps are non-interactive. */
+  /** Seek media to a timestamp (in ms). When absent, timestamps are non-interactive. */
   onSeek?: (ms: number) => void
   /** Set the active clip's start or end bound from this segment's timing. */
   onSetActiveClipBound?: (field: 'startSec' | 'endSec', sec: number) => void
@@ -250,11 +209,13 @@ export const SegmentRow = memo(function SegmentRow({
   isActive,
   isClipCovered,
   allTokens,
-  audioEl,
+  currentTimeMs,
   onRename,
   onSeek,
   onSetActiveClipBound,
 }: SegmentRowProps) {
+  const showKaraoke = !!isActive && !!allTokens && currentTimeMs != null && !!onSeek
+
   return (
     <div
       className={cn(
@@ -313,19 +274,16 @@ export const SegmentRow = memo(function SegmentRow({
         )}
       </div>
       <p
-        className={cn(
-          'leading-relaxed',
-          isActive && !(allTokens && audioEl) && 'text-fg',
-          !isActive && onSeek && 'text-fg/70'
-        )}
+        className={cn('leading-relaxed', isActive && !showKaraoke && 'text-fg', !isActive && onSeek && 'text-fg/70')}
         onDoubleClick={!isActive && onSeek ? () => onSeek(seg.startMs) : undefined}
       >
-        {isActive && allTokens && audioEl ? (
+        {showKaraoke ? (
           <KaraokeText
             allTokens={allTokens}
             startIdx={seg.id}
             endIdx={seg.tokenEndIdx}
-            audioEl={audioEl}
+            currentTimeMs={currentTimeMs}
+            onSeek={onSeek}
             highlights={highlights}
           />
         ) : (

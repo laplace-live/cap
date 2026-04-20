@@ -1,6 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { buildBilibiliPlayerSrc, extractBilibiliIds } from '@/lib/bilibili'
+
+import { useBiliBridge } from '@/hooks/useBiliBridge'
+
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,11 +21,11 @@ export const Route = createFileRoute('/bili-probe')({
 // Two coexisting test surfaces:
 //   1. Raw format buttons (A/B/C/D) — fire arbitrary payloads at the iframe
 //      to confirm the *native* player ignores postMessage. Kept for posterity.
-//   2. Helper Bridge — speaks the `ns: 'laplace-cap'` protocol implemented by
-//      the LAPLACE Cap Helper userscript (see `helper/src/main.ts`). Detects
-//      whether the script is installed and exercises the real control surface.
+//   2. Helper Bridge — driven by `useBiliBridge`, which speaks the
+//      `ns: 'laplace-cap'` protocol implemented by the LAPLACE Cap Helper
+//      userscript (see `helper/src/main.ts`). Detects whether the script is
+//      installed and exercises the real control surface.
 
-const BRIDGE_NS = 'laplace-cap'
 const HELPER_INSTALL_URL = '/laplace-cap-helper.user.js'
 
 type LogEntry = {
@@ -33,44 +37,6 @@ type LogEntry = {
   raw: unknown
   pretty: string
   note?: string
-}
-
-const BV_REGEX = /BV[0-9A-Za-z]{10}/
-const AV_REGEX = /(?:^|[?&/])(?:av|aid)[=/]?(\d{1,12})/i
-
-function extractIds(input: string): { bvid?: string; aid?: string } {
-  const trimmed = input.trim()
-  if (!trimmed) return {}
-  const bvMatch = trimmed.match(BV_REGEX)
-  if (bvMatch) return { bvid: bvMatch[0] }
-  const avMatch = trimmed.match(AV_REGEX)
-  if (avMatch) return { aid: avMatch[1] }
-  return {}
-}
-
-function buildSrc(opts: {
-  bvid?: string
-  aid?: string
-  page: number
-  startSec: number
-  autoplay: boolean
-  muted: boolean
-  danmaku: boolean
-  asWide: boolean
-  highQuality: boolean
-}): string | null {
-  if (!opts.bvid && !opts.aid) return null
-  const params = new URLSearchParams()
-  if (opts.bvid) params.set('bvid', opts.bvid)
-  if (opts.aid) params.set('aid', opts.aid)
-  params.set('p', String(opts.page))
-  if (opts.startSec > 0) params.set('t', String(opts.startSec))
-  params.set('autoplay', opts.autoplay ? '1' : '0')
-  params.set('muted', opts.muted ? '1' : '0')
-  params.set('danmaku', opts.danmaku ? '1' : '0')
-  params.set('as_wide', opts.asWide ? '1' : '0')
-  params.set('high_quality', opts.highQuality ? '1' : '0')
-  return `https://player.bilibili.com/player.html?${params.toString()}`
 }
 
 function describeData(data: unknown): { kind: 'string' | 'object' | 'other'; pretty: string } {
@@ -218,17 +184,19 @@ const COMMANDS: Cmd[] = [
   { id: 'D-bili-cmd', group: 'D · misc / bare', label: 'bili-style {cmd,...}', build: () => ({ cmd: 'play' }) },
 ]
 
-type BridgeStatusValue =
-  | { state: 'idle' }
-  | { state: 'pinging' }
-  | { state: 'detected'; version: string; ready: boolean }
-  | { state: 'missing' }
-
-function BridgeStatusBadge({ status }: { status: BridgeStatusValue }) {
+function BridgeStatusBadge({
+  status,
+  version,
+  ready,
+}: {
+  status: 'idle' | 'pinging' | 'detected' | 'missing'
+  version: string | null
+  ready: boolean
+}) {
   const dotClass = (() => {
-    switch (status.state) {
+    switch (status) {
       case 'detected':
-        return status.ready ? 'bg-emerald-500' : 'bg-amber-500'
+        return ready ? 'bg-emerald-500' : 'bg-amber-500'
       case 'pinging':
         return 'bg-blue-400 animate-pulse'
       case 'missing':
@@ -238,13 +206,13 @@ function BridgeStatusBadge({ status }: { status: BridgeStatusValue }) {
     }
   })()
   const label = (() => {
-    switch (status.state) {
+    switch (status) {
       case 'idle':
         return 'Idle'
       case 'pinging':
         return 'Pinging…'
       case 'detected':
-        return `Helper v${status.version}${status.ready ? ' · player ready' : ' · waiting for player'}`
+        return `Helper v${version ?? '?'}${ready ? ' · player ready' : ' · waiting for player'}`
       case 'missing':
         return 'Helper not detected'
     }
@@ -278,21 +246,28 @@ function BiliProbe() {
   const [log, setLog] = useState<LogEntry[]>([])
   const logIdRef = useRef(0)
 
-  // --- Helper Bridge state ---
-  type BridgeStatus =
-    | { state: 'idle' }
-    | { state: 'pinging' }
-    | { state: 'detected'; version: string; ready: boolean }
-    | { state: 'missing' }
-  const [bridge, setBridge] = useState<BridgeStatus>({ state: 'idle' })
-  const bridgeIdRef = useRef(0)
-  const pingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [bridgeLastValue, setBridgeLastValue] = useState<{ label: string; value: unknown } | null>(null)
+  // --- Helper Bridge ---
+  // The hook owns the iframe ref + ping handshake + currentTime polling.
+  // We keep our own `iframeRef` alongside (via a callback ref below) so the
+  // raw format-A/B/C/D buttons can still send arbitrary postMessages for
+  // protocol-archaeology purposes.
+  const bridge = useBiliBridge(!!mountedSrc)
 
-  const { bvid, aid } = useMemo(() => extractIds(urlInput), [urlInput])
+  const { bvid, aid } = useMemo(() => extractBilibiliIds(urlInput), [urlInput])
 
   const previewSrc = useMemo(
-    () => buildSrc({ bvid, aid, page, startSec, autoplay, muted, danmaku, asWide, highQuality }),
+    () =>
+      buildBilibiliPlayerSrc({
+        bvid,
+        aid,
+        page,
+        startSec,
+        autoplay,
+        muted,
+        danmaku,
+        asWide,
+        highQuality,
+      }),
     [bvid, aid, page, startSec, autoplay, muted, danmaku, asWide, highQuality]
   )
 
@@ -304,41 +279,16 @@ function BiliProbe() {
     })
   }, [])
 
-  // Capture every postMessage event the parent receives. We can't restrict by
-  // origin up front because we want to *see* whatever the player emits, even
-  // if it's from an unexpected sub-origin.
+  // Capture every postMessage event the parent receives — this drives the
+  // human-readable log on the right side. The hook already handles the
+  // protocol state machine separately; this listener is purely diagnostic.
+  // We don't restrict by origin so unexpected sub-origins still show up.
   useEffect(() => {
     const handler = (e: MessageEvent) => {
       // Skip messages we sent to ourselves accidentally (e.g. dev tooling).
       if (e.source === window) return
       const { kind, pretty } = describeData(e.data)
       appendLog({ direction: 'in', origin: e.origin || '(no origin)', dataKind: kind, raw: e.data, pretty })
-
-      // Hand-off to the bridge state machine. Any message tagged with
-      // `ns: 'laplace-cap'` from the player iframe is from our helper.
-      const data = e.data as {
-        ns?: unknown
-        type?: unknown
-        version?: unknown
-        ready?: unknown
-        value?: unknown
-      } | null
-      if (data && typeof data === 'object' && data.ns === BRIDGE_NS && e.origin === 'https://player.bilibili.com') {
-        const type = String(data.type ?? '')
-        if (type === 'ping:reply' || type === 'ready') {
-          if (pingTimeoutRef.current) {
-            clearTimeout(pingTimeoutRef.current)
-            pingTimeoutRef.current = null
-          }
-          setBridge({
-            state: 'detected',
-            version: String(data.version ?? '?'),
-            ready: type === 'ready' ? true : Boolean(data.ready),
-          })
-        } else if (type === 'getCurrentTime:reply' || type === 'getDuration:reply') {
-          setBridgeLastValue({ label: type.replace(':reply', ''), value: data.value })
-        }
-      }
     }
     window.addEventListener('message', handler)
     return () => window.removeEventListener('message', handler)
@@ -349,8 +299,6 @@ function BiliProbe() {
     setMountedSrc(previewSrc)
     setLog([])
     logIdRef.current = 0
-    setBridge({ state: 'pinging' })
-    setBridgeLastValue(null)
   }, [previewSrc])
 
   const send = useCallback(
@@ -394,43 +342,22 @@ function BiliProbe() {
   )
 
   // --- Helper Bridge actions ---
-  const bridgeCmd = useCallback(
-    (type: string, extra: Record<string, unknown> = {}) => {
-      const id = ++bridgeIdRef.current
-      send({ ns: BRIDGE_NS, type, id, ...extra }, `bridge · ${type}`)
-    },
-    [send]
+  // All bridge commands go through the hook's `MediaPlayerHandle` API — the
+  // hook handles request id correlation, timeouts, and reply parsing. Inbound
+  // bridge messages still land in the diagnostic log via the global listener
+  // above; outbound bridge calls are visible only via the eventual reply.
+  const bridgeRing = useCallback(
+    (note: string) =>
+      appendLog({
+        direction: 'out',
+        origin: 'https://player.bilibili.com',
+        dataKind: 'object',
+        raw: { note },
+        pretty: `(via useBiliBridge) ${note}`,
+        note: `bridge · ${note}`,
+      }),
+    [appendLog]
   )
-
-  // Send a `ping` after the iframe loads, then arm a fallback timer so the
-  // bridge falls into the `missing` state if no reply arrives within 5 s.
-  // The userscript runs at `document-start` and registers its message
-  // listener immediately, so a single ping at `iframe.onload` is normally
-  // enough — but we fire two retries (at 1 s and 2 s) to be defensive.
-  const handleIframeLoad = useCallback(() => {
-    if (!mountedSrc) return
-    bridgeCmd('ping')
-    const t1 = setTimeout(() => bridgeCmd('ping'), 1000)
-    const t2 = setTimeout(() => bridgeCmd('ping'), 2500)
-    if (pingTimeoutRef.current) clearTimeout(pingTimeoutRef.current)
-    pingTimeoutRef.current = setTimeout(() => {
-      setBridge(s => (s.state === 'pinging' ? { state: 'missing' } : s))
-    }, 5000)
-    return () => {
-      clearTimeout(t1)
-      clearTimeout(t2)
-    }
-  }, [mountedSrc, bridgeCmd])
-
-  useEffect(() => {
-    if (mountedSrc) return
-    setBridge({ state: 'idle' })
-    setBridgeLastValue(null)
-    if (pingTimeoutRef.current) {
-      clearTimeout(pingTimeoutRef.current)
-      pingTimeoutRef.current = null
-    }
-  }, [mountedSrc])
 
   const sendCommand = useCallback(
     (cmd: Cmd) => {
@@ -566,7 +493,13 @@ function BiliProbe() {
           <div className='aspect-video w-full shrink-0 overflow-hidden rounded-md border border-fg/10 bg-black'>
             {mountedSrc ? (
               <iframe
-                ref={iframeRef}
+                ref={el => {
+                  // Hand the element to both the bridge hook (for handshake +
+                  // command channel) and our local ref (for the legacy
+                  // format-button raw postMessages).
+                  bridge.handleRef(el)
+                  iframeRef.current = el
+                }}
                 title='Bilibili player'
                 src={mountedSrc}
                 key={mountedSrc}
@@ -574,24 +507,27 @@ function BiliProbe() {
                 allow='autoplay; fullscreen; encrypted-media'
                 allowFullScreen
                 referrerPolicy='no-referrer'
-                onLoad={handleIframeLoad}
               />
             ) : (
               <div className='flex h-full items-center justify-center text-fg/40 text-xs'>Iframe not mounted</div>
             )}
           </div>
 
-          {/* Helper Bridge — speaks the userscript protocol. Lives at the
-              top of the command panel because it is the *real* control
-              surface; the format buttons below are kept only as
+          {/* Helper Bridge — speaks the userscript protocol via `useBiliBridge`.
+              Lives at the top of the command panel because it is the *real*
+              control surface; the format buttons below are kept only as
               proof-of-no-native-support evidence. */}
           <div className='shrink-0 space-y-2 rounded-md border border-fg/10 p-3'>
             <div className='flex items-center justify-between gap-2'>
               <h3 className='font-semibold text-sm'>Helper Bridge</h3>
-              <BridgeStatusBadge status={bridge} />
+              <BridgeStatusBadge
+                status={bridge.bridgeStatus}
+                version={bridge.helperVersion}
+                ready={bridge.playerReady}
+              />
             </div>
 
-            {bridge.state === 'missing' && (
+            {bridge.bridgeStatus === 'missing' && (
               <div className='rounded-sm bg-amber-500/10 p-2 text-amber-700 text-xs'>
                 <div className='font-medium'>LAPLACE Cap Helper not detected.</div>
                 <div className='mt-0.5 text-amber-700/80'>
@@ -603,20 +539,17 @@ function BiliProbe() {
                       Install helper userscript →
                     </a>
                   </Button>
-                  <Button onClick={() => bridgeCmd('ping')} size='sm' variant='outline'>
-                    Re-check
-                  </Button>
                 </div>
               </div>
             )}
 
             <div className='flex flex-wrap gap-1.5'>
-              <Button onClick={() => bridgeCmd('ping')} disabled={!mountedSrc} size='sm' variant='outline'>
-                Ping
-              </Button>
               <Button
-                onClick={() => bridgeCmd('play')}
-                disabled={bridge.state !== 'detected'}
+                onClick={() => {
+                  bridgeRing('play')
+                  bridge.togglePlay()
+                }}
+                disabled={!bridge.playerReady || bridge.playing}
                 size='sm'
                 variant='solid'
                 tint='accent'
@@ -624,59 +557,51 @@ function BiliProbe() {
                 Play
               </Button>
               <Button
-                onClick={() => bridgeCmd('pause')}
-                disabled={bridge.state !== 'detected'}
+                onClick={() => {
+                  bridgeRing('pause')
+                  bridge.togglePlay()
+                }}
+                disabled={!bridge.playerReady || !bridge.playing}
                 size='sm'
                 variant='outline'
               >
                 Pause
               </Button>
               <Button
-                onClick={() => bridgeCmd('seek', { time: argSec })}
-                disabled={bridge.state !== 'detected'}
+                onClick={() => {
+                  bridgeRing(`seek(${argSec})`)
+                  bridge.seekTo(argSec)
+                }}
+                disabled={!bridge.playerReady}
                 size='sm'
                 variant='outline'
               >
                 Seek to {argSec}s
               </Button>
               <Button
-                onClick={() => bridgeCmd('getCurrentTime')}
-                disabled={bridge.state !== 'detected'}
+                onClick={() => {
+                  bridgeRing(`+${argSec}s`)
+                  bridge.seekBySeconds(argSec)
+                }}
+                disabled={!bridge.playerReady}
                 size='sm'
                 variant='outline'
               >
-                Get current time
-              </Button>
-              <Button
-                onClick={() => bridgeCmd('getDuration')}
-                disabled={bridge.state !== 'detected'}
-                size='sm'
-                variant='outline'
-              >
-                Get duration
-              </Button>
-              <Button
-                onClick={() => bridgeCmd('setMuted', { value: false })}
-                disabled={bridge.state !== 'detected'}
-                size='sm'
-                variant='outline'
-              >
-                Unmute
-              </Button>
-              <Button
-                onClick={() => bridgeCmd('setVolume', { value: argVol / 100 })}
-                disabled={bridge.state !== 'detected'}
-                size='sm'
-                variant='outline'
-              >
-                Set vol = {argVol}%
+                +{argSec}s
               </Button>
             </div>
 
-            {bridgeLastValue && (
-              <div className='text-fg/60 text-xs'>
-                Last reply <code className='rounded bg-fg/5 px-1.5 py-0.5'>{bridgeLastValue.label}</code>:{' '}
-                <code className='rounded bg-fg/5 px-1.5 py-0.5'>{JSON.stringify(bridgeLastValue.value)}</code>
+            {bridge.bridgeStatus === 'detected' && (
+              <div className='space-y-0.5 text-fg/60 text-xs'>
+                <div>
+                  currentTime = <code className='rounded bg-fg/5 px-1.5 py-0.5'>{bridge.currentTime.toFixed(2)}s</code>
+                </div>
+                <div>
+                  duration = <code className='rounded bg-fg/5 px-1.5 py-0.5'>{bridge.duration.toFixed(2)}s</code>
+                </div>
+                <div>
+                  playing = <code className='rounded bg-fg/5 px-1.5 py-0.5'>{String(bridge.playing)}</code>
+                </div>
               </div>
             )}
           </div>

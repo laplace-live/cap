@@ -80,7 +80,7 @@ function waitForPlayer(timeoutMs = 30_000): Promise<PlayerLike> {
         return
       }
       if (Date.now() - start > timeoutMs) {
-        reject(new Error('window.player did not appear within ' + timeoutMs + 'ms'))
+        reject(new Error(`window.player did not appear within ${timeoutMs}ms`))
         return
       }
       setTimeout(tick, 100)

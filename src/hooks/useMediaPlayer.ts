@@ -15,16 +15,53 @@ export type UseMediaPlayerOptions = {
   onFrameRateDetected?: (fps: number) => void
 }
 
-export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
+/**
+ * Structural contract every playback driver in the app implements.
+ * Lets `MediaControls`, `ClipsManager`, `useTranscriptViewer`, and
+ * `KaraokeText` work interchangeably with `<video>`-backed playback
+ * (`useMediaPlayer`) and remote-iframe playback (`useBiliBridge`).
+ *
+ * Notes for non-`<video>` implementations:
+ * - `mediaEl` may be `null` (e.g. when driving a Bilibili iframe).
+ * - `handleRef` is typed loosely so an iframe ref can satisfy it.
+ * - `requestVideoFrameCallback`-derived state (`detectedFps`, `rawFps`)
+ *   stays `null` when not available; consumers fall back to `effectiveFps = 30`.
+ * - `buffered` may stay at `0` when the source doesn't expose buffer info.
+ */
+export interface MediaPlayerHandle {
+  handleRef: (el: HTMLVideoElement | HTMLIFrameElement | null) => void
+  mediaEl: HTMLVideoElement | null
+  playing: boolean
+  buffering: boolean
+  currentTime: number
+  duration: number
+  buffered: number
+  hasVideo: boolean
+  detectedFps: number | null
+  rawFps: number | null
+  effectiveFps: number
+  togglePlay: () => void
+  stepFrame: (direction: -1 | 1) => void
+  seekTo: (time: number, opts?: { pause?: boolean }) => void
+  seekBySeconds: (seconds: number) => void
+  startDrag: () => void
+  endDrag: () => void
+}
+
+export function useMediaPlayer(options: UseMediaPlayerOptions = {}): MediaPlayerHandle {
   const { onFrameRateDetected } = options
 
   const elRef = useRef<HTMLVideoElement | null>(null)
   const [mediaEl, setMediaEl] = useState<HTMLVideoElement | null>(null)
   const [hasVideo, setHasVideo] = useState(false)
 
-  const handleRef = useCallback((el: HTMLVideoElement | null) => {
-    elRef.current = el
-    setMediaEl(el)
+  const handleRef = useCallback((el: HTMLVideoElement | HTMLIFrameElement | null) => {
+    // The handle's ref signature is loosened so an iframe-backed driver can
+    // satisfy `MediaPlayerHandle`. The `<video>`-backed implementation only
+    // ever receives video elements (or `null`) from React.
+    const videoEl = el && el instanceof HTMLVideoElement ? el : null
+    elRef.current = videoEl
+    setMediaEl(videoEl)
   }, [])
 
   const [playing, setPlaying] = useState(false)
@@ -234,5 +271,3 @@ export function useMediaPlayer(options: UseMediaPlayerOptions = {}) {
     endDrag,
   }
 }
-
-export type MediaPlayerHandle = ReturnType<typeof useMediaPlayer>
