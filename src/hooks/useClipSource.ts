@@ -51,6 +51,18 @@ function buildClips(segments: ParsedSegment[], sourceKey: string, baseline: numb
 export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
   const [pendingImport, setPendingImport] = useState<PendingClipImport | null>(null)
 
+  // Mirror reactive inputs into refs so the public load* callbacks have stable
+  // identities. Without this, `loadUrl`/`loadFile` get a new identity on every
+  // `sourceKey` change, and consumers that pass them to `useEffect` deps (e.g.
+  // the `clipsUrl` deep-link effect in MediaEditor) silently re-fire when the
+  // user switches media — re-importing the original URL into the new sourceKey.
+  const sourceKeyRef = useRef(sourceKey)
+  const onImportedRef = useRef(onImported)
+  useEffect(() => {
+    sourceKeyRef.current = sourceKey
+    onImportedRef.current = onImported
+  }, [sourceKey, onImported])
+
   // If the source media changes while a confirmation is open, the dialog would
   // be talking about the wrong sourceKey — drop it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: clear pending state on sourceKey change
@@ -58,26 +70,25 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
     setPendingImport(null)
   }, [sourceKey])
 
-  const performImport = useCallback(
-    (segments: ParsedSegment[], baseline: number) => {
-      if (!sourceKey || segments.length === 0) return
-      const newClips = buildClips(segments, sourceKey, baseline)
-      db.clips.bulkAdd(newClips)
-      onImported?.(newClips[0].id)
-      toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
-    },
-    [sourceKey, onImported]
-  )
+  const performImport = useCallback((segments: ParsedSegment[], baseline: number) => {
+    const key = sourceKeyRef.current
+    if (!key || segments.length === 0) return
+    const newClips = buildClips(segments, key, baseline)
+    db.clips.bulkAdd(newClips)
+    onImportedRef.current?.(newClips[0].id)
+    toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
+  }, [])
 
   const importParsed = useCallback(
     async (segments: ParsedSegment[], meta: { source: 'url' | 'file'; sourceName: string }) => {
-      if (!sourceKey) return
+      const key = sourceKeyRef.current
+      if (!key) return
       // Read existing clips from Dexie at the moment of import (not from React state)
       // so we don't race against useLiveQuery on initial render — on a refresh, the
       // URL fetch can resolve before useLiveQuery returns the persisted clips, and
       // an empty React array would wrongly take the "no existing → import directly"
       // branch and add duplicates.
-      const existing = await db.clips.where('sourceKey').equals(sourceKey).toArray()
+      const existing = await db.clips.where('sourceKey').equals(key).toArray()
       const newSegments = segments.filter(
         s => !existing.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
       )
@@ -104,7 +115,7 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
         sourceName: meta.sourceName,
       })
     },
-    [sourceKey, performImport]
+    [performImport]
   )
 
   const confirmAddPendingImport = useCallback(() => {
@@ -114,18 +125,19 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
   }, [pendingImport, performImport])
 
   const confirmReplacePendingImport = useCallback(async () => {
-    if (!pendingImport || !sourceKey) return
+    const key = sourceKeyRef.current
+    if (!pendingImport || !key) return
     const segments = pendingImport.allSegments
-    const newClips = buildClips(segments, sourceKey, 0)
+    const newClips = buildClips(segments, key, 0)
 
     try {
       await db.transaction('rw', db.clips, async () => {
-        await db.clips.where('sourceKey').equals(sourceKey).delete()
+        await db.clips.where('sourceKey').equals(key).delete()
         if (newClips.length > 0) await db.clips.bulkAdd(newClips)
       })
 
       if (newClips.length > 0) {
-        onImported?.(newClips[0].id)
+        onImportedRef.current?.(newClips[0].id)
         toast.success(`Replaced existing clips with ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
       } else {
         toast.success('Cleared existing clips')
@@ -135,7 +147,7 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
     } finally {
       setPendingImport(null)
     }
-  }, [pendingImport, sourceKey, onImported])
+  }, [pendingImport])
 
   const cancelPendingImport = useCallback(() => {
     setPendingImport(null)
@@ -183,6 +195,8 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
     [importParsed]
   )
 
+  // doLoadFile/doLoadUrl are stable, so this effect only re-runs when sourceKey
+  // actually changes — which is exactly when we want to drain a queued load.
   useEffect(() => {
     if (!sourceKey || !pendingRef.current) return
     const pending = pendingRef.current
@@ -193,24 +207,24 @@ export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
 
   const loadFile = useCallback(
     (file: File) => {
-      if (!sourceKey) {
+      if (!sourceKeyRef.current) {
         pendingRef.current = { type: 'file', file }
         return
       }
       doLoadFile(file)
     },
-    [sourceKey, doLoadFile]
+    [doLoadFile]
   )
 
   const loadUrl = useCallback(
     (url: string) => {
-      if (!sourceKey) {
+      if (!sourceKeyRef.current) {
         pendingRef.current = { type: 'url', url }
         return
       }
       doLoadUrl(url)
     },
-    [sourceKey, doLoadUrl]
+    [doLoadUrl]
   )
 
   return {
