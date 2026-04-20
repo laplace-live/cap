@@ -1,4 +1,4 @@
-import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/latin-600.css'
 import './styles/globals.css'
 
 import { createRouter, RouterProvider } from '@tanstack/react-router'
