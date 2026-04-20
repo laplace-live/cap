@@ -224,6 +224,7 @@ export default function MediaEditor({
     seekTo,
     handleDownloadSRT,
     handleDownloadTXT,
+    handleDownloadLLM,
   } = useTranscriptViewer({
     transcript,
     player,
@@ -758,6 +759,9 @@ export default function MediaEditor({
               </MenubarItem>
               <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadTXT}>
                 Export TXT
+              </MenubarItem>
+              <MenubarItem disabled={tokens.length === 0} onClick={handleDownloadLLM}>
+                Export TXT for LLM
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>

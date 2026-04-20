@@ -10,7 +10,7 @@ import type { MediaPlayerHandle } from '@/hooks/useMediaPlayer'
 
 import { downloadBlob } from '@/lib/download'
 import { formatSpeakerLabel, loadSpeakerNames, saveSpeakerNames } from '@/lib/speaker'
-import { formatTimestamp } from '@/lib/time'
+import { formatTimestamp, formatTimestampParts } from '@/lib/time'
 import { filterSegments, groupTokensIntoSegments } from '@/lib/transcript'
 
 import { tokensToSRT } from '@/hooks/useAsyncTranscription'
@@ -151,6 +151,52 @@ export function useTranscriptViewer({
     downloadBlob(lines.join('\n'), `${baseName}.txt`, 'text/plain')
   }, [segments, transcript?.text, baseName, hasSpeakers, showSpeakerPerChunk, getDisplayName])
 
+  // Emits a Markdown-flavoured TXT optimised for LLM context windows:
+  // a single header line for document context, one paragraph per speaker
+  // turn (consecutive same-speaker segments merged), and coarse
+  // `[h:mm:ss]` timestamps so the model can cite moments without
+  // millisecond noise polluting the prose.
+  const handleDownloadLLM = useCallback(() => {
+    const header = `# Transcript: ${baseName}`
+
+    if (segments.length === 0) {
+      const body = transcript?.text?.trim() ?? ''
+      const content = body ? `${header}\n\n${body}\n` : `${header}\n`
+      downloadBlob(content, `${baseName}.llm.txt`, 'text/plain')
+      return
+    }
+
+    type Turn = { startMs: number; speaker: string | null; parts: string[] }
+    const turns: Turn[] = []
+
+    for (const seg of segments) {
+      const speaker = hasSpeakers ? (seg.speaker ?? null) : null
+      const last = turns[turns.length - 1]
+      const text = seg.text.trim()
+      if (!text) continue
+
+      if (last && last.speaker === speaker) {
+        last.parts.push(text)
+      } else {
+        turns.push({ startMs: seg.startMs, speaker, parts: [text] })
+      }
+    }
+
+    const lines: string[] = [header, '']
+    for (const turn of turns) {
+      const ts = formatTimestampParts(turn.startMs).time
+      const body = turn.parts.join(' ')
+      if (turn.speaker != null) {
+        lines.push(`[${ts}] ${getDisplayName(turn.speaker)}: ${body}`)
+      } else {
+        lines.push(`[${ts}] ${body}`)
+      }
+      lines.push('')
+    }
+
+    downloadBlob(`${lines.join('\n').trimEnd()}\n`, `${baseName}.llm.txt`, 'text/plain')
+  }, [segments, transcript?.text, baseName, hasSpeakers, getDisplayName])
+
   return {
     tokens,
     segments,
@@ -167,5 +213,6 @@ export function useTranscriptViewer({
     seekTo,
     handleDownloadSRT,
     handleDownloadTXT,
+    handleDownloadLLM,
   }
 }
