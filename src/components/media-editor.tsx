@@ -85,7 +85,19 @@ type MediaEditorProps = {
   subtitleUrl?: string | null
   /** URL to a remote clips/LosslessCut project file, loaded on mount when set. */
   clipsUrl?: string | null
+  /**
+   * `blob:` URL for `localMediaFile`, used as the playback source for `<video>`
+   * (which can't accept a `File` directly). Always derived from `localMediaFile`
+   * by the caller; pass both together. The caller owns the `URL.createObjectURL`
+   * /`revokeObjectURL` lifecycle.
+   */
   mediaBlobUrl?: string | null
+  /**
+   * The underlying `File` for the local media. Needed alongside `mediaBlobUrl`
+   * because clip export, source-key derivation, and filename display all need
+   * the actual `File` (its name, size, and bytes), which a blob URL can't
+   * provide.
+   */
   localMediaFile?: File | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -140,6 +152,9 @@ export default function MediaEditor({
     clear: clearSubtitle,
   } = useSubtitleSource()
 
+  // `mediaBlobUrl` is the only way to play a caller-provided `localMediaFile`
+  // through `<video>` — it's threaded into `resolvedUrl` as a fallback below
+  // any in-editor override.
   const { resolvedUrl, hasOverride, overrideFile, loadFile, loadUrl, clearFile } = useMediaSource(
     mediaUrl,
     mediaBlobUrl
@@ -189,6 +204,9 @@ export default function MediaEditor({
 
   // --- Clips state ---
 
+  // Local-file branches win over remote-URL branches at the same precedence
+  // level so clip export can stream-copy bytes directly from the `File` —
+  // remote `mediaUrl` would force a network re-fetch (and CORS) for every cut.
   const clipSource = useMemo<ClipSource | null>(() => {
     if (overrideFile) return { type: 'local', file: overrideFile }
     if (hasOverride && resolvedUrl) return { type: 'remote', url: resolvedUrl }
