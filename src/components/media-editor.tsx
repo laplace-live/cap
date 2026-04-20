@@ -17,7 +17,7 @@ import { nf } from '@/lib/numbers'
 
 import { useSettings } from '@/stores/useSettings'
 
-import { useClipSource } from '@/hooks/useClipSource'
+import { type PendingClipImport, useClipSource } from '@/hooks/useClipSource'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
 import { useSubtitleSource } from '@/hooks/useSubtitleSource'
@@ -27,6 +27,16 @@ import { ClipsManager } from '@/components/clips-manager'
 import { DropOverlay } from '@/components/drop-overlay'
 import { MediaControls } from '@/components/media-controls'
 import { SegmentRow } from '@/components/transcript-segment'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -56,6 +66,16 @@ import {
 } from '@/components/ui/menubar'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 import { Timestamp } from '@/components/ui/timestamp'
+
+const pluralizeClips = (n: number) => `${nf.format(n)} ${n === 1 ? 'clip' : 'clips'}`
+
+function describePendingClipImport(p: PendingClipImport): string {
+  const dupeCount = p.allSegments.length - p.newSegments.length
+  const sourceLabel = p.source === 'url' ? 'URL' : 'file'
+  const breakdown =
+    dupeCount > 0 ? ` (${nf.format(p.newSegments.length)} new, ${nf.format(dupeCount)} already exist)` : ''
+  return `The ${sourceLabel} contains ${pluralizeClips(p.allSegments.length)}${breakdown}. You currently have ${pluralizeClips(p.existingCount)} for this media.`
+}
 
 type MediaEditorProps = {
   transcript?: TranscriptResult | null
@@ -199,9 +219,15 @@ export default function MediaEditor({
   const redoClipRef = useRef<(() => void) | null>(null)
   const updateClipRef = useRef<((id: string, patch: Partial<Omit<Clip, 'id'>>) => void) | null>(null)
 
-  const { loadFile: loadClipFile, loadUrl: loadClipUrl } = useClipSource({
+  const {
+    loadFile: loadClipFile,
+    loadUrl: loadClipUrl,
+    pendingImport: pendingClipImport,
+    confirmAddPendingImport: confirmAddClipImport,
+    confirmReplacePendingImport: confirmReplaceClipImport,
+    cancelPendingImport: cancelClipImport,
+  } = useClipSource({
     sourceKey,
-    existingClips: clips,
     onImported: setActiveClipId,
   })
 
@@ -537,6 +563,42 @@ export default function MediaEditor({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!pendingClipImport} onOpenChange={open => !open && cancelClipImport()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Import clips into existing project?</AlertDialogTitle>
+            <AlertDialogDescription className='space-y-2'>
+              {pendingClipImport && (
+                <>
+                  <span className='block'>{describePendingClipImport(pendingClipImport)}</span>
+                  <span
+                    className='block truncate whitespace-break-spaces font-mono text-xs'
+                    title={pendingClipImport.sourceName}
+                  >
+                    {pendingClipImport.sourceName}
+                  </span>
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant='outline'>Cancel</Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button variant='outline' tint='red' onClick={confirmReplaceClipImport}>
+                Replace Existing
+              </Button>
+            </AlertDialogAction>
+            <AlertDialogAction asChild>
+              <Button variant='solid' onClick={confirmAddClipImport} disabled={!pendingClipImport?.newSegments.length}>
+                Add{pendingClipImport ? ` (${nf.format(pendingClipImport.newSegments.length)} new)` : ''}
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Header */}
       <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-3'>

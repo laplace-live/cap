@@ -1,12 +1,14 @@
 'use client'
 
 import JSON5 from 'json5'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { type Clip, db } from '@/lib/db'
 
-function parseClipSegments(text: string): Array<{ start: number; end: number; name?: string }> | null {
+type ParsedSegment = { start: number; end: number; name?: string }
+
+function parseClipSegments(text: string): ParsedSegment[] | null {
   const project = JSON5.parse(text)
   const segments = project.cutSegments
   if (!Array.isArray(segments)) return null
@@ -18,50 +20,126 @@ function parseClipSegments(text: string): Array<{ start: number; end: number; na
 
 interface UseClipSourceOptions {
   sourceKey: string | null
-  existingClips: Clip[]
   onImported?: (firstClipId: string) => void
 }
 
-export function useClipSource({ sourceKey, existingClips, onImported }: UseClipSourceOptions) {
-  // Read existingClips through a ref so importParsed (and the loadFile/loadUrl callbacks
-  // derived from it) keep stable identities. Otherwise the effect in MediaEditor that
-  // calls loadClipUrl(clipsUrl) re-fires after every Dexie write, re-fetching the same
-  // URL and producing a spurious "No new clips to import" toast.
-  const existingClipsRef = useRef(existingClips)
+export interface PendingClipImport {
+  /** Every parsed segment from the source (used by Replace). */
+  allSegments: ParsedSegment[]
+  /** Segments that would actually be inserted on Add (deduped against existing clips). */
+  newSegments: ParsedSegment[]
+  /** Number of existing clips at the moment the dialog opened. */
+  existingCount: number
+  source: 'url' | 'file'
+  /** URL or file name, for display. */
+  sourceName: string
+}
+
+function buildClips(segments: ParsedSegment[], sourceKey: string, baseline: number): Clip[] {
+  const now = Date.now()
+  let counter = 0
+  return segments.map(s => ({
+    id: crypto.randomUUID(),
+    sourceKey,
+    name: s.name || `Clip ${baseline + ++counter}`,
+    startSec: s.start,
+    endSec: s.end,
+    createdAt: now + counter,
+  }))
+}
+
+export function useClipSource({ sourceKey, onImported }: UseClipSourceOptions) {
+  const [pendingImport, setPendingImport] = useState<PendingClipImport | null>(null)
+
+  // If the source media changes while a confirmation is open, the dialog would
+  // be talking about the wrong sourceKey — drop it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear pending state on sourceKey change
   useEffect(() => {
-    existingClipsRef.current = existingClips
-  }, [existingClips])
+    setPendingImport(null)
+  }, [sourceKey])
 
-  const importParsed = useCallback(
-    (segments: Array<{ start: number; end: number; name?: string }>) => {
-      if (!sourceKey) return
-
-      const existing = existingClipsRef.current
-      const now = Date.now()
-      let addedCount = 0
-      const newClips: Clip[] = segments
-        .filter(
-          s => !existing.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
-        )
-        .map(s => ({
-          id: crypto.randomUUID(),
-          sourceKey,
-          name: s.name || `Clip ${existing.length + ++addedCount}`,
-          startSec: s.start,
-          endSec: s.end,
-          createdAt: now + addedCount,
-        }))
-
-      if (newClips.length > 0) {
-        db.clips.bulkAdd(newClips)
-        onImported?.(newClips[0].id)
-        toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
-      } else {
-        toast.info('No new clips to import (all segments already exist)')
-      }
+  const performImport = useCallback(
+    (segments: ParsedSegment[], baseline: number) => {
+      if (!sourceKey || segments.length === 0) return
+      const newClips = buildClips(segments, sourceKey, baseline)
+      db.clips.bulkAdd(newClips)
+      onImported?.(newClips[0].id)
+      toast.success(`Imported ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
     },
     [sourceKey, onImported]
   )
+
+  const importParsed = useCallback(
+    async (segments: ParsedSegment[], meta: { source: 'url' | 'file'; sourceName: string }) => {
+      if (!sourceKey) return
+      // Read existing clips from Dexie at the moment of import (not from React state)
+      // so we don't race against useLiveQuery on initial render — on a refresh, the
+      // URL fetch can resolve before useLiveQuery returns the persisted clips, and
+      // an empty React array would wrongly take the "no existing → import directly"
+      // branch and add duplicates.
+      const existing = await db.clips.where('sourceKey').equals(sourceKey).toArray()
+      const newSegments = segments.filter(
+        s => !existing.some(c => c.startSec === s.start && c.endSec === s.end && (!s.name || c.name === s.name))
+      )
+
+      // First-load semantics: with no existing clips, just honor the deep link / drop
+      // / picker without an extra confirmation step.
+      if (existing.length === 0) {
+        if (newSegments.length === 0) {
+          toast.info('No new clips to import (all segments already exist)')
+          return
+        }
+        performImport(newSegments, 0)
+        return
+      }
+
+      // Existing clips present: always confirm so the user controls the merge, even
+      // when every parsed segment turns out to be a duplicate (they may want Replace
+      // to re-sync names/IDs from the source).
+      setPendingImport({
+        allSegments: segments,
+        newSegments,
+        existingCount: existing.length,
+        source: meta.source,
+        sourceName: meta.sourceName,
+      })
+    },
+    [sourceKey, performImport]
+  )
+
+  const confirmAddPendingImport = useCallback(() => {
+    if (!pendingImport) return
+    performImport(pendingImport.newSegments, pendingImport.existingCount)
+    setPendingImport(null)
+  }, [pendingImport, performImport])
+
+  const confirmReplacePendingImport = useCallback(async () => {
+    if (!pendingImport || !sourceKey) return
+    const segments = pendingImport.allSegments
+    const newClips = buildClips(segments, sourceKey, 0)
+
+    try {
+      await db.transaction('rw', db.clips, async () => {
+        await db.clips.where('sourceKey').equals(sourceKey).delete()
+        if (newClips.length > 0) await db.clips.bulkAdd(newClips)
+      })
+
+      if (newClips.length > 0) {
+        onImported?.(newClips[0].id)
+        toast.success(`Replaced existing clips with ${newClips.length} clip${newClips.length === 1 ? '' : 's'}`)
+      } else {
+        toast.success('Cleared existing clips')
+      }
+    } catch (err) {
+      toast.error(`Failed to replace clips: ${(err as Error).message}`)
+    } finally {
+      setPendingImport(null)
+    }
+  }, [pendingImport, sourceKey, onImported])
+
+  const cancelPendingImport = useCallback(() => {
+    setPendingImport(null)
+  }, [])
 
   const pendingRef = useRef<{ type: 'file'; file: File } | { type: 'url'; url: string } | null>(null)
 
@@ -74,7 +152,7 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
             toast.error('Invalid clips file: no cutSegments found')
             return
           }
-          importParsed(segments)
+          importParsed(segments, { source: 'file', sourceName: file.name })
         } catch {
           toast.error('Failed to parse clips file')
         }
@@ -96,7 +174,7 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
             toast.error('Invalid clips file: no cutSegments found')
             return
           }
-          importParsed(segments)
+          importParsed(segments, { source: 'url', sourceName: url })
         })
         .catch(err => {
           toast.error(`Failed to fetch clips file: ${err.message}`)
@@ -135,5 +213,12 @@ export function useClipSource({ sourceKey, existingClips, onImported }: UseClipS
     [sourceKey, doLoadUrl]
   )
 
-  return { loadFile, loadUrl }
+  return {
+    loadFile,
+    loadUrl,
+    pendingImport,
+    confirmAddPendingImport,
+    confirmReplacePendingImport,
+    cancelPendingImport,
+  }
 }
