@@ -33,7 +33,7 @@ export default defineConfig({
         version: pkg.version,
         description: pkg.description,
         author: 'LAPLACE Cap',
-        license: 'MIT',
+        license: 'AGPL-3.0',
         icon: `${PROD_HOST}/favicon.svg`,
         // Run inside the Bilibili VOD player iframe (and the mobile fallback
         // that the player.html bootstrap redirects to on phones).
