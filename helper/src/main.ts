@@ -22,10 +22,14 @@
  * parent can correlate concurrent requests.
  */
 
-import { unsafeWindow } from '$'
+import { GM_info, unsafeWindow } from '$'
 
 const NS = 'laplace-cap'
-const VERSION = '0.1.1'
+// Sourced from the userscript's own `// @version` header (which vite-plugin-
+// monkey generates from helper/package.json). `GM_info` is implicitly
+// available under `@grant none`, but importing it from `$` lets
+// vite-plugin-monkey track the dependency and add the matching `@grant`.
+const VERSION = GM_info.script.version
 
 // `unsafeWindow` is the host page's actual `window` object (the one where
 // `nano.createPlayer(...)` assigns `window.player`). vite-plugin-monkey will
