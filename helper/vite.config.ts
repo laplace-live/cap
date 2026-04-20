@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import monkey from 'vite-plugin-monkey'
 
@@ -9,7 +10,20 @@ const PROD_HOST = 'https://cap.laplace.live'
 const FILE_NAME = 'laplace-cap-helper.user.js'
 const META_FILE_NAME = 'laplace-cap-helper.meta.js'
 
+// Emit straight into the parent app's `public/` directory. Vite serves
+// `public/*` verbatim at the root URL in dev *and* copies it into `dist/`
+// on build, so this single output path covers both `bun run dev` and
+// `bun run build` without any custom plugin glue in the parent project.
+const PARENT_PUBLIC_DIR = path.resolve(import.meta.dirname, '../public')
+
 export default defineConfig({
+  // `outDir` is shared with the parent app's static-asset directory, so we
+  // intentionally allow writing outside the helper package and disable the
+  // pre-build `emptyOutDir` clean (which would wipe favicon.svg etc.).
+  build: {
+    outDir: PARENT_PUBLIC_DIR,
+    emptyOutDir: false,
+  },
   plugins: [
     monkey({
       entry: 'src/main.ts',
