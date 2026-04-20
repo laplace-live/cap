@@ -901,16 +901,23 @@ export default function MediaEditor({
                       const isClipCovered = activeClip
                         ? seg.startMs < activeClip.endSec * 1000 && segEndMs > activeClip.startSec * 1000
                         : false
+                      const isActive = activeSegId === seg.id
+                      // `currentTimeMs` ticks at RAF rate, so passing it to every
+                      // visible row would defeat `SegmentRow`'s `memo` shallow
+                      // comparison and re-render the entire visible viewport on
+                      // every frame. Only the *active* row needs the live value
+                      // (for karaoke highlighting); everyone else gets a stable
+                      // `null` and stays memo'd until their other props change.
                       return (
                         <SegmentRow
                           seg={seg}
                           showLabel={showLabel}
                           displayName={seg.speaker ? getDisplayName(seg.speaker) : ''}
                           highlights={highlights}
-                          isActive={activeSegId === seg.id}
+                          isActive={isActive}
                           isClipCovered={isClipCovered}
                           allTokens={tokens}
-                          currentTimeMs={resolvedUrl ? player.currentTime * 1000 : null}
+                          currentTimeMs={isActive && resolvedUrl ? player.currentTime * 1000 : null}
                           onRename={handleRenameSpeaker}
                           onSeek={resolvedUrl ? seekTo : undefined}
                           onSetActiveClipBound={activeClipId ? handleSetActiveClipBound : undefined}

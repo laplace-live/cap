@@ -250,6 +250,18 @@ export function MediaControls({
     setEditingFrame(false)
   }
 
+  // Mirror the live playhead into a ref so the wheel handler can read its
+  // latest value without listing `currentTime` in its `useCallback` deps.
+  // `currentTime` ticks every animation frame, so depending on it would
+  // recreate `handleWheel` on every render, which in turn would force the
+  // wheel-listener `useEffect` to detach + re-attach the listener at RAF
+  // rate. Mutating a ref during render is an explicitly supported React
+  // pattern for syncing external state into stable callbacks.
+  // (`duration` is left in deps because `setDuration` only ever fires with
+  // a *new* value, so it doesn't churn the same way.)
+  const currentTimeRef = useRef(currentTime)
+  currentTimeRef.current = currentTime
+
   const handleWheel = useCallback(
     (e: WheelEvent) => {
       e.preventDefault()
@@ -282,10 +294,10 @@ export function MediaControls({
       const absDelta = Math.abs(delta)
       const frameStep = 1 / effectiveFps
       const seconds = absDelta < 10 ? frameStep : (absDelta / 100) * 1
-      const newTime = Math.max(0, Math.min(duration, currentTime + (delta > 0 ? -seconds : seconds)))
+      const newTime = Math.max(0, Math.min(duration, currentTimeRef.current + (delta > 0 ? -seconds : seconds)))
       seekTo(newTime)
     },
-    [effectiveFps, duration, currentTime, seekTo, zoom]
+    [effectiveFps, duration, seekTo, zoom]
   )
 
   useEffect(() => {
