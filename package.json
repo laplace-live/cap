@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "generate-routes": "tsr generate",
-    "build": "tsc -b --noEmit && bun run generate-routes && vite build",
+    "build": "bun run generate-routes && tsc -b --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint",
     "lint:biome": "biome check"
