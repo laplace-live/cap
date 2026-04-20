@@ -61,7 +61,7 @@ export default function MediaEditorTab() {
       </Button>
 
       <p className='text-fg/60 text-sm'>
-        Tip: pass <code className='rounded bg-fg/10 px-1'>?audioUrl=</code>,{' '}
+        Tip: pass <code className='rounded bg-fg/10 px-1'>?mediaUrl=</code>,{' '}
         <code className='rounded bg-fg/10 px-1'>?subtitleUrl=</code>, or{' '}
         <code className='rounded bg-fg/10 px-1'>?clipsUrl=</code> on{' '}
         <code className='rounded bg-fg/10 px-1'>/editor</code> to deep-link a project.

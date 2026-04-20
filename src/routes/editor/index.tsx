@@ -7,7 +7,7 @@ import { useEditorPayload } from '@/stores/useEditorPayload'
 import MediaEditor from '@/components/media-editor'
 
 const editorSearchSchema = z.object({
-  audioUrl: z.url().optional().catch(undefined),
+  mediaUrl: z.url().optional().catch(undefined),
   subtitleUrl: z.url().optional().catch(undefined),
   clipsUrl: z.url().optional().catch(undefined),
   filename: z.string().optional().catch(undefined),
@@ -27,16 +27,16 @@ function EditorRoute() {
   const payload = useEditorPayload(s => s.payload)
   const clearPayload = useEditorPayload(s => s.clearPayload)
 
-  const localMediaUrl = useMemo(() => {
+  const mediaBlobUrl = useMemo(() => {
     if (!payload.localMediaFile) return null
     return URL.createObjectURL(payload.localMediaFile)
   }, [payload.localMediaFile])
 
   useEffect(() => {
     return () => {
-      if (localMediaUrl) URL.revokeObjectURL(localMediaUrl)
+      if (mediaBlobUrl) URL.revokeObjectURL(mediaBlobUrl)
     }
-  }, [localMediaUrl])
+  }, [mediaBlobUrl])
 
   // Drop the in-memory payload when leaving /editor so a later visit doesn't
   // resurface stale data. Deep-link visits with only URL search params still work.
@@ -52,10 +52,10 @@ function EditorRoute() {
       }}
       transcript={payload.transcript}
       filename={payload.filename ?? search.filename}
-      audioUrl={payload.audioUrl ?? search.audioUrl ?? null}
+      mediaUrl={payload.mediaUrl ?? search.mediaUrl ?? null}
       subtitleUrl={search.subtitleUrl ?? null}
       clipsUrl={search.clipsUrl ?? null}
-      localMediaUrl={localMediaUrl}
+      mediaBlobUrl={mediaBlobUrl}
       localMediaFile={payload.localMediaFile}
     />
   )

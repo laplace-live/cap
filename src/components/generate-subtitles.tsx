@@ -120,7 +120,7 @@ export default function GenerateSubtitles() {
     setEditorPayload({
       transcript,
       filename: file?.name ?? (mediaUrl ? filenameFromUrl(mediaUrl) : 'transcript'),
-      audioUrl,
+      mediaUrl: audioUrl,
       localMediaFile: file,
     })
     navigate({ to: '/editor' })

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export function useMediaSource(audioUrl?: string | null, localMediaUrl?: string | null) {
+export function useMediaSource(mediaUrl?: string | null, mediaBlobUrl?: string | null) {
   const [overrideUrl, setOverrideUrl] = useState<string | null>(null)
   const [overrideFile, setOverrideFile] = useState<File | null>(null)
   const overrideUrlRef = useRef<string | null>(null)
 
-  const resolvedUrl = overrideUrl ?? localMediaUrl ?? audioUrl ?? null
+  const resolvedUrl = overrideUrl ?? mediaBlobUrl ?? mediaUrl ?? null
   const hasOverride = !!overrideUrl
 
   const loadFile = useCallback((file: File) => {

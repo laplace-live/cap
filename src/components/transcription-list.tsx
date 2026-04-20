@@ -57,7 +57,7 @@ export default function TranscriptionList() {
       const data = await getTranscriptById(sonioxApiKey, t.id)
       setEditorPayload({
         filename: t.filename,
-        audioUrl: t.audio_url,
+        mediaUrl: t.audio_url,
         transcript: data,
         localMediaFile: null,
       })

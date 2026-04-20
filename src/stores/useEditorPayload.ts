@@ -12,14 +12,14 @@ import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 export type EditorPayload = {
   transcript: TranscriptResult | null
   filename: string | null
-  audioUrl: string | null
+  mediaUrl: string | null
   localMediaFile: File | null
 }
 
 const EMPTY: EditorPayload = {
   transcript: null,
   filename: null,
-  audioUrl: null,
+  mediaUrl: null,
   localMediaFile: null,
 }
 

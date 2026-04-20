@@ -80,12 +80,12 @@ function describePendingClipImport(p: PendingClipImport): string {
 type MediaEditorProps = {
   transcript?: TranscriptResult | null
   filename?: string
-  audioUrl?: string | null
+  mediaUrl?: string | null
   /** URL to a remote subtitle file (.srt or .json), loaded on mount when set. */
   subtitleUrl?: string | null
   /** URL to a remote clips/LosslessCut project file, loaded on mount when set. */
   clipsUrl?: string | null
-  localMediaUrl?: string | null
+  mediaBlobUrl?: string | null
   localMediaFile?: File | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -94,10 +94,10 @@ type MediaEditorProps = {
 export default function MediaEditor({
   transcript: externalTranscript,
   filename: externalFilename,
-  audioUrl,
+  mediaUrl,
   subtitleUrl,
   clipsUrl,
-  localMediaUrl,
+  mediaBlobUrl,
   localMediaFile,
   open,
   onOpenChange,
@@ -118,10 +118,10 @@ export default function MediaEditor({
   const [demoPromptOpen, setDemoPromptOpen] = useState(
     () =>
       !externalTranscript &&
-      !audioUrl &&
+      !mediaUrl &&
       !subtitleUrl &&
       !clipsUrl &&
-      !localMediaUrl &&
+      !mediaBlobUrl &&
       !localMediaFile &&
       typeof window !== 'undefined' &&
       !localStorage.getItem('laplace-cap-demo-dismissed')
@@ -141,8 +141,8 @@ export default function MediaEditor({
   } = useSubtitleSource()
 
   const { resolvedUrl, hasOverride, overrideFile, loadFile, loadUrl, clearFile } = useMediaSource(
-    audioUrl,
-    localMediaUrl
+    mediaUrl,
+    mediaBlobUrl
   )
 
   const transcript = externalTranscript ?? internalTranscript
@@ -193,9 +193,9 @@ export default function MediaEditor({
     if (overrideFile) return { type: 'local', file: overrideFile }
     if (hasOverride && resolvedUrl) return { type: 'remote', url: resolvedUrl }
     if (localMediaFile) return { type: 'local', file: localMediaFile }
-    if (audioUrl) return { type: 'remote', url: audioUrl }
+    if (mediaUrl) return { type: 'remote', url: mediaUrl }
     return null
-  }, [overrideFile, hasOverride, resolvedUrl, localMediaFile, audioUrl])
+  }, [overrideFile, hasOverride, resolvedUrl, localMediaFile, mediaUrl])
 
   const sourceKey = useMemo(() => {
     if (!clipSource) return null
@@ -609,9 +609,9 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Local Media…</MenubarItem>
               <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Media from URL…</MenubarItem>
-              {audioUrl && (
+              {mediaUrl && (
                 <MenubarItem asChild>
-                  <a href={audioUrl} download={filename} target='_blank' rel='noopener'>
+                  <a href={mediaUrl} download={filename} target='_blank' rel='noopener'>
                     Download Media
                   </a>
                 </MenubarItem>
@@ -885,9 +885,9 @@ export default function MediaEditor({
           Media:{' '}
           {hasOverride
             ? (overrideFile?.name ?? 'Remote URL')
-            : localMediaUrl
+            : mediaBlobUrl
               ? (localMediaFile?.name ?? 'Local file')
-              : audioUrl
+              : mediaUrl
                 ? `Remote — ${filename}`
                 : 'None'}
         </span>
