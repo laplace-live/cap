@@ -1,0 +1,47 @@
+import { defineConfig } from 'vite'
+import monkey from 'vite-plugin-monkey'
+
+import pkg from './package.json' with { type: 'json' }
+
+// Production URL the userscript is served from. Update if the deployment
+// changes — both browser-install and `@updateURL` resolve to this.
+const PROD_HOST = 'https://cap.laplace.live'
+const FILE_NAME = 'laplace-cap-helper.user.js'
+const META_FILE_NAME = 'laplace-cap-helper.meta.js'
+
+export default defineConfig({
+  plugins: [
+    monkey({
+      entry: 'src/main.ts',
+      userscript: {
+        name: 'LAPLACE Cap Helper',
+        namespace: 'live.laplace.cap.helper',
+        version: pkg.version,
+        description: pkg.description,
+        author: 'LAPLACE Cap',
+        license: 'MIT',
+        icon: `${PROD_HOST}/favicon.svg`,
+        // Run inside the Bilibili VOD player iframe (and the mobile fallback
+        // that the player.html bootstrap redirects to on phones).
+        match: [
+          'https://player.bilibili.com/player.html*',
+          'https://www.bilibili.com/blackboard/webplayer/mbplayer.html*',
+        ],
+        // Inject before the page bundle so our `message` listener is
+        // registered before the parent has a chance to ping.
+        'run-at': 'document-start',
+        homepage: PROD_HOST,
+        supportURL: `${PROD_HOST}/editor`,
+        updateURL: `${PROD_HOST}/${META_FILE_NAME}`,
+        downloadURL: `${PROD_HOST}/${FILE_NAME}`,
+      },
+      build: {
+        fileName: FILE_NAME,
+        // Generate a tiny `.meta.js` (header only) that Tampermonkey can
+        // poll for cheap version checks instead of redownloading the full
+        // bundle every time.
+        metaFileName: META_FILE_NAME,
+      },
+    }),
+  ],
+})

@@ -1,0 +1,17 @@
+{
+  "name": "laplace-cap-helper",
+  "private": true,
+  "version": "0.1.1",
+  "description": "Bridge userscript that lets LAPLACE Cap control the embedded Bilibili player",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^7.1.3",
+    "vite-plugin-monkey": "^7.1.1"
+  }
+}
