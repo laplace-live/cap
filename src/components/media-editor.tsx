@@ -602,15 +602,20 @@ export default function MediaEditor({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
-              <Button variant='outline'>Cancel</Button>
+              <Button variant='ghost'>Cancel</Button>
             </AlertDialogCancel>
             <AlertDialogAction asChild>
-              <Button variant='outline' tint='red' onClick={confirmReplaceClipImport}>
+              <Button variant='outline' tint='rose' onClick={confirmReplaceClipImport}>
                 Replace Existing
               </Button>
             </AlertDialogAction>
             <AlertDialogAction asChild>
-              <Button variant='solid' onClick={confirmAddClipImport} disabled={!pendingClipImport?.newSegments.length}>
+              <Button
+                variant='solid'
+                tint='accent'
+                onClick={confirmAddClipImport}
+                disabled={!pendingClipImport?.newSegments.length}
+              >
                 Add{pendingClipImport ? ` (${nf.format(pendingClipImport.newSegments.length)} new)` : ''}
               </Button>
             </AlertDialogAction>
