@@ -9,6 +9,8 @@ import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { toast } from 'sonner'
 
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
+import type { BiliSubtitleMeta } from '@/hooks/useBiliBridge'
+import type { BilibiliSubtitleJson } from '@/lib/bilibili-subtitle'
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { buildBilibiliPlayerSrc, isBilibiliUrl, parseBilibiliUrl } from '@/lib/bilibili'
@@ -66,6 +68,7 @@ import {
   MenubarShortcut,
   MenubarTrigger,
 } from '@/components/ui/menubar'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { ResizableGroup, ResizablePanel, ResizableSeparator } from '@/components/ui/resizable'
 import { Timestamp } from '@/components/ui/timestamp'
 
@@ -77,6 +80,66 @@ function describePendingClipImport(p: PendingClipImport): string {
   const breakdown =
     dupeCount > 0 ? ` (${nf.format(p.newSegments.length)} new, ${nf.format(dupeCount)} already exist)` : ''
   return `The ${sourceLabel} contains ${pluralizeClips(p.allSegments.length)}${breakdown}. You currently have ${pluralizeClips(p.existingCount)} for this media.`
+}
+
+/**
+ * AI-generated tracks identify themselves with `aiType === 0` and a
+ * `lan` prefixed `ai-` (e.g. `ai-zh`). Everything else is treated as a
+ * manual upload by the publisher.
+ */
+function isAiBilibiliSubtitle(s: BiliSubtitleMeta): boolean {
+  return s.aiType === 0 && s.lan.startsWith('ai-')
+}
+
+/**
+ * Decide whether a subtitle entry returned by the helper is something
+ * the user can actually import right now. Used by both the auto-prompt
+ * effect and the manual "Import from Bilibili…" menu entry — keeping
+ * the predicate in one place avoids the auto-prompt and the menu
+ * disagreeing about which tracks count (which would manifest as the
+ * dialog opening from the menu but not from the auto-prompt, or vice
+ * versa).
+ *
+ * For AI tracks (`/bfs/ai_subtitle/prod/${aid}${cid}…`), validates the
+ * filename embeds the right `aid+cid` as a final safety net in case the
+ * helper's own retry loop exhausted itself with a flaky API and
+ * returned a wrong-video URL. Manual uploads live at `/bfs/subtitle/`
+ * with no per-video identifier in the filename, so the prefix check
+ * doesn't apply and they're accepted at face value.
+ */
+function isImportableBilibiliSubtitle(
+  s: BiliSubtitleMeta,
+  manifest: { aid: string | null; cid: string | null }
+): boolean {
+  if (!s.url) return false
+  if (manifest.aid && manifest.cid && s.url.includes('/bfs/ai_subtitle/')) {
+    const filename = s.url.split('/').pop()?.split('?')[0] ?? ''
+    if (!filename.startsWith(`${manifest.aid}${manifest.cid}`)) return false
+  }
+  // For AI tracks, only accept ones Bilibili has finished generating.
+  // Manual uploads have `aiStatus === 0` and are always importable.
+  return isAiBilibiliSubtitle(s) ? s.aiStatus === 2 : true
+}
+
+/**
+ * Human-readable label for a Bilibili subtitle entry shown in the import
+ * dialog.
+ */
+function describeBilibiliSubtitle(s: BiliSubtitleMeta): string {
+  const langLabel = s.lanDoc || s.lan || 'Unknown language'
+  const tag = isAiBilibiliSubtitle(s) ? 'AI-generated' : 'Manual upload'
+  return `${tag} · ${langLabel}`
+}
+
+/**
+ * Sanitises a Bilibili subtitle's language code into a filename-safe
+ * label that gets shown in the editor footer (so the user can tell which
+ * track they imported at a glance). `ai-zh` → `Bilibili AI · zh`,
+ * `zh-Hans` → `Bilibili · zh-Hans`.
+ */
+function bilibiliSubtitleSourceLabel(s: BiliSubtitleMeta): string {
+  const lang = s.lan.replace(/^ai-/, '')
+  return isAiBilibiliSubtitle(s) ? `Bilibili AI · ${lang || s.lanDoc}` : `Bilibili · ${s.lan || s.lanDoc}`
 }
 
 type MediaEditorProps = {
@@ -129,6 +192,17 @@ export default function MediaEditor({
   const [clipsUrlDialogOpen, setClipsUrlDialogOpen] = useState(false)
   const [clipsUrlInput, setClipsUrlInput] = useState('')
 
+  // Bilibili AI-subtitle import flow. Triggered automatically once the
+  // helper-bridge becomes ready and discovers an importable track for the
+  // current `cid`. Tracked per-`biliSrc` (not per-render) so the dialog
+  // only opens once per video per session — even if the user dismisses
+  // and the iframe re-renders for unrelated reasons.
+  const [biliSubtitleDialogOpen, setBiliSubtitleDialogOpen] = useState(false)
+  const [biliSubtitlesAvailable, setBiliSubtitlesAvailable] = useState<BiliSubtitleMeta[]>([])
+  const [biliSubtitleSelectedId, setBiliSubtitleSelectedId] = useState<string | null>(null)
+  const [biliSubtitleImporting, setBiliSubtitleImporting] = useState(false)
+  const biliSubtitlePromptedSrcsRef = useRef<Set<string>>(new Set())
+
   const [demoPromptOpen, setDemoPromptOpen] = useState(
     () =>
       !externalTranscript &&
@@ -151,6 +225,7 @@ export default function MediaEditor({
     preserveSegments: preserveSubtitleSegments,
     loadFile: handleSubtitleFile,
     loadUrl: handleSubtitleUrl,
+    loadBilibiliSubtitle: handleBilibiliSubtitleData,
     clear: clearSubtitle,
   } = useSubtitleSource()
 
@@ -325,6 +400,105 @@ export default function MediaEditor({
       toast.dismiss('laplace-cap-helper-install')
     }
   }, [isBili, biliBridge.bridgeStatus])
+
+  // Pull the bridge entry points into stable locals — the underlying
+  // useCallbacks already memoize them, so destructuring here lets the
+  // exhaustive-deps lint statically check the effect's dependencies
+  // without resorting to a `// eslint-disable-…` comment.
+  const {
+    listSubtitles: bridgeListSubtitles,
+    fetchSubtitle: bridgeFetchSubtitle,
+    playerReady: bridgePlayerReady,
+  } = biliBridge
+
+  // Auto-discover Bilibili AI subtitles once the helper bridge reports
+  // the player is ready. We only prompt when no transcript is already
+  // loaded (`externalTranscript`/`internalTranscript`) and we've never
+  // prompted for this `biliSrc` before — pressing Skip in the dialog
+  // counts as "asked" too, so users aren't badgered.
+  //
+  // The helper does the actual `fetch` (CORS forces it to live on the
+  // player.bilibili.com origin); we just consume the metadata listing
+  // here and pop the dialog if anything is importable. The check
+  // `s.aiStatus === 2` excludes tracks that are still being generated
+  // by Bilibili's server-side ASR pipeline.
+  useEffect(() => {
+    if (!isBili || !biliSrc) return
+    if (!bridgePlayerReady) return
+    if (transcript) return
+    if (biliSubtitlePromptedSrcsRef.current.has(biliSrc)) return
+    biliSubtitlePromptedSrcsRef.current.add(biliSrc)
+
+    let cancelled = false
+    void (async () => {
+      const listing = await bridgeListSubtitles()
+      if (cancelled || !listing) return
+      const importable = listing.subtitles.filter(s => isImportableBilibiliSubtitle(s, listing.manifest))
+      if (importable.length === 0) return
+      setBiliSubtitlesAvailable(importable)
+      setBiliSubtitleSelectedId(importable[0].id)
+      setBiliSubtitleDialogOpen(true)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isBili, biliSrc, bridgePlayerReady, bridgeListSubtitles, transcript])
+
+  const handleConfirmBiliSubtitleImport = useCallback(async () => {
+    const sub = biliSubtitlesAvailable.find(s => s.id === biliSubtitleSelectedId)
+    if (!sub) return
+    setBiliSubtitleImporting(true)
+    try {
+      const data = await bridgeFetchSubtitle(sub.url)
+      if (!data) {
+        toast.error('Failed to fetch Bilibili subtitle')
+        return
+      }
+      handleBilibiliSubtitleData(bilibiliSubtitleSourceLabel(sub), data as BilibiliSubtitleJson)
+      setBiliSubtitleDialogOpen(false)
+    } finally {
+      setBiliSubtitleImporting(false)
+    }
+  }, [bridgeFetchSubtitle, biliSubtitlesAvailable, biliSubtitleSelectedId, handleBilibiliSubtitleData])
+
+  /**
+   * Manual re-trigger for the AI-subtitle import dialog. Re-asks the
+   * helper for the current subtitle list (the URLs are pre-signed and
+   * expire after a few hours, so we don't reuse stale `availableSubtitles`).
+   * Used by the menu item under Subtitles → Import from Bilibili….
+   *
+   * Bilibili's `/x/player/v2` API is flaky: the helper retries on bad
+   * URLs, but it can occasionally still return a list that fails our
+   * client-side validation. When that happens we surface a more honest
+   * "try again" message instead of pretending no subtitles exist.
+   */
+  const handleOpenBiliSubtitleDialog = useCallback(async () => {
+    if (!bridgePlayerReady) {
+      toast.error('Bilibili player is not ready yet')
+      return
+    }
+    const listing = await bridgeListSubtitles()
+    if (!listing) {
+      toast.error('Could not reach the Bilibili player. Is the helper userscript installed?')
+      return
+    }
+    if (listing.subtitles.length === 0) {
+      toast.message('No subtitles available for this Bilibili video', {
+        description: 'AI subtitles take a few minutes to generate after a video is uploaded.',
+      })
+      return
+    }
+    const importable = listing.subtitles.filter(s => isImportableBilibiliSubtitle(s, listing.manifest))
+    if (importable.length === 0) {
+      toast.error("Couldn't fetch a valid Bilibili subtitle URL", {
+        description: 'Bilibili returned a stale or mismatched response. Try the menu again in a moment.',
+      })
+      return
+    }
+    setBiliSubtitlesAvailable(importable)
+    setBiliSubtitleSelectedId(importable[0].id)
+    setBiliSubtitleDialogOpen(true)
+  }, [bridgePlayerReady, bridgeListSubtitles])
 
   const loadDemoProject = useCallback(() => {
     loadUrl(DEMO_MEDIA_URL)
@@ -624,6 +798,62 @@ export default function MediaEditor({
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={biliSubtitleDialogOpen}
+        onOpenChange={open => {
+          if (biliSubtitleImporting) return
+          setBiliSubtitleDialogOpen(open)
+        }}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Import Bilibili subtitles?</DialogTitle>
+            <DialogDescription>
+              {biliSubtitlesAvailable.length === 1
+                ? 'Bilibili has a subtitle track for this video. Importing will replace any subtitles currently loaded.'
+                : `Bilibili has ${nf.format(biliSubtitlesAvailable.length)} subtitle tracks for this video. Pick one to import.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {biliSubtitlesAvailable.length === 1 ? (
+            <p className='text-fg/80 text-sm'>{describeBilibiliSubtitle(biliSubtitlesAvailable[0])}</p>
+          ) : (
+            <RadioGroup
+              value={biliSubtitleSelectedId ?? undefined}
+              onValueChange={setBiliSubtitleSelectedId}
+              className='gap-1'
+            >
+              {biliSubtitlesAvailable.map(s => (
+                <label
+                  key={s.id}
+                  htmlFor={`bili-subtitle-${s.id}`}
+                  className='flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-fg/5'
+                >
+                  <RadioGroupItem id={`bili-subtitle-${s.id}`} value={s.id} />
+                  <span>{describeBilibiliSubtitle(s)}</span>
+                </label>
+              ))}
+            </RadioGroup>
+          )}
+
+          <DialogFooter>
+            <Button variant='ghost' onClick={() => setBiliSubtitleDialogOpen(false)} disabled={biliSubtitleImporting}>
+              Skip
+            </Button>
+            <Button
+              variant='solid'
+              tint='accent'
+              onClick={() => {
+                void handleConfirmBiliSubtitleImport()
+              }}
+              disabled={biliSubtitleImporting || !biliSubtitleSelectedId}
+            >
+              {biliSubtitleImporting ? 'Importing…' : 'Import'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={demoPromptOpen} onOpenChange={open => !open && dismissDemo()}>
         <DialogContent className='sm:max-w-md' showCloseButton={false}>
           <DialogHeader>
@@ -745,6 +975,14 @@ export default function MediaEditor({
             <MenubarContent>
               <MenubarItem onClick={() => subtitleInputRef.current?.click()}>Load Local Subtitle…</MenubarItem>
               <MenubarItem onClick={() => setSubtitleUrlDialogOpen(true)}>Load Subtitle from URL…</MenubarItem>
+              <MenubarItem
+                onClick={() => {
+                  void handleOpenBiliSubtitleDialog()
+                }}
+                disabled={!isBili || !bridgePlayerReady}
+              >
+                Import from Bilibili…
+              </MenubarItem>
               <MenubarItem
                 onClick={() => {
                   clearSubtitle()

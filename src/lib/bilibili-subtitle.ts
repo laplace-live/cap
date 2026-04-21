@@ -9,7 +9,7 @@ type BilibiliSubtitleEntry = {
   music?: number
 }
 
-type BilibiliSubtitleJson = {
+export type BilibiliSubtitleJson = {
   body: BilibiliSubtitleEntry[]
   font_size?: number
   font_color?: string

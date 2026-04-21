@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import type { TranscriptResult } from '@/hooks/useAsyncTranscription'
 
-import { isBilibiliSubtitle, parseBilibiliSubtitle } from '@/lib/bilibili-subtitle'
+import { type BilibiliSubtitleJson, isBilibiliSubtitle, parseBilibiliSubtitle } from '@/lib/bilibili-subtitle'
 import { parseSRT } from '@/lib/srt'
 
 function parseJsonSubtitle(text: string, id: string) {
@@ -97,5 +97,32 @@ export function useSubtitleSource() {
     [applyParsed, clear]
   )
 
-  return { transcript, sourceName, preserveSegments, loadFile, loadUrl, clear }
+  /**
+   * Load a Bilibili subtitle JSON that was already fetched and parsed
+   * upstream — used by the helper-bridge import flow where the body is
+   * delivered through `postMessage` rather than `fetch` (CORS forces the
+   * fetch to happen inside the player iframe).
+   */
+  const loadBilibiliSubtitle = useCallback(
+    (sourceLabel: string, data: BilibiliSubtitleJson) => {
+      try {
+        const tokens = parseBilibiliSubtitle(data)
+        setSourceName(sourceLabel)
+        applyParsed({
+          preserveSegments: true,
+          transcript: {
+            id: `bili-${sourceLabel}-${Date.now()}`,
+            text: tokens.map(t => t.text).join(''),
+            tokens,
+          },
+        })
+      } catch {
+        toast.error('Failed to parse Bilibili subtitle')
+        clear()
+      }
+    },
+    [applyParsed, clear]
+  )
+
+  return { transcript, sourceName, preserveSegments, loadFile, loadUrl, loadBilibiliSubtitle, clear }
 }

@@ -1,8 +1,8 @@
 {
   "name": "laplace-cap-helper",
   "private": true,
-  "version": "0.1.4",
-  "description": "Bridge userscript that lets LAPLACE Cap control the embedded Bilibili player",
+  "version": "0.4.6",
+  "description": "Bridge userscript that lets LAPLACE Cap control the embedded Bilibili player and import its AI-generated subtitles",
   "type": "module",
   "scripts": {
     "dev": "vite",

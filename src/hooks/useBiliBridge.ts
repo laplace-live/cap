@@ -34,6 +34,57 @@ const HANDSHAKE_TIMEOUT_MS = 5000
 
 export type BridgeStatus = 'idle' | 'pinging' | 'detected' | 'missing'
 
+/**
+ * Subtitle metadata as returned by the helper's `listSubtitles` command.
+ * Mirrors `BiliSubtitleMeta` in `helper/src/sites/bilibili.ts` — keep
+ * the two in sync.
+ *
+ * - `lan`        BCP-47-ish code, prefixed with `ai-` for AI-generated.
+ * - `lanDoc`     Localised display name (`中文`, `English`, …).
+ * - `aiType`     0 = AI-generated, non-zero = something else.
+ * - `aiStatus`   2 = ready, anything else = pending / failed.
+ * - `url`        Pre-signed `aisubtitle.hdslb.com` URL with auth_key.
+ */
+export type BiliSubtitleMeta = {
+  id: string
+  lan: string
+  lanDoc: string
+  url: string
+  type: number
+  aiType: number
+  aiStatus: number
+  isLocked: boolean
+}
+
+/** Manifest echoed back by `listSubtitles` so the parent can key by `cid`. */
+export type BiliSubtitleManifest = {
+  bvid: string | null
+  aid: string | null
+  cid: string | null
+  page: number | null
+}
+
+export type BiliSubtitleListing = {
+  manifest: BiliSubtitleManifest
+  subtitles: BiliSubtitleMeta[]
+}
+
+/**
+ * Raw subtitle JSON shape fetched from `aisubtitle.hdslb.com`. Matches the
+ * `BilibiliSubtitleJson` type in `src/lib/bilibili-subtitle.ts`.
+ */
+export type BiliSubtitleBody = {
+  body: Array<{ from: number; to: number; sid?: number; content: string; location?: number }>
+  font_size?: number
+  font_color?: string
+  background_alpha?: number
+  background_color?: string
+  Stroke?: string
+  type?: string
+  lang?: string
+  version?: string
+}
+
 export type UseBiliBridgeResult = MediaPlayerHandle & {
   /** Helper detection state machine. */
   bridgeStatus: BridgeStatus
@@ -41,6 +92,18 @@ export type UseBiliBridgeResult = MediaPlayerHandle & {
   helperVersion: string | null
   /** True once the helper reports `window.player` is up. */
   playerReady: boolean
+  /**
+   * Ask the helper for the subtitle list of the currently loaded video.
+   * Resolves to `null` when the helper rejects or the bridge is offline
+   * (e.g. older helper without the command). Errors are surfaced to the
+   * console rather than thrown so callers can use `.then(list => …)`.
+   */
+  listSubtitles: () => Promise<BiliSubtitleListing | null>
+  /**
+   * Ask the helper to fetch a specific subtitle URL (returned by
+   * `listSubtitles`) and parse the JSON. Resolves to `null` on failure.
+   */
+  fetchSubtitle: (url: string) => Promise<BiliSubtitleBody | null>
 }
 
 type ReplyPayload = { ok: boolean; value?: unknown; error?: string }
@@ -48,6 +111,17 @@ type ReplyPayload = { ok: boolean; value?: unknown; error?: string }
 type PendingResolver = {
   resolve: (payload: ReplyPayload) => void
   timer: ReturnType<typeof setTimeout>
+  /**
+   * Most recent `unknown type: …` reply seen so far. When two helpers
+   * co-reside (e.g. a stale dev install alongside the production one),
+   * the stale helper fires a synchronous `unknown type` rejection
+   * *before* the real helper has finished its work. We can't tell yet
+   * whether a better reply is still coming, so we stash this one as a
+   * fallback and keep the caller's original timeout running. If the
+   * real reply shows up first we use it; otherwise the original timer
+   * surfaces `bestReply` when it fires.
+   */
+  bestReply?: ReplyPayload
 }
 
 /**
@@ -103,8 +177,11 @@ export function useBiliBridge(enabled: boolean): UseBiliBridgeResult {
       }
       return new Promise<ReplyPayload>(resolve => {
         const timer = setTimeout(() => {
+          const pending = pendingRef.current.get(id)
           pendingRef.current.delete(id)
-          resolve({ ok: false, error: `timeout waiting for ${type}:reply` })
+          // Hand back whatever we had collected so the caller still sees
+          // a useful error string when both replies happened to fail.
+          resolve(pending?.bestReply ?? { ok: false, error: `timeout waiting for ${type}:reply` })
         }, timeoutMs)
         pendingRef.current.set(id, { resolve, timer })
       })
@@ -124,13 +201,54 @@ export function useBiliBridge(enabled: boolean): UseBiliBridgeResult {
       const type = String(data.type ?? '')
 
       // Correlated reply path — resolve any outstanding request promise.
+      //
+      // Multi-helper races: when a stale co-resident helper (e.g. a dev
+      // install alongside the production userscript) doesn't recognise a
+      // command, it replies `unknown type: …` *before* the helper that
+      // does. We don't want that opportunistic failure to short-circuit
+      // the eventual real reply, but we also can't cap the wait with a
+      // fixed grace window — commands like `listSubtitles` intentionally
+      // have long timeouts (12 s) to cover Bilibili's flaky API retries
+      // and would routinely produce a real reply *after* any short grace
+      // had already fired. Instead: keep the caller's original timeout
+      // running and stash the stale error as `bestReply`. Whichever of
+      // (a) a better reply, (b) a real non-`unknown-type` failure, or
+      // (c) the original timeout wins, resolves the promise — the
+      // timeout path surfaces `bestReply` so the caller sees a useful
+      // error string rather than an opaque timeout.
+      //
+      // IMPORTANT: `ping:reply` is also correlated by `id`, but
+      // `sendPing()` deliberately bypasses `request()` to avoid armoring
+      // the handshake with its own timer — so `ping:reply` lookups here
+      // always miss `pendingRef` and must fall through to the dedicated
+      // `ping:reply` handler below. Hence no `return`s inside this block
+      // (an earlier refactor had an `if (!pending) return` that silently
+      // swallowed every ping reply and left the bridge stuck in
+      // `pinging` until the helper's proactive `ready` notification or
+      // the handshake timeout fired).
       if (type.endsWith(':reply') && typeof data.id === 'number') {
         const pending = pendingRef.current.get(data.id)
         if (pending) {
-          clearTimeout(pending.timer)
-          pendingRef.current.delete(data.id)
           const payload = data as ReplyPayload & { type: string; id: number }
-          pending.resolve({ ok: !!payload.ok, value: payload.value, error: payload.error })
+          const reply: ReplyPayload = { ok: !!payload.ok, value: payload.value, error: payload.error }
+
+          if (reply.ok) {
+            // Success wins immediately.
+            clearTimeout(pending.timer)
+            pendingRef.current.delete(data.id)
+            pending.resolve(reply)
+          } else if ((reply.error ?? '').startsWith('unknown type:')) {
+            // Stale helper talking. Stash as fallback and keep waiting
+            // on the caller's original timer.
+            pending.bestReply = reply
+          } else {
+            // Authoritative failure (validation error, runtime error,
+            // etc.) from the real helper. Resolve now — no point paying
+            // the timeout cost on a definite error.
+            clearTimeout(pending.timer)
+            pendingRef.current.delete(data.id)
+            pending.resolve(reply)
+          }
         }
       }
 
@@ -363,6 +481,37 @@ export function useBiliBridge(enabled: boolean): UseBiliBridgeResult {
   const startDrag = useCallback(() => {}, [])
   const endDrag = useCallback(() => {}, [])
 
+  // Subtitles round-trip through the iframe because `aisubtitle.hdslb.com`
+  // doesn't send CORS headers — only the player.bilibili.com origin can
+  // read them. The helper's `listSubtitles` / `fetchSubtitle` commands do
+  // that for us. The list timeout is generous (12 s) because the helper
+  // may need to wait for `getManifest().cid` to populate after the player
+  // first appears; the body call is shorter (8 s) since the URL is
+  // already known.
+  const listSubtitles = useCallback(async (): Promise<BiliSubtitleListing | null> => {
+    if (!playerReady) return null
+    const reply = await request('listSubtitles', {}, 12_000)
+    if (!reply.ok) {
+      if (reply.error) console.warn('[bili-bridge] listSubtitles failed:', reply.error)
+      return null
+    }
+    return (reply.value as BiliSubtitleListing | undefined) ?? null
+  }, [playerReady, request])
+
+  const fetchSubtitle = useCallback(
+    async (url: string): Promise<BiliSubtitleBody | null> => {
+      if (!playerReady) return null
+      if (!url) return null
+      const reply = await request('fetchSubtitle', { url }, 8000)
+      if (!reply.ok) {
+        if (reply.error) console.warn('[bili-bridge] fetchSubtitle failed:', reply.error)
+        return null
+      }
+      return (reply.value as BiliSubtitleBody | undefined) ?? null
+    },
+    [playerReady, request]
+  )
+
   return useMemo<UseBiliBridgeResult>(
     () => ({
       handleRef,
@@ -389,6 +538,8 @@ export function useBiliBridge(enabled: boolean): UseBiliBridgeResult {
       bridgeStatus,
       helperVersion,
       playerReady,
+      listSubtitles,
+      fetchSubtitle,
     }),
     [
       handleRef,
@@ -404,6 +555,8 @@ export function useBiliBridge(enabled: boolean): UseBiliBridgeResult {
       bridgeStatus,
       helperVersion,
       playerReady,
+      listSubtitles,
+      fetchSubtitle,
     ]
   )
 }
