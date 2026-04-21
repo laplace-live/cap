@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import monkey from 'vite-plugin-monkey'
 
 import pkg from './package.json' with { type: 'json' }
+import { SITE_MANIFESTS } from './src/sites/manifests'
 
 // Production URL the userscript is served from. Update if the deployment
 // changes — both browser-install and `@updateURL` resolve to this.
@@ -15,6 +16,12 @@ const META_FILE_NAME = 'laplace-cap-helper.meta.js'
 // on build, so this single output path covers both `bun run dev` and
 // `bun run build` without any custom plugin glue in the parent project.
 const PARENT_PUBLIC_DIR = path.resolve(import.meta.dirname, '../public')
+
+// Single source of truth: the same `matches` arrays that the runtime
+// uses to pick an adapter (see `src/sites/manifests.ts`) become the
+// userscript's `@match` list. Adding a site only requires editing
+// manifests.ts plus dropping in a new adapter under `src/sites/`.
+const MATCH_PATTERNS = SITE_MANIFESTS.flatMap(m => m.matches)
 
 export default defineConfig({
   // `outDir` is shared with the parent app's static-asset directory, so we
@@ -35,12 +42,7 @@ export default defineConfig({
         author: 'LAPLACE Cap',
         license: 'AGPL-3.0',
         icon: `${PROD_HOST}/favicon.svg`,
-        // Run inside the Bilibili VOD player iframe (and the mobile fallback
-        // that the player.html bootstrap redirects to on phones).
-        match: [
-          'https://player.bilibili.com/player.html*',
-          'https://www.bilibili.com/blackboard/webplayer/mbplayer.html*',
-        ],
+        match: MATCH_PATTERNS,
         // Inject before the page bundle so our `message` listener is
         // registered before the parent has a chance to ping.
         'run-at': 'document-start',
