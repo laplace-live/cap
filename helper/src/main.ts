@@ -191,11 +191,57 @@ function announceReady(): void {
   }
 }
 
+/**
+ * Hide the Bilibili player's social/promo overlays so the editor's video
+ * panel shows the actual frame content unobstructed. The selectors target
+ * stable substrings of the player's class names — Bilibili hashes the
+ * outer prefix (`bpx-player-…`) but keeps these suffixes intact across
+ * releases (verified against the `embedded-helper` chunk's string table).
+ *
+ * What gets hidden:
+ *   - `relation-*`     pause/end recommendation grid (the four-thumbnail
+ *                      panel that drops over the video on pause / end).
+ *   - `top-buttons`    upper-right like / reply / share / more buttons.
+ *   - `enter-button`   "进入哔哩哔哩，观看更高清" CTA in the centre.
+ *   - `feedback-btn`   anonymous-feedback link in the player chrome.
+ *   - `follow-*`       follow-author overlay near the avatar.
+ *
+ * This is presentational only — the player's transport controls
+ * (play/pause, timeline, volume, fullscreen) are not affected.
+ */
+function injectOverlayCss(): void {
+  const css = `
+    /* LAPLACE Cap Helper — hide social/promo overlays for editor use */
+    [class*="-relation-wrap"],
+    [class*="-relation-context"],
+    [class*="-relation-button"],
+    [class*="-top-buttons"],
+    [class*="-top-button-menu"],
+    [class*="-enter-button"],
+    [class*="-follow-face"],
+    [class*="-follow-name"],
+    [class*="-follow-text"],
+    [class*="-follow-icon"],
+    [class*="-follow-button"],
+    [class*="feedback-btn"] {
+      display: none !important;
+    }
+  `
+  const style = pageWindow.document.createElement('style')
+  style.dataset.laplaceCapHelper = 'overlay-css'
+  style.textContent = css
+  // `document-start` fires before <head> exists; appending to
+  // documentElement is always safe and is later moved into <head> by the
+  // parser (no flicker either way because the sheet only hides things).
+  ;(pageWindow.document.head ?? pageWindow.document.documentElement).appendChild(style)
+}
+
 function init(): void {
   log(`v${VERSION} loaded; URL = ${location.href}`)
   // Listen on the *page's* window so we receive postMessage events from the
   // parent frame regardless of Tampermonkey's sandbox / page-context mode.
   pageWindow.addEventListener('message', onMessage, false)
+  injectOverlayCss()
   waitForPlayer()
     .then(() => {
       log('window.player ready, announcing to parent')
