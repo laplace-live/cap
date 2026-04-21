@@ -207,7 +207,8 @@ function MenubarSubTrigger({
       className={cn(
         'flex cursor-default select-none items-center gap-1.5 px-3 py-1.5 text-sm outline-none',
         'focus:bg-ac/10 focus:text-ac data-open:bg-ac/10 data-open:text-ac',
-        "data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        'data-disabled:pointer-events-none data-disabled:opacity-50',
+        "data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}
