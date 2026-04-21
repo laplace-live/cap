@@ -1,13 +1,3 @@
-declare global {
-  interface Window {
-    showSaveFilePicker?: (options?: {
-      suggestedName?: string
-      types?: Array<{ description: string; accept: Record<string, string[]> }>
-    }) => Promise<FileSystemFileHandle>
-    showDirectoryPicker?: (options?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>
-  }
-}
-
 export function downloadBlobData(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

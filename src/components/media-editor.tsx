@@ -24,6 +24,7 @@ import { useBiliBridge } from '@/hooks/useBiliBridge'
 import { type PendingClipImport, useClipSource } from '@/hooks/useClipSource'
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 import { useMediaSource } from '@/hooks/useMediaSource'
+import { useRecentMedia } from '@/hooks/useRecentMedia'
 import { useSubtitleSource } from '@/hooks/useSubtitleSource'
 import { useTranscriptViewer } from '@/hooks/useTranscriptViewer'
 
@@ -66,6 +67,9 @@ import {
   MenubarMenu,
   MenubarSeparator,
   MenubarShortcut,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
   MenubarTrigger,
 } from '@/components/ui/menubar'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -236,6 +240,27 @@ export default function MediaEditor({
     mediaUrl,
     mediaBlobUrl
   )
+
+  const triggerMediaInputFallback = useCallback(() => {
+    mediaInputRef.current?.click()
+  }, [])
+
+  const {
+    recents,
+    loadFileAndRecord,
+    loadUrlAndRecord,
+    pickLocalMedia,
+    openRecentItem,
+    clearConfirmOpen: clearRecentsConfirmOpen,
+    setClearConfirmOpen: setClearRecentsConfirmOpen,
+    confirmClear: confirmClearRecents,
+  } = useRecentMedia({
+    loadFile,
+    loadUrl,
+    fallbackOpenPicker: triggerMediaInputFallback,
+    externalMediaUrl: mediaUrl,
+    externalLocalFile: localMediaFile,
+  })
 
   const transcript = externalTranscript ?? internalTranscript
   const filename = externalFilename ?? overrideFile?.name ?? localMediaFile?.name ?? 'Untitled'
@@ -530,7 +555,7 @@ export default function MediaEditor({
 
       const mediaFile = mediaFiles[0]
       if (mediaFile) {
-        loadFile(mediaFile)
+        loadFileAndRecord(mediaFile)
       }
 
       if (!externalTranscript && subtitleFiles.length > 0) {
@@ -557,7 +582,7 @@ export default function MediaEditor({
         loadClipFile(clipProjectFile)
       }
     },
-    [loadFile, handleSubtitleFile, externalTranscript, loadClipFile]
+    [loadFileAndRecord, handleSubtitleFile, externalTranscript, loadClipFile]
   )
 
   useHotkeys('c', () => addClipRef.current?.(), { enabled: open })
@@ -649,7 +674,7 @@ export default function MediaEditor({
         className='hidden'
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) loadFile(f)
+          if (f) loadFileAndRecord(f)
           e.target.value = ''
         }}
       />
@@ -689,7 +714,7 @@ export default function MediaEditor({
             onSubmit={e => {
               e.preventDefault()
               if (urlInput.trim()) {
-                loadUrl(urlInput.trim())
+                loadUrlAndRecord(urlInput.trim())
                 setUrlDialogOpen(false)
                 setUrlInput('')
               }
@@ -880,6 +905,28 @@ export default function MediaEditor({
         </DialogContent>
       </Dialog>
 
+      <AlertDialog open={clearRecentsConfirmOpen} onOpenChange={setClearRecentsConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear recently opened items?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes every URL and local-file entry from the Open Recent menu. The currently loaded media stays
+              open. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant='ghost'>Cancel</Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button variant='solid' tint='rose' onClick={confirmClearRecents}>
+                Clear
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={!!pendingClipImport} onOpenChange={open => !open && cancelClipImport()}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -928,8 +975,37 @@ export default function MediaEditor({
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => mediaInputRef.current?.click()}>Load Local Media…</MenubarItem>
+              <MenubarItem
+                onClick={() => {
+                  void pickLocalMedia()
+                }}
+              >
+                Load Local Media…
+              </MenubarItem>
               <MenubarItem onClick={() => setUrlDialogOpen(true)}>Load Media from URL…</MenubarItem>
+              <MenubarSub>
+                <MenubarSubTrigger disabled={recents.length === 0}>Open Recent…</MenubarSubTrigger>
+                <MenubarSubContent className='max-w-lg'>
+                  {recents.map(item => (
+                    <MenubarItem
+                      key={item.id}
+                      onClick={() => {
+                        void openRecentItem(item)
+                      }}
+                    >
+                      <span className='truncate'>{item.label}</span>
+                    </MenubarItem>
+                  ))}
+                  {recents.length > 0 && <MenubarSeparator />}
+                  <MenubarItem
+                    tint='rose'
+                    disabled={recents.length === 0}
+                    onClick={() => setClearRecentsConfirmOpen(true)}
+                  >
+                    Clear Recently Opened…
+                  </MenubarItem>
+                </MenubarSubContent>
+              </MenubarSub>
               {mediaUrl &&
                 (isBili ? (
                   // The Bilibili page URL isn't a directly downloadable
