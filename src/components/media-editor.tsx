@@ -946,10 +946,8 @@ export default function MediaEditor({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant='ghost'>Cancel</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction variant='outline' tint='rose' onClick={confirmReplaceClipImport}>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction tint='rose' onClick={confirmReplaceClipImport}>
               Replace Existing
             </AlertDialogAction>
             <AlertDialogAction
