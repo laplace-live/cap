@@ -1,5 +1,6 @@
 'use client'
 
+import { MicrophoneSource } from '@soniox/client'
 import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -152,6 +153,7 @@ export function useSpeechToText() {
     sttContextTerms,
     sttContextText,
     sonioxSttModel,
+    sttMicDeviceId,
   } = useSettings()
 
   const sttContext = buildTranscriptionContext({
@@ -160,6 +162,24 @@ export function useSpeechToText() {
     terms: sttContextTerms,
     text: sttContextText,
   })
+
+  // Build a custom MicrophoneSource only when the user picks a specific input.
+  // An empty deviceId means "system default" — let the SDK create its own source.
+  // The instance is keyed on deviceId so it is reused across recordings until
+  // the user picks a different mic (the SDK calls source.start() / .stop() per session).
+  const audioSource = useMemo(() => {
+    if (!sttMicDeviceId) return undefined
+    return new MicrophoneSource({
+      constraints: {
+        deviceId: { exact: sttMicDeviceId },
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1,
+        sampleRate: 44100,
+      },
+    })
+  }, [sttMicDeviceId])
 
   // ---- Auto-reconnect state ----
 
@@ -173,6 +193,7 @@ export function useSpeechToText() {
     model: sonioxSttModel || SONIOX_DEFAULT_STT_MODEL,
     ...(sttLanguageHints.length > 0 && { language_hints: sttLanguageHints }),
     ...(sttContext && { context: sttContext }),
+    ...(audioSource && { source: audioSource }),
     enable_language_identification: true,
     enable_endpoint_detection: true,
     ...(translationEnabled && {

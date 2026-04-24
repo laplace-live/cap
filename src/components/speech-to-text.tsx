@@ -1,12 +1,14 @@
 'use client'
 
-import { SonioxProvider, useMicrophonePermission } from '@soniox/react'
-import { IconMicrophone, IconPlayerStopFilled } from '@tabler/icons-react'
+import { SonioxProvider } from '@soniox/react'
+import { IconMicrophone, IconPlayerStopFilled, IconRefresh } from '@tabler/icons-react'
 
+import { cn } from '@/lib/cn'
 import { SONIOX_API_BASE } from '@/lib/const'
 
 import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
 
+import { useAudioInputs } from '@/hooks/useAudioInputs'
 import { LANGUAGES, useSpeechToText } from '@/hooks/useSpeechToText'
 
 import { CaptionBar } from '@/components/caption-overlay'
@@ -15,9 +17,12 @@ import LanguageHintsDropdown from '@/components/language-hints-dropdown'
 import { ModelSelector } from '@/components/model-selector'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+
+// Sentinel value for "system default" mic — radix Select disallows empty values.
+const DEFAULT_DEVICE = '__default__'
 
 // Async key resolver: the SDK calls this once per recording session,
 // reading the latest user-provided key from the Zustand store.
@@ -48,12 +53,14 @@ function SpeechToTextContent() {
     handleCancel,
   } = useSpeechToText()
 
-  const mic = useMicrophonePermission({ autoCheck: true })
+  const audioInputs = useAudioInputs()
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
   const {
     sonioxApiKey,
     sonioxSttModel,
     setSonioxSttModel,
+    sttMicDeviceId,
+    setSttMicDeviceId,
     activeTab,
     bgColor,
     setBgColor,
@@ -69,6 +76,21 @@ function SpeechToTextContent() {
     setSttContextText,
   } = useSettings()
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
+
+  const permissionGranted = audioInputs.permission === 'granted'
+  const permissionDenied = audioInputs.permission === 'denied'
+  const permissionUnavailable = audioInputs.permission === 'unavailable'
+  const canPromptPermission =
+    !permissionGranted && !permissionDenied && !permissionUnavailable && audioInputs.isSupported
+
+  const selectValue = sttMicDeviceId || DEFAULT_DEVICE
+  const handleDeviceChange = (value: string) => {
+    setSttMicDeviceId(value === DEFAULT_DEVICE ? '' : value)
+  }
+
+  // The user may have picked a device that has since been disconnected.
+  const selectedDeviceMissing =
+    !!sttMicDeviceId && permissionGranted && !audioInputs.devices.some(d => d.deviceId === sttMicDeviceId)
 
   return (
     <>
@@ -90,6 +112,66 @@ function SpeechToTextContent() {
                 </Field>
 
                 <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
+
+                <Field orientation='vertical'>
+                  <FieldLabel htmlFor='stt-mic'>Microphone</FieldLabel>
+                  <div className='flex gap-2'>
+                    <Select
+                      value={selectValue}
+                      onValueChange={handleDeviceChange}
+                      disabled={!permissionGranted && !sttMicDeviceId}
+                    >
+                      <SelectTrigger id='stt-mic' className='min-w-0 flex-1'>
+                        <SelectValue
+                          placeholder={
+                            permissionDenied
+                              ? 'Permission denied'
+                              : permissionUnavailable
+                                ? 'Not supported'
+                                : 'Allow access to list devices'
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={DEFAULT_DEVICE}>System default</SelectItem>
+                        {audioInputs.devices
+                          .filter(d => d.deviceId)
+                          .map((d, idx) => (
+                            <SelectItem key={d.deviceId} value={d.deviceId}>
+                              {d.label || `Microphone ${idx + 1}`}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {canPromptPermission ? (
+                      <Button
+                        variant='outline'
+                        tint='accent'
+                        onClick={() => audioInputs.requestPermission()}
+                        loading={audioInputs.isLoading}
+                      >
+                        <IconMicrophone />
+                        Allow
+                      </Button>
+                    ) : permissionGranted ? (
+                      <Button
+                        variant='outline'
+                        size='icon'
+                        onClick={() => audioInputs.refresh()}
+                        title='Refresh device list'
+                        aria-label='Refresh device list'
+                        disabled={audioInputs.isLoading}
+                      >
+                        <IconRefresh className={cn(audioInputs.isLoading && 'animate-spin')} />
+                      </Button>
+                    ) : null}
+                  </div>
+                  {selectedDeviceMissing && (
+                    <FieldDescription className='text-amber-500'>
+                      Selected microphone is no longer available — using system default.
+                    </FieldDescription>
+                  )}
+                </Field>
               </div>
 
               <div className='space-y-2'>
@@ -133,19 +215,18 @@ function SpeechToTextContent() {
             </div>
           )}
 
-          {/* Microphone permission banner */}
-          {mic.isDenied && (
+          {/* Microphone permission banners */}
+          {permissionDenied && (
             <Alert tint='warning' label='Microphone access denied'>
+              <p className='text-sm'>Enable microphone access in your browser settings, then reload the page.</p>
+            </Alert>
+          )}
+          {permissionUnavailable && (
+            <Alert tint='warning' label='Microphone unavailable'>
               <p className='text-sm'>
-                {mic.canRequest
-                  ? 'Click the button below to grant microphone access.'
-                  : 'Please enable microphone access in your browser settings and reload the page.'}
+                Your browser does not expose microphone access. Make sure the page is served over HTTPS and you are
+                using a supported browser.
               </p>
-              {mic.canRequest && (
-                <Button variant='solid' tint='amber' onClick={mic.check}>
-                  Request Permission
-                </Button>
-              )}
             </Alert>
           )}
 
@@ -156,7 +237,7 @@ function SpeechToTextContent() {
                 variant='solid'
                 tint='red'
                 onClick={handleStart}
-                disabled={!sonioxApiKey || (mic.isDenied && !mic.canRequest)}
+                disabled={!sonioxApiKey || permissionDenied || permissionUnavailable}
               >
                 <IconMicrophone />
                 Start Recording

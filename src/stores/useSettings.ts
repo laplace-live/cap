@@ -84,6 +84,8 @@ type CaptionSettingsState = {
   setLanguageId: (enabled: boolean) => void
   sttLanguageHints: string[]
   setSttLanguageHints: (hints: string[]) => void
+  sttMicDeviceId: string
+  setSttMicDeviceId: (deviceId: string) => void
   subtitleLanguageHints: string[]
   setSubtitleLanguageHints: (hints: string[]) => void
   subtitleContextDomain: string
@@ -200,6 +202,8 @@ export const useSettings = create<CaptionSettingsState>()(
       setLanguageId: enabled => set({ languageId: enabled }),
       sttLanguageHints: ['zh', 'ja', 'en'],
       setSttLanguageHints: hints => set({ sttLanguageHints: hints }),
+      sttMicDeviceId: '',
+      setSttMicDeviceId: deviceId => set({ sttMicDeviceId: deviceId }),
       subtitleLanguageHints: [],
       setSubtitleLanguageHints: hints => set({ subtitleLanguageHints: hints }),
       subtitleContextDomain: '',
