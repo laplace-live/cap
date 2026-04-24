@@ -167,11 +167,16 @@ export function useSpeechToText() {
   // An empty deviceId means "system default" — let the SDK create its own source.
   // The instance is keyed on deviceId so it is reused across recordings until
   // the user picks a different mic (the SDK calls source.start() / .stop() per session).
+  //
+  // We use `ideal` (not `exact`) so getUserMedia gracefully falls back to whatever
+  // device is available if the saved one has been disconnected. With `exact`, the
+  // request would throw OverconstrainedError; the user's selection is preserved
+  // and reused automatically once the device reconnects.
   const audioSource = useMemo(() => {
     if (!sttMicDeviceId) return undefined
     return new MicrophoneSource({
       constraints: {
-        deviceId: { exact: sttMicDeviceId },
+        deviceId: { ideal: sttMicDeviceId },
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
