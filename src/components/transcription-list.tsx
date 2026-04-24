@@ -1,6 +1,14 @@
 'use client'
 
-import { IconDownload, IconLanguage, IconPlayerPlay, IconRefresh, IconTrash, IconUsers } from '@tabler/icons-react'
+import {
+  IconAlertHexagon,
+  IconDownload,
+  IconLanguage,
+  IconPlayerPlay,
+  IconRefresh,
+  IconTrash,
+  IconUsers,
+} from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -25,6 +33,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -228,21 +237,20 @@ export default function TranscriptionList() {
           if (!open) setDeleteConfirmId(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent size='sm'>
           <AlertDialogHeader>
+            <AlertDialogMedia className='bg-rose-500/10 text-rose-500'>
+              <IconAlertHexagon />
+            </AlertDialogMedia>
             <AlertDialogTitle>Delete Transcription</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete this transcription? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant='outline'>Cancel</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant='solid' tint='red' onClick={handleDelete}>
-                Delete
-              </Button>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction tint='red' onClick={handleDelete}>
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

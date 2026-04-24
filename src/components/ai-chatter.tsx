@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  IconAlertHexagon,
   IconEye,
   IconEyeOff,
   IconLink,
@@ -27,6 +28,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
@@ -188,21 +190,20 @@ export default function AiChatter() {
                   Delete
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent>
+              <AlertDialogContent size='sm'>
                 <AlertDialogHeader>
+                  <AlertDialogMedia className='bg-rose-500/10 text-rose-500'>
+                    <IconAlertHexagon />
+                  </AlertDialogMedia>
                   <AlertDialogTitle>Delete Preset</AlertDialogTitle>
                   <AlertDialogDescription>
                     Are you sure you want to delete &ldquo;{activePreset?.title}&rdquo;? This action cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel asChild>
-                    <Button variant='outline'>Cancel</Button>
-                  </AlertDialogCancel>
-                  <AlertDialogAction asChild>
-                    <Button variant='solid' tint='red' onClick={handleDeletePreset}>
-                      Delete
-                    </Button>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction tint='red' onClick={handleDeletePreset}>
+                    Delete
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

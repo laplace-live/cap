@@ -6,6 +6,8 @@ import type * as React from 'react'
 
 import { cn } from '@/lib/cn'
 
+import { Button } from './button'
+
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot='dialog' {...props} />
 }
@@ -27,7 +29,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
     <DialogPrimitive.Overlay
       data-slot='dialog-overlay'
       className={cn(
-        'data-closed:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 bg-black/20 data-closed:animate-out data-open:animate-in',
+        'data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 isolate z-50 bg-black/10 data-closed:animate-out data-open:animate-in',
         className
       )}
       {...props}
@@ -49,7 +51,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot='dialog-content'
         className={cn(
-          'floating fixed top-[50%] left-[50%] grid max-h-[calc(100dvh-10px)] w-full max-w-[calc(100vw-1rem)] translate-x-[-50%] translate-y-[-50%] gap-3 overflow-y-auto rounded-lg p-4 duration-200 sm:max-w-lg',
+          'floating fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-10px)] w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl p-4 text-sm duration-200 sm:max-w-sm',
           'data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:animate-out',
           className
         )}
@@ -57,9 +59,11 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close className='focus-ring absolute top-3 right-3 flex items-center rounded-xs p-1 opacity-60 transition-opacity hover:opacity-100 disabled:pointer-events-none data-open:bg-ac data-open:text-fg'>
-            <IconX className='size-4' />
-            <span className='sr-only'>Close</span>
+          <DialogPrimitive.Close asChild>
+            <Button variant='ghost' className='absolute top-2 right-2' size='icon-sm'>
+              <IconX className='size-4' />
+              <span className='sr-only'>Close</span>
+            </Button>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
@@ -68,22 +72,33 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot='dialog-header'
-      className={cn('flex flex-col gap-3 text-center sm:text-left', className)}
-      {...props}
-    />
-  )
+  return <div data-slot='dialog-header' className={cn('flex flex-col gap-2', className)} {...props} />
 }
 
-function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
+function DialogFooter({
+  className,
+  showCloseButton = false,
+  children,
+  ...props
+}: React.ComponentProps<'div'> & {
+  showCloseButton?: boolean
+}) {
   return (
     <div
       data-slot='dialog-footer'
-      className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
+      className={cn(
+        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-t-fg/10 bg-fg/2 p-4 sm:flex-row sm:justify-end',
+        className
+      )}
       {...props}
-    />
+    >
+      {children}
+      {showCloseButton && (
+        <DialogPrimitive.Close asChild>
+          <Button variant='outline'>Close</Button>
+        </DialogPrimitive.Close>
+      )}
+    </div>
   )
 }
 
@@ -91,7 +106,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot='dialog-title'
-      className={cn('font-semibold text-lg tracking-tight', className)}
+      className={cn('font-medium text-base leading-none', className)}
       {...props}
     />
   )
@@ -101,7 +116,7 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
   return (
     <DialogPrimitive.Description
       data-slot='dialog-description'
-      className={cn('text-fg/60 text-sm', className)}
+      className={cn('text-fg/60 text-sm *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-fg', className)}
       {...props}
     />
   )

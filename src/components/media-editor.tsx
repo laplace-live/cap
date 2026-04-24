@@ -1,6 +1,6 @@
 'use client'
 
-import { IconArrowDown, IconArrowUp, IconSearch, IconX } from '@tabler/icons-react'
+import { IconAlertHexagon, IconArrowDown, IconArrowUp, IconSearch, IconX } from '@tabler/icons-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
@@ -40,6 +40,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -906,8 +907,11 @@ export default function MediaEditor({
       </Dialog>
 
       <AlertDialog open={clearRecentsConfirmOpen} onOpenChange={setClearRecentsConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent size='sm'>
           <AlertDialogHeader>
+            <AlertDialogMedia className='bg-rose-500/10 text-rose-500'>
+              <IconAlertHexagon />
+            </AlertDialogMedia>
             <AlertDialogTitle>Clear recently opened items?</AlertDialogTitle>
             <AlertDialogDescription>
               This removes every URL and local-file entry from the Open Recent menu. The currently loaded media stays
@@ -915,13 +919,9 @@ export default function MediaEditor({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant='ghost'>Cancel</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant='solid' tint='rose' onClick={confirmClearRecents}>
-                Clear
-              </Button>
+            <AlertDialogCancel variant='default'>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant='solid' tint='rose' onClick={confirmClearRecents}>
+              Clear
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -949,20 +949,16 @@ export default function MediaEditor({
             <AlertDialogCancel asChild>
               <Button variant='ghost'>Cancel</Button>
             </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant='outline' tint='rose' onClick={confirmReplaceClipImport}>
-                Replace Existing
-              </Button>
+            <AlertDialogAction variant='outline' tint='rose' onClick={confirmReplaceClipImport}>
+              Replace Existing
             </AlertDialogAction>
-            <AlertDialogAction asChild>
-              <Button
-                variant='solid'
-                tint='accent'
-                onClick={confirmAddClipImport}
-                disabled={!pendingClipImport?.newSegments.length}
-              >
-                Add{pendingClipImport ? ` (${nf.format(pendingClipImport.newSegments.length)} new)` : ''}
-              </Button>
+            <AlertDialogAction
+              variant='solid'
+              tint='accent'
+              onClick={confirmAddClipImport}
+              disabled={!pendingClipImport?.newSegments.length}
+            >
+              Add{pendingClipImport ? ` (${nf.format(pendingClipImport.newSegments.length)} new)` : ''}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
