@@ -39,7 +39,7 @@ import {
 import { Button } from '@/components/ui/button'
 
 import { Badge, type badgeVariantsConfig } from './ui/badge'
-import Loading from './ui/loading'
+import { Spinner } from './ui/spinner-logo'
 
 const STATUS_STYLES: Record<string, keyof typeof badgeVariantsConfig.tint> = {
   queued: 'yellow',
@@ -146,7 +146,7 @@ export default function TranscriptionList() {
                       disabled={viewLoading === t.id}
                     >
                       {t.filename}
-                      {viewLoading === t.id && <Loading className='size-3' />}
+                      {viewLoading === t.id && <Spinner className='size-3' />}
                     </button>
                   ) : (
                     <span>{t.filename}</span>
@@ -205,7 +205,7 @@ export default function TranscriptionList() {
                   disabled={downloadingId === t.id}
                   title='Download raw JSON'
                 >
-                  {downloadingId === t.id ? <Loading /> : <IconDownload />}
+                  {downloadingId === t.id ? <Spinner /> : <IconDownload />}
                 </Button>
               )}
 
@@ -224,7 +224,7 @@ export default function TranscriptionList() {
                 onClick={() => setDeleteConfirmId(t.id)}
                 disabled={deletingId === t.id || t.status === 'processing'}
               >
-                {deletingId === t.id ? <Loading /> : <IconTrash />}
+                {deletingId === t.id ? <Spinner /> : <IconTrash />}
               </Button>
             </div>
           ))}

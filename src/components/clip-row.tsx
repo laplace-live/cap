@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown'
 import { Input } from '@/components/ui/input'
-import Loading from '@/components/ui/loading'
+import { Spinner } from '@/components/ui/spinner-logo'
 import { Timestamp } from '@/components/ui/timestamp'
 import { Tooltip } from '@/components/ui/tooltip'
 
@@ -262,7 +262,7 @@ export function ClipRow({
                 aria-label='AI actions'
                 disabled={isExporting || aiGenerating || isBatchAiProcessing}
               >
-                {aiGenerating || isBatchAiProcessing ? <Loading /> : <IconSparkles />}
+                {aiGenerating || isBatchAiProcessing ? <Spinner /> : <IconSparkles />}
               </Button>
             </DropdownMenuTrigger>
           </Tooltip>

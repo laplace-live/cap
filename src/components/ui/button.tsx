@@ -5,7 +5,7 @@ import { Slot } from 'radix-ui'
 
 import { cn } from '@/lib/cn'
 
-import { Loading } from './loading'
+import { Spinner } from './spinner'
 
 const buttonVariantsConfig = {
   // Should match Input, Toggle
@@ -171,7 +171,7 @@ function Button({
 
       <Slot.Slottable>{children}</Slot.Slottable>
 
-      {loading && <Loading />}
+      {loading && <Spinner />}
       {rightSection ? (
         <div className={cn('flex items-center justify-center', rightSectionClassName)}>{rightSection}</div>
       ) : null}

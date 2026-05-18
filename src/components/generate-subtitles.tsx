@@ -26,7 +26,7 @@ import { Label } from '@/components/ui/label'
 import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 
-import Loading from './ui/loading'
+import { Spinner } from './ui/spinner-logo'
 
 type InputMode = 'file' | 'url'
 
@@ -250,7 +250,7 @@ export default function GenerateSubtitles() {
               Cancel
             </Button>
             <div className='flex items-center gap-2 text-sm text-zinc-600'>
-              <Loading />
+              <Spinner />
               {progress}
             </div>
           </>

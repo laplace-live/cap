@@ -46,7 +46,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown'
-import Loading from '@/components/ui/loading'
+import { Spinner } from '@/components/ui/spinner-logo'
 import { Tooltip } from '@/components/ui/tooltip'
 
 type ClipsManagerProps = {
@@ -331,7 +331,7 @@ export function ClipsManager({
                   aria-label='AI batch actions'
                   disabled={isExporting || isAnyBatchRunning}
                 >
-                  {isAnyBatchRunning ? <Loading /> : <IconSparkles />}
+                  {isAnyBatchRunning ? <Spinner /> : <IconSparkles />}
                 </Button>
               </DropdownMenuTrigger>
             </Tooltip>

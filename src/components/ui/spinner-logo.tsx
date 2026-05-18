@@ -6,7 +6,7 @@ export type LoadingProps = {
   size?: string
 } & ComponentProps<'span'>
 
-export function Loading({ size, className, ...props }: LoadingProps) {
+function Spinner({ size, className, ...props }: LoadingProps) {
   return (
     <span
       data-slot='loading'
@@ -217,4 +217,4 @@ export function Loading({ size, className, ...props }: LoadingProps) {
   )
 }
 
-export default Loading
+export { Spinner }

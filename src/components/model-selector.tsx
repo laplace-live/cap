@@ -8,8 +8,8 @@ import { cn } from '@/lib/cn'
 import { useModels } from '@/hooks/useModels'
 
 import { Input } from '@/components/ui/input'
-import Loading from '@/components/ui/loading'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner-logo'
 
 interface ModelSelectorProps {
   endpoint: string
@@ -94,7 +94,7 @@ export function ModelSelector({ endpoint, apiKey, value, onChange, disabled, id 
             autoComplete='off'
           />
           {isModelsLoading ? (
-            <Loading className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2' size='1em' />
+            <Spinner className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2' size='1em' />
           ) : hasModels ? (
             <IconChevronDown
               className={cn(

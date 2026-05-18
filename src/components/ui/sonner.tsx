@@ -10,7 +10,7 @@ import {
 // https://ui.shadcn.com/docs/components/sonner
 import { Toaster as Sonner } from 'sonner'
 
-import { Loading } from './loading'
+import { Spinner } from './spinner-logo'
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
@@ -46,7 +46,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         info: <IconInfoCircleFilled className='size-5' />,
         warning: <IconAlertTriangleFilled className='size-5' />,
         error: <IconAlertCircleFilled className='size-5' />,
-        loading: <Loading className='size-5' />,
+        loading: <Spinner className='size-5' />,
         close: <IconMinus className='size-3' />,
       }}
       gap={10}

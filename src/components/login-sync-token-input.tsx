@@ -12,9 +12,9 @@ import useLoginSyncDryrun from '@/hooks/useLoginSyncDryrun'
 
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { Loading } from '@/components/ui/loading'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Spinner } from '@/components/ui/spinner-logo'
 import { Tooltip } from '@/components/ui/tooltip'
 
 export function LoginSyncTokenInput() {
@@ -106,7 +106,7 @@ export function LoginSyncTokenInput() {
                       disabled={activeTokenLoading || activeTokenValidating}
                     >
                       {activeTokenLoading || activeTokenValidating ? (
-                        <Loading size='1rem' />
+                        <Spinner size='1rem' />
                       ) : (
                         <IconRefresh size='1rem' />
                       )}
@@ -156,7 +156,7 @@ export function LoginSyncTokenInput() {
               )}
               {tokenInput && !dataFromLoginSyncDryrun && isLoginSyncDryrunLoading && (
                 <div className='flex items-center gap-2 px-3 py-2 text-fg/60 text-sm'>
-                  <Loading size='1rem' />
+                  <Spinner size='1rem' />
                   Validating...
                 </div>
               )}

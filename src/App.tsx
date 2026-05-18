@@ -4,8 +4,8 @@ import { useSettings } from '@/stores/useSettings'
 
 import AiChatter from '@/components/ai-chatter'
 import SpeechToText from '@/components/speech-to-text'
-import { Loading } from '@/components/ui/loading'
 import { Separator } from '@/components/ui/separator'
+import { Spinner } from '@/components/ui/spinner-logo'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 const GeneralSettings = lazy(() => import('@/components/general-settings'))
@@ -15,7 +15,7 @@ const MediaEditorTab = lazy(() => import('@/components/media-editor-tab'))
 function TabFallback() {
   return (
     <div className='flex items-center justify-center py-12'>
-      <Loading />
+      <Spinner />
     </div>
   )
 }
