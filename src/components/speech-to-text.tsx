@@ -24,15 +24,15 @@ import { Switch } from '@/components/ui/switch'
 // Sentinel value for "system default" mic — radix Select disallows empty values.
 const DEFAULT_DEVICE = '__default__'
 
-// Async key resolver: the SDK calls this once per recording session,
-// reading the latest user-provided key from the Zustand store.
-// Defined outside the component so the reference is stable and won't
-// cause SonioxProvider to re-initialize on every render.
-const getApiKey = () => Promise.resolve(useSettings.getState().sonioxApiKey)
+// Async config resolver: the SDK calls this once per recording session
+// (and again on each reconnect), reading the latest user-provided key
+// from the Zustand store. Defined outside the component so the reference
+// is stable and won't cause SonioxProvider to re-initialize on every render.
+const getConfig = async () => ({ api_key: useSettings.getState().sonioxApiKey })
 
 export default function SpeechToText() {
   return (
-    <SonioxProvider apiKey={getApiKey}>
+    <SonioxProvider config={getConfig}>
       <SpeechToTextContent />
     </SonioxProvider>
   )

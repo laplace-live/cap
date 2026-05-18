@@ -9,8 +9,8 @@
         "@aws-sdk/lib-storage": "^3.1048.0",
         "@fontsource/barlow-condensed": "^5.2.8",
         "@laplace.live/event-bridge-sdk": "^1.0.22",
-        "@soniox/client": "^1.0.2",
-        "@soniox/react": "^1.0.2",
+        "@soniox/client": "^2.0.2",
+        "@soniox/react": "^2.0.2",
         "@tabler/icons-react": "^3.44.0",
         "@tanstack/react-router": "^1.170.4",
         "class-variance-authority": "^0.7.1",
@@ -476,9 +476,9 @@
 
     "@smithy/util-utf8": ["@smithy/util-utf8@2.3.0", "", { "dependencies": { "@smithy/util-buffer-from": "^2.2.0", "tslib": "^2.6.2" } }, "sha512-R8Rdn8Hy72KKcebgLiv8jQcQkXoLMOGGv5uI1/k0l+snqkOzQ1R0ChUBCxWMlBsFMekWjq0wRudIweFs7sKT5A=="],
 
-    "@soniox/client": ["@soniox/client@1.0.2", "", {}, "sha512-5NsUKncu6sJ5CdDb3Ddj2iRAjWtxxElceEmBu6dDnmg8Kcji/fNkabcgSY8k61CshRHzYbUs7WOrYkPcstvaIw=="],
+    "@soniox/client": ["@soniox/client@2.0.2", "", {}, "sha512-ZnOQDNjodexdFAgBjt3yc174yppzk3cKP0oVCL58pNDNdCk1qLwPkhMcvy2Nd2ks6+BOMrROFpmU3ExBzMmgOQ=="],
 
-    "@soniox/react": ["@soniox/react@1.0.2", "", { "dependencies": { "@soniox/client": "^1.0.2" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-yovxq3X4hY9wYSyGj021lycUEICCHc8OyXXi3dvnSCdgNG+pQo+dY80KNglY+pzgZlWRQYxP1DJ9CGrOzx92zw=="],
+    "@soniox/react": ["@soniox/react@2.0.2", "", { "dependencies": { "@soniox/client": "^2.0.2" }, "peerDependencies": { "react": ">=18.0.0" } }, "sha512-U5ijmhEeBRm5jjnbFbxSsd73jswAFsHSx96WamDEET4LIj1XNOlvRvj8NeEA7pUdGubAjLrrAcaBGDOIdQ7xrw=="],
 
     "@tabler/icons": ["@tabler/icons@3.44.0", "", {}, "sha512-Wn0AOZG9sg0L+bjfMqq4eNhC6pQjIrk94LvvWYNYkY8KH8wC3YILRzQlrnVJc4FUeMxH/AK97QsYCX35H3LndA=="],
 

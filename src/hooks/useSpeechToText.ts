@@ -2,7 +2,7 @@
 
 import { MicrophoneSource } from '@soniox/client'
 import { useRecording } from '@soniox/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 
@@ -50,11 +50,11 @@ const SEGMENT_TIMEOUT_MS = 4000
 /** Maximum segments to keep (prevents too much text) */
 const MAX_SEGMENTS = 2
 
-/** Auto-reconnect: max consecutive retry attempts before giving up */
-const MAX_RETRIES = 10
+/** SDK auto-reconnect: max consecutive retry attempts before giving up */
+const MAX_RECONNECT_ATTEMPTS = 10
 
-/** Auto-reconnect: base delay in ms (doubled on each attempt) */
-const RETRY_BASE_DELAY_MS = 1000
+/** SDK auto-reconnect: base delay in ms (exponentially backed off per attempt) */
+const RECONNECT_BASE_DELAY_MS = 1000
 
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -168,15 +168,17 @@ export function useSpeechToText() {
   // The instance is keyed on deviceId so it is reused across recordings until
   // the user picks a different mic (the SDK calls source.start() / .stop() per session).
   //
-  // We use `ideal` (not `exact`) so getUserMedia gracefully falls back to whatever
-  // device is available if the saved one has been disconnected. With `exact`, the
-  // request would throw OverconstrainedError; the user's selection is preserved
-  // and reused automatically once the device reconnects.
+  // We use `exact` (not `ideal`) because Chrome silently substitutes the system
+  // default device when `deviceId: { ideal }` is set, ignoring the requested id
+  // entirely. With `exact`, getUserMedia honors the selection; if the device has
+  // been disconnected it throws OverconstrainedError, which surfaces as a recording
+  // error and the upstream UI already shows a "Selected microphone is no longer
+  // available" banner so the user can switch back to system default.
   const audioSource = useMemo(() => {
     if (!sttMicDeviceId) return undefined
     return new MicrophoneSource({
       constraints: {
-        deviceId: { ideal: sttMicDeviceId },
+        deviceId: { exact: sttMicDeviceId },
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
@@ -185,14 +187,6 @@ export function useSpeechToText() {
       },
     })
   }, [sttMicDeviceId])
-
-  // ---- Auto-reconnect state ----
-
-  const [reconnecting, setReconnecting] = useState(false)
-  /** Whether auto-reconnect is armed (true between user start and stop/cancel) */
-  const shouldReconnectRef = useRef(false)
-  const retryCountRef = useRef(0)
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const recording = useRecording({
     model: sonioxSttModel || SONIOX_DEFAULT_STT_MODEL,
@@ -207,10 +201,17 @@ export function useSpeechToText() {
         target_language: targetLanguage,
       },
     }),
+    // Built-in reconnection: SDK tears down only the WebSocket on retriable
+    // errors (ConnectionError, NetworkError) while keeping the mic stream
+    // running and buffering audio across the reconnect window.
+    auto_reconnect: true,
+    max_reconnect_attempts: MAX_RECONNECT_ATTEMPTS,
+    reconnect_base_delay_ms: RECONNECT_BASE_DELAY_MS,
     onConnected: () => {
-      retryCountRef.current = 0
-      setReconnecting(false)
       setError(null)
+    },
+    onReconnecting: event => {
+      setError(`Connection interrupted, reconnecting (${event.attempt}/${event.max_attempts})…`)
     },
     onResult: result => {
       const timestamp = Date.now()
@@ -262,84 +263,47 @@ export function useSpeechToText() {
     onEndpoint: () => {
       useTranscript.getState().markEndpoint()
     },
+    // SDK only fires onError for terminal failures: either a non-retriable
+    // error (Auth/BadRequest/Quota) or after `max_reconnect_attempts` retries
+    // on a retriable error are exhausted.
     onError: err => {
-      const statusCode = (err as { statusCode?: number }).statusCode
-      const isNonRetryable = statusCode === 400 || statusCode === 401 || statusCode === 402
-
-      if (isNonRetryable) {
-        shouldReconnectRef.current = false
-        setReconnecting(false)
-        setError(err.message)
-        return
-      }
-
-      if (shouldReconnectRef.current && retryCountRef.current < MAX_RETRIES) {
-        const attempt = retryCountRef.current + 1
-        const delay = RETRY_BASE_DELAY_MS * 2 ** retryCountRef.current
-        retryCountRef.current = attempt
-        setReconnecting(true)
-        setError(`Connection interrupted, reconnecting (${attempt}/${MAX_RETRIES})…`)
-        retryTimerRef.current = setTimeout(() => {
-          recording.start()
-        }, delay)
-      } else {
-        shouldReconnectRef.current = false
-        setReconnecting(false)
-        setError(
-          retryCountRef.current >= MAX_RETRIES
-            ? `Connection lost after ${MAX_RETRIES} attempts. Please try again.`
-            : err.message
-        )
-      }
+      setError(err.message)
     },
   })
 
   // ---- Derived state ----
 
   const state: TranscriptionState = useMemo(() => {
-    if (reconnecting) return 'starting'
     switch (recording.state) {
       case 'recording':
       case 'paused':
         return 'recording'
       case 'starting':
       case 'connecting':
+      case 'reconnecting':
         return 'starting'
       case 'stopping':
         return 'stopping'
       default:
         return 'idle'
     }
-  }, [recording.state, reconnecting])
+  }, [recording.state])
 
   // ---- Actions ----
 
   const handleStart = () => {
     setError(null)
     setCaptions(EMPTY_CAPTIONS)
-    shouldReconnectRef.current = true
-    retryCountRef.current = 0
     recording.start()
   }
 
   const handleStop = () => {
-    shouldReconnectRef.current = false
-    clearTimeout(retryTimerRef.current)
-    setReconnecting(false)
     void recording.stop()
   }
 
   const handleCancel = () => {
-    shouldReconnectRef.current = false
-    clearTimeout(retryTimerRef.current)
-    setReconnecting(false)
     recording.cancel()
   }
-
-  // Clean up retry timer on unmount
-  useEffect(() => {
-    return () => clearTimeout(retryTimerRef.current)
-  }, [])
 
   // ---- Segment expiry ----
 
