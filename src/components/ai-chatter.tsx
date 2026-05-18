@@ -144,6 +144,22 @@ export default function AiChatter() {
 
   return (
     <div className='space-y-3 pt-4'>
+      <Alert tint='warning' label='AI Chatter is deprecated'>
+        <p className='text-sm'>
+          This proof-of-concept feature is no longer actively maintained and will be removed in a future release.
+          We&rsquo;ve built a dedicated successor with better personas, and richer viewer-chat context. Check out{' '}
+          <a
+            href='https://subspace.institute/docs/laplace-chatterbox'
+            target='_blank'
+            rel='noopener'
+            className='font-medium underline underline-offset-2'
+          >
+            LAPLACE Chatterbox
+          </a>
+          .
+        </p>
+      </Alert>
+
       {!aiChatterLlmApiKey && (
         <Alert tint='warning' label='LLM API Key required'>
           <p className='text-sm'>
