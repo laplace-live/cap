@@ -47,7 +47,7 @@ async function uploadAndCreate(
   opts: StartOptions,
   signal: AbortSignal,
   apiKey: string
-): Promise<{ jobId: string; audioUrl?: string; fileId?: string }> {
+): Promise<{ jobId: string; initialStatus: string; initialError?: string; audioUrl?: string; fileId?: string }> {
   const settings = useSettings.getState()
   const useS3 = (opts.useExternalStorage ?? true) && isS3Configured(settings)
   const headers = authHeaders(apiKey)
@@ -90,14 +90,19 @@ async function uploadAndCreate(
     signal,
   })
   await throwOnApiError(createRes, 'Failed to create transcription')
-  const job = (await createRes.json()) as { id: string }
-  return { jobId: job.id, audioUrl, fileId }
+  const job = (await createRes.json()) as { id: string; status: string; error_message?: string }
+  return { jobId: job.id, initialStatus: job.status, initialError: job.error_message, audioUrl, fileId }
 }
 
-async function pollUntilDone(jobId: string, apiKey: string, signal: AbortSignal): Promise<void> {
+async function pollUntilDone(
+  jobId: string,
+  apiKey: string,
+  signal: AbortSignal,
+  initial: { status: string; errorMessage?: string }
+): Promise<void> {
   const headers = authHeaders(apiKey)
-  let status = 'queued'
-  let errorMessage: string | undefined
+  let status = initial.status
+  let errorMessage = initial.errorMessage
   while (status === 'queued' || status === 'processing') {
     await new Promise(r => setTimeout(r, POLL_INTERVAL_MS))
     const pollRes = await fetch(`${SONIOX_API_BASE}/transcriptions/${jobId}`, { headers, signal })
@@ -127,8 +132,8 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
   async transcribeFile(file, opts, signal) {
     const apiKey = getApiKey()
     if (!apiKey) throw new Error('Please enter your Soniox API key first.')
-    const { jobId, audioUrl } = await uploadAndCreate(file, opts, signal, apiKey)
-    await pollUntilDone(jobId, apiKey, signal)
+    const { jobId, initialStatus, initialError, audioUrl } = await uploadAndCreate(file, opts, signal, apiKey)
+    await pollUntilDone(jobId, apiKey, signal, { status: initialStatus, errorMessage: initialError })
     const result = await fetchTranscript(jobId, apiKey, signal)
     return { result, audioUrl, jobId }
   },
@@ -152,8 +157,8 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
       signal,
     })
     await throwOnApiError(createRes, 'Failed to create transcription')
-    const job = (await createRes.json()) as { id: string }
-    await pollUntilDone(job.id, apiKey, signal)
+    const job = (await createRes.json()) as { id: string; status: string; error_message?: string }
+    await pollUntilDone(job.id, apiKey, signal, { status: job.status, errorMessage: job.error_message })
     const result = await fetchTranscript(job.id, apiKey, signal)
     return { result, jobId: job.id }
   },
