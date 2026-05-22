@@ -1,10 +1,10 @@
 'use client'
 
-import { SonioxProvider } from '@soniox/react'
 import { IconMicrophone, IconPlayerStopFilled, IconRefresh } from '@tabler/icons-react'
 
 import { cn } from '@/lib/cn'
-import { SONIOX_API_BASE } from '@/lib/const'
+
+import { ActiveStreamingProviderWrapper, useActiveStreamingProvider } from '@/providers/registry'
 
 import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
 
@@ -14,7 +14,6 @@ import { LANGUAGES, useSpeechToText } from '@/hooks/useSpeechToText'
 import { CaptionBar } from '@/components/caption-overlay'
 import ContextSettings from '@/components/context-settings'
 import LanguageHintsDropdown from '@/components/language-hints-dropdown'
-import { ModelSelector } from '@/components/model-selector'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -24,17 +23,11 @@ import { Switch } from '@/components/ui/switch'
 // Sentinel value for "system default" mic — radix Select disallows empty values.
 const DEFAULT_DEVICE = '__default__'
 
-// Async config resolver: the SDK calls this once per recording session
-// (and again on each reconnect), reading the latest user-provided key
-// from the Zustand store. Defined outside the component so the reference
-// is stable and won't cause SonioxProvider to re-initialize on every render.
-const getConfig = async () => ({ api_key: useSettings.getState().sonioxApiKey })
-
 export default function SpeechToText() {
   return (
-    <SonioxProvider config={getConfig}>
+    <ActiveStreamingProviderWrapper>
       <SpeechToTextContent />
-    </SonioxProvider>
+    </ActiveStreamingProviderWrapper>
   )
 }
 
@@ -55,10 +48,8 @@ function SpeechToTextContent() {
 
   const audioInputs = useAudioInputs()
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
+  const provider = useActiveStreamingProvider()
   const {
-    sonioxApiKey,
-    sonioxSttModel,
-    setSonioxSttModel,
     sttMicDeviceId,
     setSttMicDeviceId,
     activeTab,
@@ -74,7 +65,16 @@ function SpeechToTextContent() {
     setSttContextTerms,
     sttContextText,
     setSttContextText,
+    activeSttProviderId,
+    providers,
+    setProviderConfig,
   } = useSettings()
+
+  const apiKey = providers[activeSttProviderId]?.apiKey ?? ''
+  const sttModel = providers[activeSttProviderId]?.sttModel || provider.defaultModel
+  const setSttModel = (model: string) => setProviderConfig(activeSttProviderId, { sttModel: model })
+  const requiresApiKey = provider.info.needsApiKey
+  const caps = provider.capabilities
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   const permissionGranted = audioInputs.permission === 'granted'
@@ -101,17 +101,30 @@ function SpeechToTextContent() {
             <div className='space-y-4'>
               <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
                 <Field orientation='vertical'>
-                  <FieldLabel htmlFor='stt-model'>Model</FieldLabel>
-                  <ModelSelector
-                    id='stt-model'
-                    endpoint={SONIOX_API_BASE}
-                    apiKey={sonioxApiKey}
-                    value={sonioxSttModel}
-                    onChange={setSonioxSttModel}
-                  />
+                  <FieldLabel htmlFor='stt-model'>Model ({provider.info.label})</FieldLabel>
+                  <Select value={sttModel} onValueChange={setSttModel}>
+                    <SelectTrigger id='stt-model'>
+                      <SelectValue placeholder={provider.defaultModel} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(provider.availableModels ?? [{ id: provider.defaultModel, label: provider.defaultModel }]).map(
+                        m => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.label}
+                          </SelectItem>
+                        )
+                      )}
+                    </SelectContent>
+                  </Select>
                 </Field>
 
-                <LanguageHintsDropdown value={sttLanguageHints} onChange={setSttLanguageHints} />
+                <div title={caps.languageHints ? undefined : `${provider.info.label} does not support language hints.`}>
+                  <LanguageHintsDropdown
+                    value={sttLanguageHints}
+                    onChange={setSttLanguageHints}
+                    disabled={!caps.languageHints}
+                  />
+                </div>
 
                 <Field orientation='vertical'>
                   <FieldLabel htmlFor='stt-mic'>Microphone</FieldLabel>
@@ -175,18 +188,30 @@ function SpeechToTextContent() {
               </div>
 
               <div className='space-y-2'>
-                <Field orientation='horizontal'>
+                <Field
+                  orientation='horizontal'
+                  title={caps.translation ? undefined : `${provider.info.label} does not support live translation.`}
+                >
                   <Switch
                     id='translation-toggle'
-                    checked={translationEnabled}
+                    checked={translationEnabled && caps.translation}
                     onCheckedChange={setTranslationEnabled}
+                    disabled={!caps.translation}
                   />
                   <FieldLabel htmlFor='translation-toggle'>Enable Translation</FieldLabel>
                 </Field>
 
-                <Field orientation='vertical' className='max-w-xs' data-disabled={!translationEnabled}>
+                <Field
+                  orientation='vertical'
+                  className='max-w-xs'
+                  data-disabled={!translationEnabled || !caps.translation}
+                >
                   <FieldLabel htmlFor='target-lang'>Translate to</FieldLabel>
-                  <Select value={targetLanguage} onValueChange={setTargetLanguage} disabled={!translationEnabled}>
+                  <Select
+                    value={targetLanguage}
+                    onValueChange={setTargetLanguage}
+                    disabled={!translationEnabled || !caps.translation}
+                  >
                     <SelectTrigger id='target-lang'>
                       <SelectValue />
                     </SelectTrigger>
@@ -237,7 +262,7 @@ function SpeechToTextContent() {
                 variant='solid'
                 tint='red'
                 onClick={handleStart}
-                disabled={!sonioxApiKey || permissionDenied || permissionUnavailable}
+                disabled={(requiresApiKey && !apiKey) || permissionDenied || permissionUnavailable}
               >
                 <IconMicrophone />
                 Start Recording
