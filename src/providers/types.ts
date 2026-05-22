@@ -144,6 +144,12 @@ export type StreamingSttProvider = {
   listModels?: () => Promise<{ id: string; label: string }[]>
 }
 
+export type AsyncTranscriptionHooks = {
+  onJobCreated?: (jobId: string) => void
+  /** Fired when the provider uploads a temporary file (e.g. Soniox `/files`) that must be deleted on cancel. */
+  onUploadedFileCreated?: (fileId: string) => void
+}
+
 export type AsyncTranscriptionProvider = {
   info: ProviderInfo
   capabilities: ProviderCapabilities
@@ -154,14 +160,14 @@ export type AsyncTranscriptionProvider = {
     file: File,
     opts: StartOptions,
     signal: AbortSignal,
-    hooks?: { onJobCreated?: (jobId: string) => void }
-  ) => Promise<{ result: TranscriptResult; audioUrl?: string; jobId?: string }>
+    hooks?: AsyncTranscriptionHooks
+  ) => Promise<{ result: TranscriptResult; audioUrl?: string; jobId?: string; uploadedFileId?: string }>
 
   transcribeUrl: (
     url: string,
     opts: StartOptions,
     signal: AbortSignal,
-    hooks?: { onJobCreated?: (jobId: string) => void }
+    hooks?: AsyncTranscriptionHooks
   ) => Promise<{ result: TranscriptResult; jobId?: string }>
 
   listJobs: () => Promise<Transcription[]>
@@ -169,6 +175,8 @@ export type AsyncTranscriptionProvider = {
   deleteJob: (jobId: string) => Promise<void>
   /** Fire-and-forget cleanup (best-effort, doesn't await or throw). */
   fireDeleteJob?: (jobId: string) => void
+  /** Fire-and-forget delete of a provider-uploaded temp file (best-effort). */
+  fireDeleteUploadedFile?: (fileId: string) => void
 
   /** Optional dynamic model fetch. Returns undefined if the provider only has static models. */
   listModels?: () => Promise<{ id: string; label: string }[]>

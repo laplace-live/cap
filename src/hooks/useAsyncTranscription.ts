@@ -16,7 +16,6 @@ import { getMediaDuration, isMp4Like } from '@/lib/media-duration'
 import { useSettings } from '@/stores/useSettings'
 
 import { getAsyncProvider, useActiveAsyncProvider } from '@/providers/registry'
-import { fireDeleteSonioxFile } from '@/providers/soniox/async'
 
 // Re-exports — keep existing callers working without import churn.
 export type {
@@ -83,7 +82,7 @@ export function useAsyncTranscription() {
     fileIdsRef.current = []
 
     for (const tid of transcriptionIds) provider.fireDeleteJob?.(tid)
-    for (const fid of fileIds) fireDeleteSonioxFile(fid)
+    for (const fid of fileIds) provider.fireDeleteUploadedFile?.(fid)
   }, [provider])
 
   useEffect(() => {
@@ -151,6 +150,9 @@ export function useAsyncTranscription() {
               onJobCreated: id => {
                 transcriptionIdsRef.current.push(id)
               },
+              onUploadedFileCreated: id => {
+                fileIdsRef.current.push(id)
+              },
             })
             if (url) setAudioUrl(prev => prev ?? url)
             completed++
@@ -172,6 +174,7 @@ export function useAsyncTranscription() {
             result,
             audioUrl: url,
             jobId,
+            uploadedFileId,
           } = await provider.transcribeFile(file, opts, signal, {
             onJobCreated: id => {
               transcriptionIdsRef.current.push(id)
@@ -179,11 +182,17 @@ export function useAsyncTranscription() {
               setStep('transcribing')
               setProgress('Transcribing audio…')
             },
+            onUploadedFileCreated: id => {
+              fileIdsRef.current.push(id)
+            },
           })
           if (jobId) {
             // Release the job from the auto-delete list — user-visible completed
             // jobs must survive an unmount/navigate-away.
             transcriptionIdsRef.current = transcriptionIdsRef.current.filter(id => id !== jobId)
+          }
+          if (uploadedFileId) {
+            fileIdsRef.current = fileIdsRef.current.filter(id => id !== uploadedFileId)
           }
           if (url) setAudioUrl(url)
           setTranscript(result)

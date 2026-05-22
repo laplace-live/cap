@@ -127,11 +127,12 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
   async transcribeFile(file, opts, signal, hooks) {
     const apiKey = getApiKey()
     if (!apiKey) throw new Error('Please enter your Soniox API key first.')
-    const { jobId, initialStatus, initialError, audioUrl } = await uploadAndCreate(file, opts, signal, apiKey)
+    const { jobId, initialStatus, initialError, audioUrl, fileId } = await uploadAndCreate(file, opts, signal, apiKey)
+    if (fileId) hooks?.onUploadedFileCreated?.(fileId)
     hooks?.onJobCreated?.(jobId)
     await pollUntilDone(jobId, apiKey, signal, { status: initialStatus, errorMessage: initialError })
     const result = await fetchTranscript(jobId, apiKey, signal)
-    return { result, audioUrl, jobId }
+    return { result, audioUrl, jobId, uploadedFileId: fileId }
   },
 
   async transcribeUrl(url, opts, signal, hooks) {
@@ -192,6 +193,15 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
     }).catch(() => {})
   },
 
+  fireDeleteUploadedFile(fileId) {
+    const apiKey = getApiKey()
+    if (!apiKey) return
+    fetch(`${SONIOX_API_BASE}/files/${fileId}`, {
+      method: 'DELETE',
+      headers: authHeaders(apiKey),
+    }).catch(() => {})
+  },
+
   listModels: listSonioxModels,
 }
 
@@ -208,15 +218,3 @@ export async function listSonioxModels(): Promise<{ id: string; label: string }[
   return (data.models ?? []).map(m => ({ id: m.id, label: m.id })).sort((a, b) => a.id.localeCompare(b.id))
 }
 
-/**
- * Used by useAsyncTranscription to fire-and-forget delete uploaded files when
- * canceling. The Soniox files endpoint is provider-specific so it lives here.
- */
-export function fireDeleteSonioxFile(fileId: string) {
-  const apiKey = getApiKey()
-  if (!apiKey) return
-  fetch(`${SONIOX_API_BASE}/files/${fileId}`, {
-    method: 'DELETE',
-    headers: authHeaders(apiKey),
-  }).catch(() => {})
-}
