@@ -19,9 +19,10 @@ import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'
 
 import { useEditorPayload } from '@/stores/useEditorPayload'
+import { useActiveAsyncProvider } from '@/providers/registry'
+
 import { useSettings } from '@/stores/useSettings'
 
-import { deleteTranscriptionById, getTranscriptById } from '@/hooks/useAsyncTranscription'
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 
 import { Alert } from '@/components/ui/alert'
@@ -49,7 +50,10 @@ const STATUS_STYLES: Record<string, keyof typeof badgeVariantsConfig.tint> = {
 }
 
 export default function TranscriptionList() {
-  const { sonioxApiKey } = useSettings()
+  const provider = useActiveAsyncProvider()
+  const apiKey = useSettings(s => s.providers[s.activeAsyncProviderId]?.apiKey ?? '')
+  const requiresKey = provider.info.needsApiKey
+  const isReady = !requiresKey || !!apiKey
   const { transcriptions, isValidating: listValidating, error: listError, mutate: mutateList } = useTranscriptionList()
   const navigate = useNavigate()
   const setEditorPayload = useEditorPayload(s => s.setPayload)
@@ -60,10 +64,10 @@ export default function TranscriptionList() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   const handleViewTranscript = async (t: { id: string; filename: string; audio_url: string | null }) => {
-    if (!sonioxApiKey) return
+    if (!isReady) return
     setViewLoading(t.id)
     try {
-      const data = await getTranscriptById(sonioxApiKey, t.id)
+      const data = await provider.getTranscript(t.id)
       setEditorPayload({
         filename: t.filename,
         mediaUrl: t.audio_url,
@@ -79,10 +83,10 @@ export default function TranscriptionList() {
   }
 
   const handleDownloadJson = async (t: { id: string; filename: string }) => {
-    if (!sonioxApiKey) return
+    if (!isReady) return
     setDownloadingId(t.id)
     try {
-      const data = await getTranscriptById(sonioxApiKey, t.id)
+      const data = await provider.getTranscript(t.id)
       downloadBlob(
         JSON.stringify(data, null, 2),
         `${t.filename.replace(/\.[^.]+$/, '')}_transcript.json`,
@@ -96,12 +100,12 @@ export default function TranscriptionList() {
   }
 
   const handleDelete = async () => {
-    if (!sonioxApiKey || !deleteConfirmId) return
+    if (!isReady || !deleteConfirmId) return
     const id = deleteConfirmId
     setDeleteConfirmId(null)
     setDeletingId(id)
     try {
-      await deleteTranscriptionById(sonioxApiKey, id)
+      await provider.deleteJob(id)
       mutateList()
     } catch (err) {
       toast.error(`Failed to delete transcription: ${err instanceof Error ? err.message : 'Unknown error'}`)
@@ -110,7 +114,7 @@ export default function TranscriptionList() {
     }
   }
 
-  if (!sonioxApiKey) return null
+  if (!isReady) return null
 
   return (
     <div className='flex flex-col gap-3 border-zinc-200 border-t pt-6'>
