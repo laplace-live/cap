@@ -151,13 +151,15 @@ export type AsyncTranscriptionProvider = {
   transcribeFile: (
     file: File,
     opts: StartOptions,
-    signal: AbortSignal
+    signal: AbortSignal,
+    hooks?: { onJobCreated?: (jobId: string) => void }
   ) => Promise<{ result: TranscriptResult; audioUrl?: string; jobId?: string }>
 
   transcribeUrl: (
     url: string,
     opts: StartOptions,
-    signal: AbortSignal
+    signal: AbortSignal,
+    hooks?: { onJobCreated?: (jobId: string) => void }
   ) => Promise<{ result: TranscriptResult; jobId?: string }>
 
   listJobs: () => Promise<Transcription[]>

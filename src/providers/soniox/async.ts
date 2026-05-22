@@ -129,16 +129,17 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
   capabilities: SONIOX_ASYNC_CAPABILITIES,
   defaultModel: SONIOX_DEFAULT_ASYNC_MODEL,
 
-  async transcribeFile(file, opts, signal) {
+  async transcribeFile(file, opts, signal, hooks) {
     const apiKey = getApiKey()
     if (!apiKey) throw new Error('Please enter your Soniox API key first.')
     const { jobId, initialStatus, initialError, audioUrl } = await uploadAndCreate(file, opts, signal, apiKey)
+    hooks?.onJobCreated?.(jobId)
     await pollUntilDone(jobId, apiKey, signal, { status: initialStatus, errorMessage: initialError })
     const result = await fetchTranscript(jobId, apiKey, signal)
     return { result, audioUrl, jobId }
   },
 
-  async transcribeUrl(url, opts, signal) {
+  async transcribeUrl(url, opts, signal, hooks) {
     const apiKey = getApiKey()
     if (!apiKey) throw new Error('Please enter your Soniox API key first.')
     const headers = authHeaders(apiKey)
@@ -158,6 +159,7 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
     })
     await throwOnApiError(createRes, 'Failed to create transcription')
     const job = (await createRes.json()) as { id: string; status: string; error_message?: string }
+    hooks?.onJobCreated?.(job.id)
     await pollUntilDone(job.id, apiKey, signal, { status: job.status, errorMessage: job.error_message })
     const result = await fetchTranscript(job.id, apiKey, signal)
     return { result, jobId: job.id }

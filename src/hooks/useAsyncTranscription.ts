@@ -145,8 +145,11 @@ export function useAsyncTranscription() {
           let completed = 0
           const chunkPromises = chunkFiles.map(async (chunkFile, i): Promise<ChunkResult> => {
             const offsetMs = Math.round(ranges[i].startSec * 1000)
-            const { result, audioUrl: url, jobId } = await provider.transcribeFile(chunkFile, opts, signal)
-            if (jobId) transcriptionIdsRef.current.push(jobId)
+            const { result, audioUrl: url } = await provider.transcribeFile(chunkFile, opts, signal, {
+              onJobCreated: id => {
+                transcriptionIdsRef.current.push(id)
+              },
+            })
             if (url) setAudioUrl(prev => prev ?? url)
             completed++
             setChunkProgress({ current: completed, total })
@@ -163,13 +166,19 @@ export function useAsyncTranscription() {
         } else {
           setStep('uploading')
           setProgress('Uploading file…')
-          const { result, audioUrl: url, jobId } = await provider.transcribeFile(file, opts, signal)
+          const { result, audioUrl: url, jobId } = await provider.transcribeFile(file, opts, signal, {
+            onJobCreated: id => {
+              transcriptionIdsRef.current.push(id)
+              setJobCreatedCount(c => c + 1)
+              setStep('transcribing')
+              setProgress('Transcribing audio…')
+            },
+          })
           if (jobId) {
-            transcriptionIdsRef.current.push(jobId)
-            setJobCreatedCount(c => c + 1)
+            // Release the job from the auto-delete list — user-visible completed
+            // jobs must survive an unmount/navigate-away.
+            transcriptionIdsRef.current = transcriptionIdsRef.current.filter(id => id !== jobId)
           }
-          setStep('transcribing')
-          setProgress('Transcribing audio…')
           if (url) setAudioUrl(url)
           setTranscript(result)
         }
@@ -204,9 +213,16 @@ export function useAsyncTranscription() {
         setChunkProgress(null)
         setProgress('Creating transcription job…')
 
-        const { result, jobId } = await provider.transcribeUrl(url, opts, signal)
-        if (jobId) setJobCreatedCount(c => c + 1)
-        setProgress('Transcribing audio…')
+        const { result, jobId } = await provider.transcribeUrl(url, opts, signal, {
+          onJobCreated: id => {
+            transcriptionIdsRef.current.push(id)
+            setJobCreatedCount(c => c + 1)
+            setProgress('Transcribing audio…')
+          },
+        })
+        if (jobId) {
+          transcriptionIdsRef.current = transcriptionIdsRef.current.filter(id => id !== jobId)
+        }
         setTranscript(result)
         setStep('completed')
         setProgress('')
