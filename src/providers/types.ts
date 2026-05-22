@@ -140,6 +140,8 @@ export type StreamingSttProvider = {
   defaultModel: string
   /** Optional list of selectable models. Static for most providers. */
   availableModels?: { id: string; label: string }[]
+  /** Optional dynamic model fetch. Returns undefined if the provider only has static models. */
+  listModels?: () => Promise<{ id: string; label: string }[]>
 }
 
 export type AsyncTranscriptionProvider = {

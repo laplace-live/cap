@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 
 import { useActiveAsyncProvider } from '@/providers/registry'
+import { useProviderModels } from '@/providers/useProviderModels'
 import { Spinner } from './ui/spinner-logo'
 
 type InputMode = 'file' | 'url'
@@ -67,6 +68,7 @@ export default function GenerateSubtitles() {
   const setAsyncModel = (model: string) => setProviderConfig(activeAsyncProviderId, { asyncModel: model })
   const requiresApiKey = provider.info.needsApiKey
   const caps = provider.capabilities
+  const { models: asyncModels } = useProviderModels(provider)
   const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, startFromUrl, cancel, reset } =
     useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
@@ -148,13 +150,11 @@ export default function GenerateSubtitles() {
                   <SelectValue placeholder={provider.defaultModel} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(provider.availableModels ?? [{ id: provider.defaultModel, label: provider.defaultModel }]).map(
-                    m => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.label}
-                      </SelectItem>
-                    )
-                  )}
+                  {asyncModels.map(m => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>

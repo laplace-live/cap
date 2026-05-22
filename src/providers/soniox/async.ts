@@ -192,14 +192,20 @@ export const sonioxAsyncProvider: AsyncTranscriptionProvider = {
     }).catch(() => {})
   },
 
-  async listModels() {
-    const apiKey = getApiKey()
-    if (!apiKey) return []
-    const res = await fetch(`${SONIOX_API_BASE}/models`, { headers: authHeaders(apiKey) })
-    if (!res.ok) return []
-    const data = (await res.json()) as { models?: Array<{ id: string }> }
-    return (data.models ?? []).map(m => ({ id: m.id, label: m.id })).sort((a, b) => a.id.localeCompare(b.id))
-  },
+  listModels: listSonioxModels,
+}
+
+/**
+ * Soniox `/models` returns the same list for both streaming and async use,
+ * so both Soniox providers share this implementation.
+ */
+export async function listSonioxModels(): Promise<{ id: string; label: string }[]> {
+  const apiKey = getApiKey()
+  if (!apiKey) return []
+  const res = await fetch(`${SONIOX_API_BASE}/models`, { headers: authHeaders(apiKey) })
+  if (!res.ok) return []
+  const data = (await res.json()) as { models?: Array<{ id: string }> }
+  return (data.models ?? []).map(m => ({ id: m.id, label: m.id })).sort((a, b) => a.id.localeCompare(b.id))
 }
 
 /**

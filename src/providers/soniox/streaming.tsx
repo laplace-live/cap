@@ -9,6 +9,7 @@ import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
 
 import { useSettings } from '@/stores/useSettings'
 
+import { listSonioxModels } from './async'
 import { SONIOX_INFO, SONIOX_STREAMING_CAPABILITIES } from './info'
 
 const MAX_RECONNECT_ATTEMPTS = 10
@@ -103,4 +104,5 @@ export const sonioxStreamingProvider: StreamingSttProvider = {
   defaultModel: SONIOX_DEFAULT_STT_MODEL,
   Wrapper: SonioxStreamingWrapper,
   useSession: useSonioxSession,
+  listModels: listSonioxModels,
 }

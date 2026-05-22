@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 
 import { ActiveStreamingProviderWrapper, useActiveStreamingProvider } from '@/providers/registry'
+import { useProviderModels } from '@/providers/useProviderModels'
 
 // Sentinel value for "system default" mic — radix Select disallows empty values.
 const DEFAULT_DEVICE = '__default__'
@@ -75,6 +76,7 @@ function SpeechToTextContent() {
   const setSttModel = (model: string) => setProviderConfig(activeSttProviderId, { sttModel: model })
   const requiresApiKey = provider.info.needsApiKey
   const caps = provider.capabilities
+  const { models: sttModels } = useProviderModels(provider)
   const bgValue = BG_OPTIONS.find(o => o.id === bgColor)?.value ?? BG_OPTIONS[0].value
 
   const permissionGranted = audioInputs.permission === 'granted'
@@ -107,13 +109,11 @@ function SpeechToTextContent() {
                       <SelectValue placeholder={provider.defaultModel} />
                     </SelectTrigger>
                     <SelectContent>
-                      {(provider.availableModels ?? [{ id: provider.defaultModel, label: provider.defaultModel }]).map(
-                        m => (
-                          <SelectItem key={m.id} value={m.id}>
-                            {m.label}
-                          </SelectItem>
-                        )
-                      )}
+                      {sttModels.map(m => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </Field>
