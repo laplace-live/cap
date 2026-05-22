@@ -4,8 +4,9 @@ import { IconDownload, IconEye, IconLink, IconUpload, IconX } from '@tabler/icon
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
-import { SONIOX_API_BASE } from '@/lib/const'
 import { downloadBlob } from '@/lib/download'
+
+import { useActiveAsyncProvider } from '@/providers/registry'
 
 import { useEditorPayload } from '@/stores/useEditorPayload'
 import { isS3Configured, useSettings } from '@/stores/useSettings'
@@ -16,13 +17,13 @@ import { useTranscriptionList } from '@/hooks/useTranscriptionList'
 import ContextSettings, { buildTranscriptionContext } from '@/components/context-settings'
 import { FileDropZone } from '@/components/file-dropzone'
 import LanguageHintsDropdown from '@/components/language-hints-dropdown'
-import { ModelSelector } from '@/components/model-selector'
 import TranscriptionList from '@/components/transcription-list'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 
@@ -41,10 +42,8 @@ function filenameFromUrl(url: string): string {
 }
 
 export default function GenerateSubtitles() {
+  const provider = useActiveAsyncProvider()
   const {
-    sonioxApiKey,
-    sonioxAsyncModel,
-    setSonioxAsyncModel,
     speakerDiarization,
     setSpeakerDiarization,
     languageId,
@@ -59,7 +58,16 @@ export default function GenerateSubtitles() {
     setSubtitleContextTerms,
     subtitleContextText,
     setSubtitleContextText,
+    activeAsyncProviderId,
+    providers,
+    setProviderConfig,
   } = useSettings()
+
+  const apiKey = providers[activeAsyncProviderId]?.apiKey ?? ''
+  const asyncModel = providers[activeAsyncProviderId]?.asyncModel || provider.defaultModel
+  const setAsyncModel = (model: string) => setProviderConfig(activeAsyncProviderId, { asyncModel: model })
+  const requiresApiKey = provider.info.needsApiKey
+  const caps = provider.capabilities
   const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, startFromUrl, cancel, reset } =
     useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
@@ -107,7 +115,9 @@ export default function GenerateSubtitles() {
     }
   }
 
-  const canGenerate = inputMode === 'url' ? !!mediaUrl.trim() && !!sonioxApiKey : !!file && !!sonioxApiKey
+  const hasCredentials = !requiresApiKey || !!apiKey
+  const canGenerate =
+    inputMode === 'url' ? !!mediaUrl.trim() && hasCredentials : !!file && hasCredentials
 
   const handleReset = () => {
     reset()
@@ -134,27 +144,56 @@ export default function GenerateSubtitles() {
           {/* Models */}
           <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
             <Field orientation='vertical'>
-              <FieldLabel htmlFor='async-model'>Model</FieldLabel>
-              <ModelSelector
-                id='async-model'
-                endpoint={SONIOX_API_BASE}
-                apiKey={sonioxApiKey}
-                value={sonioxAsyncModel}
-                onChange={setSonioxAsyncModel}
-              />
+              <FieldLabel htmlFor='async-model'>Model ({provider.info.label})</FieldLabel>
+              <Select value={asyncModel} onValueChange={setAsyncModel}>
+                <SelectTrigger id='async-model'>
+                  <SelectValue placeholder={provider.defaultModel} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(provider.availableModels ?? [{ id: provider.defaultModel, label: provider.defaultModel }]).map(
+                    m => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.label}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
             </Field>
 
-            <LanguageHintsDropdown value={subtitleLanguageHints} onChange={setSubtitleLanguageHints} />
+            <div title={caps.languageHints ? undefined : `${provider.info.label} does not support language hints.`}>
+              <LanguageHintsDropdown
+                value={subtitleLanguageHints}
+                onChange={setSubtitleLanguageHints}
+                disabled={!caps.languageHints}
+              />
+            </div>
           </div>
 
           <div className='grid gap-4 sm:grid-cols-2 md:grid-cols-3'>
-            <Field orientation='horizontal'>
-              <Switch id='speaker-diarization' checked={speakerDiarization} onCheckedChange={setSpeakerDiarization} />
+            <Field
+              orientation='horizontal'
+              title={caps.diarization ? undefined : `${provider.info.label} does not support speaker diarization.`}
+            >
+              <Switch
+                id='speaker-diarization'
+                checked={speakerDiarization}
+                onCheckedChange={setSpeakerDiarization}
+                disabled={!caps.diarization}
+              />
               <FieldLabel htmlFor='speaker-diarization'>Speaker Diarization</FieldLabel>
             </Field>
 
-            <Field orientation='horizontal'>
-              <Switch id='language-id' checked={languageId} onCheckedChange={setLanguageId} />
+            <Field
+              orientation='horizontal'
+              title={caps.languageId ? undefined : `${provider.info.label} does not support language identification.`}
+            >
+              <Switch
+                id='language-id'
+                checked={languageId}
+                onCheckedChange={setLanguageId}
+                disabled={!caps.languageId}
+              />
               <FieldLabel htmlFor='language-id'>Language Identification</FieldLabel>
             </Field>
           </div>
