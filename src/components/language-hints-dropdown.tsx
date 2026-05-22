@@ -20,9 +20,10 @@ import { Field, FieldLabel } from './ui/field'
 type LanguageHintsDropdownProps = {
   value: string[]
   onChange: (hints: string[]) => void
+  disabled?: boolean
 }
 
-export default function LanguageHintsDropdown({ value, onChange }: LanguageHintsDropdownProps) {
+export default function LanguageHintsDropdown({ value, onChange, disabled }: LanguageHintsDropdownProps) {
   const toggle = useCallback(
     (code: string) => {
       onChange(value.includes(code) ? value.filter(c => c !== code) : [...value, code])
@@ -34,8 +35,8 @@ export default function LanguageHintsDropdown({ value, onChange }: LanguageHints
     <Field orientation='vertical'>
       <FieldLabel htmlFor='language-hints'>Language Hints</FieldLabel>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant='outline' id='language-hints'>
+        <DropdownMenuTrigger asChild disabled={disabled}>
+          <Button variant='outline' id='language-hints' disabled={disabled}>
             {value.length > 0 ? (
               <>
                 Language Hints

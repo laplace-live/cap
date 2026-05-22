@@ -29,6 +29,23 @@ export interface LoginSyncTokenItem {
   addedDate: number
 }
 
+export type ProviderConfig = {
+  apiKey?: string
+  sttModel?: string
+  asyncModel?: string
+  baseUrl?: string
+  model?: string
+}
+
+export type ProviderId =
+  | 'soniox'
+  // Phase 2+ providers (registered later but reserved in the type so callers can be exhaustive):
+  | 'whisper-openai'
+  | 'whisper-groq'
+  | 'deepgram'
+  | 'assemblyai'
+  | 'local-whisper'
+
 export const DEFAULT_SYSTEM_PROMPT = `You are a viewer watching a live stream. You will receive a rolling transcript of what the streamer is saying. Use the conversation context to understand the topic and generate a natural, engaging chat message as a real viewer would. Keep it casual, relevant, and in the same language the streamer speaks. Do not repeat or parrot what the streamer said.
 
 ## Current Stream Topic:
@@ -60,12 +77,12 @@ export type PromptPreset = {
 type CaptionSettingsState = {
   activeTab: string
   setActiveTab: (tab: string) => void
-  sonioxApiKey: string
-  setSonioxApiKey: (key: string) => void
-  sonioxSttModel: string
-  setSonioxSttModel: (model: string) => void
-  sonioxAsyncModel: string
-  setSonioxAsyncModel: (model: string) => void
+  activeSttProviderId: ProviderId
+  setActiveSttProviderId: (id: ProviderId) => void
+  activeAsyncProviderId: ProviderId
+  setActiveAsyncProviderId: (id: ProviderId) => void
+  providers: Record<ProviderId, ProviderConfig>
+  setProviderConfig: (id: ProviderId, patch: Partial<ProviderConfig>) => void
   loginSyncToken: string
   setLoginSyncToken: (token: string) => void
   loginSyncTokenHistory: LoginSyncTokenItem[]
@@ -177,12 +194,22 @@ export const useSettings = create<CaptionSettingsState>()(
     set => ({
       activeTab: 'general',
       setActiveTab: tab => set({ activeTab: tab }),
-      sonioxApiKey: '',
-      setSonioxApiKey: key => set({ sonioxApiKey: key }),
-      sonioxSttModel: SONIOX_DEFAULT_STT_MODEL,
-      setSonioxSttModel: model => set({ sonioxSttModel: model }),
-      sonioxAsyncModel: SONIOX_DEFAULT_ASYNC_MODEL,
-      setSonioxAsyncModel: model => set({ sonioxAsyncModel: model }),
+      activeSttProviderId: 'soniox',
+      setActiveSttProviderId: id => set({ activeSttProviderId: id }),
+      activeAsyncProviderId: 'soniox',
+      setActiveAsyncProviderId: id => set({ activeAsyncProviderId: id }),
+      providers: {
+        soniox: { apiKey: '', sttModel: SONIOX_DEFAULT_STT_MODEL, asyncModel: SONIOX_DEFAULT_ASYNC_MODEL },
+        'whisper-openai': { apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'whisper-1' },
+        'whisper-groq': { apiKey: '', baseUrl: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3' },
+        deepgram: { apiKey: '' },
+        assemblyai: { apiKey: '' },
+        'local-whisper': { model: 'base' },
+      },
+      setProviderConfig: (id, patch) =>
+        set(state => ({
+          providers: { ...state.providers, [id]: { ...state.providers[id], ...patch } },
+        })),
       loginSyncToken: '',
       setLoginSyncToken: token => set({ loginSyncToken: token }),
       loginSyncTokenHistory: [],
@@ -288,14 +315,40 @@ export const useSettings = create<CaptionSettingsState>()(
     }),
     {
       name: 'caption-settings',
-      version: 1,
+      version: 2,
       migrate: (persistedState, version) => {
         const state = persistedState as Record<string, unknown>
+
         if (version === 0) {
           const prompt = state.aiChatterSystemPrompt || DEFAULT_SYSTEM_PROMPT
           state.aiChatterPromptPresets = [{ id: 'default', title: 'Default', content: prompt }]
           state.aiChatterActivePresetId = 'default'
         }
+
+        if (version < 2) {
+          const existingSonioxKey = (state.sonioxApiKey as string | undefined) ?? ''
+          const existingSonioxSttModel = (state.sonioxSttModel as string | undefined) ?? SONIOX_DEFAULT_STT_MODEL
+          const existingSonioxAsyncModel = (state.sonioxAsyncModel as string | undefined) ?? SONIOX_DEFAULT_ASYNC_MODEL
+
+          state.activeSttProviderId = 'soniox'
+          state.activeAsyncProviderId = 'soniox'
+          state.providers = {
+            soniox: {
+              apiKey: existingSonioxKey,
+              sttModel: existingSonioxSttModel,
+              asyncModel: existingSonioxAsyncModel,
+            },
+            'whisper-openai': { apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'whisper-1' },
+            'whisper-groq': { apiKey: '', baseUrl: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3' },
+            deepgram: { apiKey: '' },
+            assemblyai: { apiKey: '' },
+            'local-whisper': { model: 'base' },
+          }
+          delete state.sonioxApiKey
+          delete state.sonioxSttModel
+          delete state.sonioxAsyncModel
+        }
+
         return state as CaptionSettingsState
       },
     }

@@ -1,60 +1,29 @@
 'use client'
 
-import { MicrophoneSource } from '@soniox/client'
-import { useRecording } from '@soniox/react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { SONIOX_DEFAULT_STT_MODEL } from '@/lib/const'
+import type { CaptionDisplay, TranscriptionState } from '@/providers/types'
 
 import { useSettings } from '@/stores/useSettings'
 import { useTranscript } from '@/stores/useTranscript'
 
 import { buildTranscriptionContext } from '@/components/context-settings'
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+import { useActiveStreamingProvider } from '@/providers/registry'
 
-export type TranscriptionState = 'idle' | 'starting' | 'recording' | 'stopping'
-
-type CaptionSegment = {
-  text: string
-  timestamp: number
-}
-
-type CaptionData = {
-  segments: CaptionSegment[]
-  pendingText: string
-  language?: string
-}
-
-type CaptionState = {
-  original: CaptionData
-  translation: CaptionData
-}
-
-/** A caption entry ready for display */
-export type CaptionDisplay = {
-  finalizedText: string
-  pendingText: string
-  language?: string
-}
+// Re-exports for component-layer consumers.
+export type { CaptionDisplay, TranscriptionState } from '@/providers/types'
 
 // ---------------------------------------------------------------------------
-// Constants
+// Caption presentation types and helpers (unchanged behaviour)
 // ---------------------------------------------------------------------------
 
-/** How long to show each caption segment (in milliseconds) */
+type CaptionSegment = { text: string; timestamp: number }
+type CaptionData = { segments: CaptionSegment[]; pendingText: string; language?: string }
+type CaptionState = { original: CaptionData; translation: CaptionData }
+
 const SEGMENT_TIMEOUT_MS = 4000
-
-/** Maximum segments to keep (prevents too much text) */
 const MAX_SEGMENTS = 2
-
-/** SDK auto-reconnect: max consecutive retry attempts before giving up */
-const MAX_RECONNECT_ATTEMPTS = 10
-
-/** SDK auto-reconnect: base delay in ms (exponentially backed off per attempt) */
-const RECONNECT_BASE_DELAY_MS = 1000
 
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -71,49 +40,32 @@ export const LANGUAGES = [
   { code: 'hi', name: 'Hindi' },
 ] as const
 
-// ---------------------------------------------------------------------------
-// Pure helpers
-// ---------------------------------------------------------------------------
-
 const EMPTY_CAPTION: CaptionData = { segments: [], pendingText: '' }
 const EMPTY_CAPTIONS: CaptionState = { original: { ...EMPTY_CAPTION }, translation: { ...EMPTY_CAPTION } }
 
 function buildCaptionDisplay(caption: CaptionData): CaptionDisplay | null {
   const finalizedText = caption.segments.map(s => s.text).join('')
   const { pendingText } = caption
-
   if (!finalizedText && !pendingText) return null
-
-  return {
-    finalizedText,
-    pendingText,
-    language: caption.language,
-  }
+  return { finalizedText, pendingText, language: caption.language }
 }
 
-/** Find the earliest segment timestamp */
 function getEarliestSegmentTimestamp(captions: CaptionState): number | null {
   let earliest: number | null = null
   for (const caption of [captions.original, captions.translation]) {
     for (const seg of caption.segments) {
-      if (earliest === null || seg.timestamp < earliest) {
-        earliest = seg.timestamp
-      }
+      if (earliest === null || seg.timestamp < earliest) earliest = seg.timestamp
     }
   }
   return earliest
 }
 
-/** Remove expired segments (returns new object if changed, null otherwise) */
 function cleanupExpiredCaption(caption: CaptionData, currentTime: number): CaptionData | null {
   const validSegments = caption.segments.filter(seg => currentTime - seg.timestamp < SEGMENT_TIMEOUT_MS)
-  if (validSegments.length !== caption.segments.length) {
-    return { ...caption, segments: validSegments }
-  }
+  if (validSegments.length !== caption.segments.length) return { ...caption, segments: validSegments }
   return null
 }
 
-/** Merge new token data into existing caption data */
 function updateCaption(
   existing: CaptionData,
   finalText: string,
@@ -124,15 +76,9 @@ function updateCaption(
   const segments = [...existing.segments]
   if (finalText) {
     segments.push({ text: finalText, timestamp })
-    while (segments.length > MAX_SEGMENTS) {
-      segments.shift()
-    }
+    while (segments.length > MAX_SEGMENTS) segments.shift()
   }
-  return {
-    segments,
-    pendingText,
-    language: language || existing.language,
-  }
+  return { segments, pendingText, language: language || existing.language }
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +86,7 @@ function updateCaption(
 // ---------------------------------------------------------------------------
 
 export function useSpeechToText() {
+  const provider = useActiveStreamingProvider()
   const [captions, setCaptions] = useState<CaptionState>(EMPTY_CAPTIONS)
   const [error, setError] = useState<string | null>(null)
   const {
@@ -152,8 +99,9 @@ export function useSpeechToText() {
     sttContextTopic,
     sttContextTerms,
     sttContextText,
-    sonioxSttModel,
     sttMicDeviceId,
+    activeSttProviderId,
+    providers,
   } = useSettings()
 
   const sttContext = buildTranscriptionContext({
@@ -163,59 +111,27 @@ export function useSpeechToText() {
     text: sttContextText,
   })
 
-  // Build a custom MicrophoneSource only when the user picks a specific input.
-  // An empty deviceId means "system default" — let the SDK create its own source.
-  // The instance is keyed on deviceId so it is reused across recordings until
-  // the user picks a different mic (the SDK calls source.start() / .stop() per session).
-  //
-  // We use `exact` (not `ideal`) because Chrome silently substitutes the system
-  // default device when `deviceId: { ideal }` is set, ignoring the requested id
-  // entirely. With `exact`, getUserMedia honors the selection; if the device has
-  // been disconnected it throws OverconstrainedError, which surfaces as a recording
-  // error and the upstream UI already shows a "Selected microphone is no longer
-  // available" banner so the user can switch back to system default.
-  const audioSource = useMemo(() => {
-    if (!sttMicDeviceId) return undefined
-    return new MicrophoneSource({
-      constraints: {
-        deviceId: { exact: sttMicDeviceId },
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        channelCount: 1,
-        sampleRate: 44100,
-      },
-    })
-  }, [sttMicDeviceId])
+  const model = providers[activeSttProviderId]?.sttModel || provider.defaultModel
 
-  const recording = useRecording({
-    model: sonioxSttModel || SONIOX_DEFAULT_STT_MODEL,
-    ...(sttLanguageHints.length > 0 && { language_hints: sttLanguageHints }),
-    ...(sttContext && { context: sttContext }),
-    ...(audioSource && { source: audioSource }),
-    enable_language_identification: true,
-    enable_endpoint_detection: true,
-    ...(translationEnabled && {
-      translation: {
-        type: 'one_way' as const,
-        target_language: targetLanguage,
-      },
+  // Provider capability gates — pass features only if the provider supports them.
+  const caps = provider.capabilities
+  const effectiveTranslation = translationEnabled && caps.translation
+
+  const session = provider.useSession({
+    model,
+    ...(caps.languageHints && sttLanguageHints.length > 0 && { languageHints: sttLanguageHints }),
+    ...(caps.context && sttContext && { context: sttContext }),
+    ...(caps.translation && {
+      translationEnabled: effectiveTranslation,
+      targetLanguage,
     }),
-    // Built-in reconnection: SDK tears down only the WebSocket on retriable
-    // errors (ConnectionError, NetworkError) while keeping the mic stream
-    // running and buffering audio across the reconnect window.
-    auto_reconnect: true,
-    max_reconnect_attempts: MAX_RECONNECT_ATTEMPTS,
-    reconnect_base_delay_ms: RECONNECT_BASE_DELAY_MS,
-    onConnected: () => {
-      setError(null)
-    },
+    micDeviceId: sttMicDeviceId || undefined,
+    onConnected: () => setError(null),
     onReconnecting: event => {
-      setError(`Connection interrupted, reconnecting (${event.attempt}/${event.max_attempts})…`)
+      setError(`Connection interrupted, reconnecting (${event.attempt}/${event.maxAttempts})…`)
     },
     onResult: result => {
       const timestamp = Date.now()
-
       let originalFinal = ''
       let originalPending = ''
       let originalLang: string | undefined
@@ -225,9 +141,7 @@ export function useSpeechToText() {
 
       for (const token of result.tokens) {
         const text = token.text.trim()
-        if (text === '<end>' || text === '<eos>' || text.startsWith('<')) {
-          continue
-        }
+        if (text === '<end>' || text === '<eos>' || text.startsWith('<')) continue
 
         const isTranslation = token.translation_status === 'translation'
 
@@ -247,65 +161,34 @@ export function useSpeechToText() {
           originalFinal || originalPending
             ? updateCaption(prev.original, originalFinal, originalPending, originalLang, timestamp)
             : prev.original
-
         const newTranslation =
           translationFinal || translationPending
             ? updateCaption(prev.translation, translationFinal, translationPending, translationLang, timestamp)
             : prev.translation
-
         return { original: newOriginal, translation: newTranslation }
       })
 
-      if (originalFinal) {
-        useTranscript.getState().appendToBuffer(originalFinal)
-      }
+      if (originalFinal) useTranscript.getState().appendToBuffer(originalFinal)
     },
-    onEndpoint: () => {
-      useTranscript.getState().markEndpoint()
-    },
-    // SDK only fires onError for terminal failures: either a non-retriable
-    // error (Auth/BadRequest/Quota) or after `max_reconnect_attempts` retries
-    // on a retriable error are exhausted.
-    onError: err => {
-      setError(err.message)
-    },
+    onEndpoint: () => useTranscript.getState().markEndpoint(),
+    onError: err => setError(err.message),
   })
 
-  // ---- Derived state ----
-
-  const state: TranscriptionState = useMemo(() => {
-    switch (recording.state) {
-      case 'recording':
-      case 'paused':
-        return 'recording'
-      case 'starting':
-      case 'connecting':
-      case 'reconnecting':
-        return 'starting'
-      case 'stopping':
-        return 'stopping'
-      default:
-        return 'idle'
-    }
-  }, [recording.state])
-
-  // ---- Actions ----
+  const state: TranscriptionState = useMemo(() => session.state, [session.state])
 
   const handleStart = () => {
     setError(null)
     setCaptions(EMPTY_CAPTIONS)
-    recording.start()
+    session.start()
   }
 
   const handleStop = () => {
-    void recording.stop()
+    void session.stop()
   }
 
   const handleCancel = () => {
-    recording.cancel()
+    session.cancel()
   }
-
-  // ---- Segment expiry ----
 
   useEffect(() => {
     const earliest = getEarliestSegmentTimestamp(captions)
@@ -316,24 +199,17 @@ export function useSpeechToText() {
 
     const timer = setTimeout(() => {
       const currentTime = Date.now()
-
       setCaptions(prev => {
         const newOriginal = cleanupExpiredCaption(prev.original, currentTime)
         const newTranslation = cleanupExpiredCaption(prev.translation, currentTime)
-
         return newOriginal || newTranslation
-          ? {
-              original: newOriginal || prev.original,
-              translation: newTranslation || prev.translation,
-            }
+          ? { original: newOriginal || prev.original, translation: newTranslation || prev.translation }
           : prev
       })
     }, delay)
 
     return () => clearTimeout(timer)
   }, [captions])
-
-  // ---- Display ----
 
   const originalCaption = useMemo(() => buildCaptionDisplay(captions.original), [captions.original])
   const translationCaption = useMemo(() => buildCaptionDisplay(captions.translation), [captions.translation])
@@ -350,5 +226,7 @@ export function useSpeechToText() {
     handleStart,
     handleStop,
     handleCancel,
+    /** Exposed for the UI to decide which controls to disable. */
+    capabilities: caps,
   }
 }
