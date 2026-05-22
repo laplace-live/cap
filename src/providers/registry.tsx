@@ -5,11 +5,12 @@
 
 import type { ReactNode } from 'react'
 
-import { useSettings } from '@/stores/useSettings'
 import type { ProviderId } from '@/stores/useSettings'
+import type { AsyncTranscriptionProvider, StreamingSttProvider } from './types'
+
+import { useSettings } from '@/stores/useSettings'
 
 import { sonioxAsyncProvider, sonioxStreamingProvider } from './soniox'
-import type { AsyncTranscriptionProvider, StreamingSttProvider } from './types'
 
 // ---------------------------------------------------------------------------
 // Provider maps — Phase 1: Soniox only.

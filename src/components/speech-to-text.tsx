@@ -4,8 +4,6 @@ import { IconMicrophone, IconPlayerStopFilled, IconRefresh } from '@tabler/icons
 
 import { cn } from '@/lib/cn'
 
-import { ActiveStreamingProviderWrapper, useActiveStreamingProvider } from '@/providers/registry'
-
 import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
 
 import { useAudioInputs } from '@/hooks/useAudioInputs'
@@ -19,6 +17,8 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+
+import { ActiveStreamingProviderWrapper, useActiveStreamingProvider } from '@/providers/registry'
 
 // Sentinel value for "system default" mic — radix Select disallows empty values.
 const DEFAULT_DEVICE = '__default__'

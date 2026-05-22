@@ -2,17 +2,12 @@
 // Soniox REST async transcription adapter.
 // Migrated from useAsyncTranscription.ts standalone helpers + inner pipeline.
 
+import type { AsyncTranscriptionProvider, StartOptions, Transcription, TranscriptResult } from '../types'
+
 import { SONIOX_API_BASE, SONIOX_DEFAULT_ASYNC_MODEL } from '@/lib/const'
 import { uploadToS3 } from '@/lib/s3'
 
 import { isS3Configured, useSettings } from '@/stores/useSettings'
-
-import type {
-  AsyncTranscriptionProvider,
-  StartOptions,
-  Transcription,
-  TranscriptResult,
-} from '../types'
 
 import { SONIOX_ASYNC_CAPABILITIES, SONIOX_INFO } from './info'
 

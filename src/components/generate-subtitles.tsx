@@ -6,8 +6,6 @@ import { useEffect, useState } from 'react'
 
 import { downloadBlob } from '@/lib/download'
 
-import { useActiveAsyncProvider } from '@/providers/registry'
-
 import { useEditorPayload } from '@/stores/useEditorPayload'
 import { isS3Configured, useSettings } from '@/stores/useSettings'
 
@@ -23,10 +21,11 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
+import { useActiveAsyncProvider } from '@/providers/registry'
 import { Spinner } from './ui/spinner-logo'
 
 type InputMode = 'file' | 'url'
@@ -116,8 +115,7 @@ export default function GenerateSubtitles() {
   }
 
   const hasCredentials = !requiresApiKey || !!apiKey
-  const canGenerate =
-    inputMode === 'url' ? !!mediaUrl.trim() && hasCredentials : !!file && hasCredentials
+  const canGenerate = inputMode === 'url' ? !!mediaUrl.trim() && hasCredentials : !!file && hasCredentials
 
   const handleReset = () => {
     reset()

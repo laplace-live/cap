@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { AsyncTranscriptionProvider, StartOptions, Transcription, TranscriptResult } from '@/providers/types'
+
 import {
   CHUNK_DURATION_SEC,
   type ChunkResult,
@@ -13,18 +15,18 @@ import { getMediaDuration, isMp4Like } from '@/lib/media-duration'
 
 import { useSettings } from '@/stores/useSettings'
 
-import { fireDeleteSonioxFile } from '@/providers/soniox/async'
 import { getAsyncProvider, useActiveAsyncProvider } from '@/providers/registry'
-import type {
-  AsyncTranscriptionProvider,
-  StartOptions,
-  Transcription,
-  TranscriptResult,
-} from '@/providers/types'
+import { fireDeleteSonioxFile } from '@/providers/soniox/async'
 
 // Re-exports — keep existing callers working without import churn.
-export type { StartOptions, Transcription, TranscriptResult } from '@/providers/types'
-export type { TranscriptToken, TranscriptionContext, TranscriptionStatus } from '@/providers/types'
+export type {
+  StartOptions,
+  Transcription,
+  TranscriptionContext,
+  TranscriptionStatus,
+  TranscriptResult,
+  TranscriptToken,
+} from '@/providers/types'
 
 // SRT helpers — moved to a dedicated lib file. Re-exported here so existing
 // imports of `tokensToSRT` from `@/hooks/useAsyncTranscription` keep working.
@@ -166,7 +168,11 @@ export function useAsyncTranscription() {
         } else {
           setStep('uploading')
           setProgress('Uploading file…')
-          const { result, audioUrl: url, jobId } = await provider.transcribeFile(file, opts, signal, {
+          const {
+            result,
+            audioUrl: url,
+            jobId,
+          } = await provider.transcribeFile(file, opts, signal, {
             onJobCreated: id => {
               transcriptionIdsRef.current.push(id)
               setJobCreatedCount(c => c + 1)
@@ -274,6 +280,7 @@ function formatHours(seconds: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
+export type { AsyncTranscriptionProvider }
+
 // Re-export for callers using the provider directly.
 export { useActiveAsyncProvider }
-export type { AsyncTranscriptionProvider }

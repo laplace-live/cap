@@ -19,8 +19,6 @@ import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'
 
 import { useEditorPayload } from '@/stores/useEditorPayload'
-import { useActiveAsyncProvider } from '@/providers/registry'
-
 import { useSettings } from '@/stores/useSettings'
 
 import { useTranscriptionList } from '@/hooks/useTranscriptionList'
@@ -39,6 +37,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
+import { useActiveAsyncProvider } from '@/providers/registry'
 import { Badge, type badgeVariantsConfig } from './ui/badge'
 import { Spinner } from './ui/spinner-logo'
 
