@@ -83,7 +83,7 @@ export type StreamingStartOpts = {
   onResult: (result: StreamResult) => void
   onEndpoint?: () => void
   onError?: (err: { message: string }) => void
-  onReconnecting?: (event: { attempt: number; max_attempts: number }) => void
+  onReconnecting?: (event: { attempt: number; maxAttempts: number }) => void
   onConnected?: () => void
 }
 
