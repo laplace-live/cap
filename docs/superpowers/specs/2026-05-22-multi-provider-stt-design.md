@@ -62,11 +62,11 @@ Capability-driven settings (translation, language hints, diarization, context, e
 
 Persisted-state version is bumped to `2` in the Zustand `persist` middleware:
 
-- `sonioxApiKey`     → `providers.soniox.apiKey`
-- `sonioxSttModel`   → `providers.soniox.sttModel`
+- `sonioxApiKey` → `providers.soniox.apiKey`
+- `sonioxSttModel` → `providers.soniox.sttModel`
 - `sonioxAsyncModel` → `providers.soniox.asyncModel`
-- `activeSttProviderId`     defaults to `'soniox'`
-- `activeAsyncProviderId`   defaults to `'soniox'`
+- `activeSttProviderId` defaults to `'soniox'`
+- `activeAsyncProviderId` defaults to `'soniox'`
 
 Existing users see no behavioral change on first load after the upgrade.
 
@@ -78,55 +78,63 @@ Existing users see no behavioral change on first load after the upgrade.
 // src/providers/types.ts
 
 export type ProviderCapabilities = {
-  translation: boolean
-  diarization: boolean
-  languageHints: boolean
-  languageId: boolean
-  context: boolean
-  endpointDetection: boolean  // streaming only
-  serverHistory: boolean      // false → use local IndexedDB history
-  maxDurationSec?: number     // drives chunking decision for async
-}
+  translation: boolean;
+  diarization: boolean;
+  languageHints: boolean;
+  languageId: boolean;
+  context: boolean;
+  endpointDetection: boolean; // streaming only
+  serverHistory: boolean; // false → use local IndexedDB history
+  maxDurationSec?: number; // drives chunking decision for async
+};
 
 export type ConfigFieldSpec = {
-  key: string
-  label: string
-  type: 'apiKey' | 'text' | 'select' | 'url'
-  placeholder?: string
-  options?: { value: string; label: string }[]
-}
+  key: string;
+  label: string;
+  type: "apiKey" | "text" | "select" | "url";
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+};
 
 export type ProviderInfo = {
-  id: string                  // 'soniox', 'deepgram', ...
-  label: string               // 'Soniox'
-  needsApiKey: boolean
-  configFields: ConfigFieldSpec[]
-}
+  id: string; // 'soniox', 'deepgram', ...
+  label: string; // 'Soniox'
+  needsApiKey: boolean;
+  configFields: ConfigFieldSpec[];
+};
 
 // Streaming
 export interface StreamingSttProvider {
-  info: ProviderInfo
-  capabilities: ProviderCapabilities
-  useSession(opts: StreamingStartOpts): StreamingSession
+  info: ProviderInfo;
+  capabilities: ProviderCapabilities;
+  useSession(opts: StreamingStartOpts): StreamingSession;
 }
 
 export interface StreamingSession {
-  state: TranscriptionState
-  start(): void
-  stop(): Promise<void>
-  cancel(): void
+  state: TranscriptionState;
+  start(): void;
+  stop(): Promise<void>;
+  cancel(): void;
 }
 
 // Async
 export interface AsyncTranscriptionProvider {
-  info: ProviderInfo
-  capabilities: ProviderCapabilities
-  transcribeFile(file: File, opts: StartOptions, signal: AbortSignal): Promise<TranscriptResult>
-  transcribeUrl(url: string, opts: StartOptions, signal: AbortSignal): Promise<TranscriptResult>
-  listJobs(): Promise<Transcription[]>
-  deleteJob(id: string): Promise<void>
-  getTranscript(id: string): Promise<TranscriptResult>
-  listModels?(): Promise<{ id: string; label: string }[]>
+  info: ProviderInfo;
+  capabilities: ProviderCapabilities;
+  transcribeFile(
+    file: File,
+    opts: StartOptions,
+    signal: AbortSignal,
+  ): Promise<TranscriptResult>;
+  transcribeUrl(
+    url: string,
+    opts: StartOptions,
+    signal: AbortSignal,
+  ): Promise<TranscriptResult>;
+  listJobs(): Promise<Transcription[]>;
+  deleteJob(id: string): Promise<void>;
+  getTranscript(id: string): Promise<TranscriptResult>;
+  listModels?(): Promise<{ id: string; label: string }[]>;
 }
 ```
 
@@ -146,11 +154,18 @@ Hooks retain their **public API**. Component callers do not change. Only interna
 ### `useSpeechToText`
 
 ```ts
-const provider = useStreamingProvider(activeSttProviderId)  // from registry
+const provider = useStreamingProvider(activeSttProviderId); // from registry
 const session = provider.useSession({
-  model, languageHints, context, translation, audioSource,
-  onResult, onEndpoint, onError, onReconnecting,
-})
+  model,
+  languageHints,
+  context,
+  translation,
+  audioSource,
+  onResult,
+  onEndpoint,
+  onError,
+  onReconnecting,
+});
 ```
 
 The Soniox adapter wraps `@soniox/react`'s `useRecording` and translates its events to normalized `TranscriptToken` events. Deepgram / AssemblyAI adapters open a `WebSocket`, send mic PCM, and emit the same events.
@@ -183,7 +198,7 @@ The Soniox adapter wraps `@soniox/react`'s `useRecording` and translates its eve
 ### Capability-aware toggles ([speech-to-text.tsx](../../../src/components/speech-to-text.tsx), [generate-subtitles.tsx](../../../src/components/generate-subtitles.tsx))
 
 - Each control checks `provider.capabilities.<feature>`
-- If unsupported: **rendered disabled, with a tooltip** like *"Translation is not supported by OpenAI Whisper. Available on: Soniox."*
+- If unsupported: **rendered disabled, with a tooltip** like _"Translation is not supported by OpenAI Whisper. Available on: Soniox."_
 - **Toggle state is preserved** — switching back re-enables the toggle in its previous state, no data loss
 - A small `<ProviderBadge>` next to the action button shows which provider will run ("Run with Soniox" / "Run with Local Whisper")
 
@@ -201,14 +216,14 @@ A new module `src/lib/job-history.ts` exposes a single IndexedDB-backed store us
 
 ### Per-provider behavior
 
-| Provider | `serverHistory` | List source | Notes |
-|---|---|---|---|
-| Soniox | `true` | Provider REST | Current behavior |
-| Deepgram | `true` | Provider REST | If supported by their API |
-| AssemblyAI | `true` | Provider REST | If supported by their API |
-| OpenAI Whisper | `false` | IndexedDB mirror | No list endpoint — adapter writes every job locally |
-| Groq Whisper | `false` | IndexedDB mirror | Same as OpenAI |
-| Local Whisper | `false` | IndexedDB only | All state lives locally |
+| Provider       | `serverHistory` | List source      | Notes                                               |
+| -------------- | --------------- | ---------------- | --------------------------------------------------- |
+| Soniox         | `true`          | Provider REST    | Current behavior                                    |
+| Deepgram       | `true`          | Provider REST    | If supported by their API                           |
+| AssemblyAI     | `true`          | Provider REST    | If supported by their API                           |
+| OpenAI Whisper | `false`         | IndexedDB mirror | No list endpoint — adapter writes every job locally |
+| Groq Whisper   | `false`         | IndexedDB mirror | Same as OpenAI                                      |
+| Local Whisper  | `false`         | IndexedDB only   | All state lives locally                             |
 
 ### IndexedDB schema (single store, `transcriptions`)
 
@@ -239,14 +254,14 @@ A new module `src/lib/job-history.ts` exposes a single IndexedDB-backed store us
 
 Bundling 3-4 vendor SDKs into a browser app is heavy. Use SDKs only when they earn their weight.
 
-| Provider | Async | Streaming |
-|---|---|---|
-| Soniox | raw `fetch` (current) | keep `@soniox/react` — provides auto-reconnect + buffering |
-| OpenAI Whisper | raw `fetch` | n/a |
-| Groq Whisper | raw `fetch` (shares the `whisper-openai` adapter with different `baseUrl`) | n/a |
-| Deepgram | raw `fetch` | raw `WebSocket` (small JSON-over-WS protocol) |
-| AssemblyAI | raw `fetch` | raw `WebSocket` |
-| Local Whisper | `@huggingface/transformers` | n/a |
+| Provider       | Async                                                                      | Streaming                                                  |
+| -------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Soniox         | raw `fetch` (current)                                                      | keep `@soniox/react` — provides auto-reconnect + buffering |
+| OpenAI Whisper | raw `fetch`                                                                | n/a                                                        |
+| Groq Whisper   | raw `fetch` (shares the `whisper-openai` adapter with different `baseUrl`) | n/a                                                        |
+| Deepgram       | raw `fetch`                                                                | raw `WebSocket` (small JSON-over-WS protocol)              |
+| AssemblyAI     | raw `fetch`                                                                | raw `WebSocket`                                            |
+| Local Whisper  | `@huggingface/transformers`                                                | n/a                                                        |
 
 The interface from §3 hides SDK choices. We can swap a raw adapter for an SDK later if maintenance becomes painful.
 
@@ -256,13 +271,13 @@ The interface from §3 hides SDK choices. We can swap a raw adapter for an SDK l
 
 Five phases, each shippable and reviewable on its own.
 
-| Phase | Scope | User-visible change |
-|---|---|---|
-| **1. Abstraction landing** | Build `src/providers/` interfaces + registry; refactor Soniox into an adapter; reshape settings store with migration; wire capability flags into UI (only Soniox in dropdown) | None — feature-parity refactor |
-| **2. OpenAI Whisper (async)** | First new adapter — smallest scope. Validates async interface + IndexedDB job-history mirror. Register `whisper-groq` as a second entry sharing the same adapter | New async provider (×2: OpenAI + Groq) |
-| **3. Local Whisper (async)** | Transformers.js in a Web Worker. IndexedDB-only history. Validates "no API key + local storage" flow end-to-end | New offline async provider |
-| **4. Deepgram (streaming + async)** | First non-Soniox streaming adapter. Validates `WebSocket` session abstraction | New STT + async provider |
-| **5. AssemblyAI (streaming + async)** | Mostly repeats Phase 4 | New STT + async provider |
+| Phase                                 | Scope                                                                                                                                                                         | User-visible change                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **1. Abstraction landing**            | Build `src/providers/` interfaces + registry; refactor Soniox into an adapter; reshape settings store with migration; wire capability flags into UI (only Soniox in dropdown) | None — feature-parity refactor         |
+| **2. OpenAI Whisper (async)**         | First new adapter — smallest scope. Validates async interface + IndexedDB job-history mirror. Register `whisper-groq` as a second entry sharing the same adapter              | New async provider (×2: OpenAI + Groq) |
+| **3. Local Whisper (async)**          | Transformers.js in a Web Worker. IndexedDB-only history. Validates "no API key + local storage" flow end-to-end                                                               | New offline async provider             |
+| **4. Deepgram (streaming + async)**   | First non-Soniox streaming adapter. Validates `WebSocket` session abstraction                                                                                                 | New STT + async provider               |
+| **5. AssemblyAI (streaming + async)** | Mostly repeats Phase 4                                                                                                                                                        | New STT + async provider               |
 
 **Phase 1 ships zero new providers** — deliberate. It de-risks everything else by proving the abstraction holds for the only provider we already have.
 
