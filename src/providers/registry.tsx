@@ -25,15 +25,22 @@ export const ASYNC_PROVIDERS: Partial<Record<ProviderId, AsyncTranscriptionProvi
   soniox: sonioxAsyncProvider,
 }
 
+// Fallback provider used when the active id from settings has no adapter
+// registered yet (e.g. a Phase 2+ provider persisted before it shipped).
+const DEFAULT_PROVIDER_ID: ProviderId = 'soniox'
+
 export function getStreamingProvider(id: ProviderId): StreamingSttProvider {
-  const p = STREAMING_PROVIDERS[id]
-  if (!p) throw new Error(`No streaming provider registered for id "${id}"`)
+  const p = STREAMING_PROVIDERS[id] ?? STREAMING_PROVIDERS[DEFAULT_PROVIDER_ID]
+  if (!p) throw new Error(`No streaming provider registered for id "${id}" or default "${DEFAULT_PROVIDER_ID}"`)
+  if (!STREAMING_PROVIDERS[id])
+    console.warn(`No streaming provider for "${id}", falling back to "${DEFAULT_PROVIDER_ID}"`)
   return p
 }
 
 export function getAsyncProvider(id: ProviderId): AsyncTranscriptionProvider {
-  const p = ASYNC_PROVIDERS[id]
-  if (!p) throw new Error(`No async provider registered for id "${id}"`)
+  const p = ASYNC_PROVIDERS[id] ?? ASYNC_PROVIDERS[DEFAULT_PROVIDER_ID]
+  if (!p) throw new Error(`No async provider registered for id "${id}" or default "${DEFAULT_PROVIDER_ID}"`)
+  if (!ASYNC_PROVIDERS[id]) console.warn(`No async provider for "${id}", falling back to "${DEFAULT_PROVIDER_ID}"`)
   return p
 }
 
