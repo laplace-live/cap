@@ -13,7 +13,7 @@ import {
   IconUserCircle,
   IconWaveSine,
 } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { Link } from 'wouter'
 
 import { Button } from '@/components/ui/button'
 

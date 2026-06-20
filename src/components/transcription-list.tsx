@@ -9,9 +9,9 @@ import {
   IconTrash,
   IconUsers,
 } from '@tabler/icons-react'
-import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useLocation } from 'wouter'
 
 import { cn } from '@/lib/cn'
 import { downloadBlob } from '@/lib/download'
@@ -54,7 +54,7 @@ export default function TranscriptionList() {
   const requiresKey = provider.info.needsApiKey
   const isReady = !requiresKey || !!apiKey
   const { transcriptions, isValidating: listValidating, error: listError, mutate: mutateList } = useTranscriptionList()
-  const navigate = useNavigate()
+  const [, navigate] = useLocation()
   const setEditorPayload = useEditorPayload(s => s.setPayload)
 
   const [viewLoading, setViewLoading] = useState<string | null>(null)
@@ -73,7 +73,7 @@ export default function TranscriptionList() {
         transcript: data,
         localMediaFile: null,
       })
-      navigate({ to: '/editor' })
+      navigate('/editor')
     } catch (err) {
       toast.error(`Failed to load transcript: ${err instanceof Error ? err.message : 'Unknown error'}`)
     } finally {

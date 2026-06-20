@@ -1,5 +1,5 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
+import { useLocation, useSearch } from 'wouter'
 import { z } from 'zod'
 
 import { useEditorPayload } from '@/stores/useEditorPayload'
@@ -15,14 +15,19 @@ const editorSearchSchema = z.object({
 
 export type EditorSearch = z.infer<typeof editorSearchSchema>
 
-export const Route = createFileRoute('/editor/')({
-  validateSearch: editorSearchSchema,
-  component: EditorRoute,
-})
+// Replaces TanStack Router's `validateSearch`: parse the raw query string through
+// the same zod schema so invalid params fall back to `undefined` instead of throwing.
+function useEditorSearch(): EditorSearch {
+  const searchString = useSearch()
+  return useMemo(
+    () => editorSearchSchema.parse(Object.fromEntries(new URLSearchParams(searchString))),
+    [searchString]
+  )
+}
 
-function EditorRoute() {
-  const search = Route.useSearch()
-  const navigate = useNavigate()
+export default function EditorRoute() {
+  const search = useEditorSearch()
+  const [, navigate] = useLocation()
 
   const payload = useEditorPayload(s => s.payload)
   const clearPayload = useEditorPayload(s => s.clearPayload)
@@ -48,7 +53,7 @@ function EditorRoute() {
     <MediaEditor
       open
       onOpenChange={open => {
-        if (!open) navigate({ to: '/' })
+        if (!open) navigate('/')
       }}
       transcript={payload.transcript}
       filename={payload.filename ?? search.filename}

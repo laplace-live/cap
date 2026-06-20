@@ -1,8 +1,8 @@
 'use client'
 
 import { IconDownload, IconEye, IconLink, IconUpload, IconX } from '@tabler/icons-react'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { useLocation } from 'wouter'
 
 import { downloadBlob } from '@/lib/download'
 
@@ -72,7 +72,7 @@ export default function GenerateSubtitles() {
   const { step, error, transcript, audioUrl, progress, jobCreatedCount, start, startFromUrl, cancel, reset } =
     useAsyncTranscription()
   const { mutate: mutateList } = useTranscriptionList()
-  const navigate = useNavigate()
+  const [, navigate] = useLocation()
   const setEditorPayload = useEditorPayload(s => s.setPayload)
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function GenerateSubtitles() {
       mediaUrl: audioUrl,
       localMediaFile: file,
     })
-    navigate({ to: '/editor' })
+    navigate('/editor')
   }
 
   return (

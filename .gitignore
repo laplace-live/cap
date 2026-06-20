@@ -41,9 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 references/
 
-# tanstack router (auto-generated)
-src/routeTree.gen.ts
-
 # laplace-cap-helper userscript (built by helper/, emitted into public/)
 /public/laplace-cap-helper.user.js
 /public/laplace-cap-helper.meta.js

@@ -1,4 +1,3 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { buildBilibiliPlayerSrc, extractBilibiliIds } from '@/lib/bilibili'
@@ -9,10 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-
-export const Route = createFileRoute('/bili-probe')({
-  component: BiliProbe,
-})
 
 // Probe page for reverse-engineering whether the Bilibili VOD player iframe
 // (`player.bilibili.com/player.html`) honours any postMessage protocol the way
@@ -225,7 +220,7 @@ function BridgeStatusBadge({
   )
 }
 
-function BiliProbe() {
+export default function BiliProbe() {
   const [urlInput, setUrlInput] = useState('https://www.bilibili.com/video/BV1y2deBLEWR')
   const [page, setPage] = useState(1)
   const [startSec, setStartSec] = useState(0)
