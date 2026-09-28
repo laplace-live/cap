@@ -1,8 +1,7 @@
 'use client'
 
+import { cn } from 'cn'
 import * as ResizablePrimitive from 'react-resizable-panels'
-
-import { cn } from '@/lib/cn'
 
 const ResizableGroup = ({ className, ...props }: React.ComponentProps<typeof ResizablePrimitive.Group>) => (
   <ResizablePrimitive.Group

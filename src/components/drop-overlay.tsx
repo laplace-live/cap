@@ -1,9 +1,8 @@
 'use client'
 
 import { IconUpload } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { useCallback, useRef, useState } from 'react'
-
-import { cn } from '@/lib/cn'
 
 type DropOverlayProps = {
   children: React.ReactNode

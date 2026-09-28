@@ -17,6 +17,7 @@ import {
   IconPlayerPlayFilled,
   IconScissors,
 } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 
@@ -25,7 +26,6 @@ import type { Clip } from '@/lib/db'
 
 import { computeFallbackPeaks, computeStreamingPeaks } from '@/lib/audio-peaks'
 import { clipOverlayActiveVariants, clipOverlayVariants, getClipColor } from '@/lib/clip-colors'
-import { cn } from '@/lib/cn'
 import { db } from '@/lib/db'
 import { formatTime, parseTimeInput } from '@/lib/time'
 import { createPeakScheduler } from '@/lib/waveform'

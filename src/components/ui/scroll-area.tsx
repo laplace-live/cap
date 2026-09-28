@@ -1,13 +1,12 @@
 'use client'
 
+import { cn } from 'cn'
 import { ScrollArea as RadixScrollArea } from 'radix-ui'
 // Migrated and modifed from Mantine v6 and shadcn ScrollArea component
 // https://github.com/mantinedev/mantine/tree/v6/src/mantine-core/src/ScrollArea
 // https://ui.shadcn.com/docs/components/scroll-area
 import type React from 'react'
 import { forwardRef } from 'react'
-
-import { cn } from '@/lib/cn'
 
 export interface ScrollAreaProps extends React.ComponentPropsWithoutRef<typeof RadixScrollArea.Root> {
   /** Scrollbar size in pixels */

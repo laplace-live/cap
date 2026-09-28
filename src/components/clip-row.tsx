@@ -16,6 +16,7 @@ import {
   IconTrash,
   IconViewportWide,
 } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -24,7 +25,6 @@ import type { Clip } from '@/lib/db'
 import type { ClipSource } from '@/lib/mp4-clip'
 
 import { clipDotVariants, getClipColor } from '@/lib/clip-colors'
-import { cn } from '@/lib/cn'
 import { detectSongFromSubtitles, generateClipTitle } from '@/lib/llm'
 import { detectNcm } from '@/lib/ncm'
 import { detectShazam } from '@/lib/shazam'

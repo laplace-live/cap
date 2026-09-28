@@ -9,11 +9,11 @@ import {
   IconTrash,
   IconUsers,
 } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useLocation } from 'wouter'
 
-import { cn } from '@/lib/cn'
 import { downloadBlob } from '@/lib/download'
 import { getLanguageName } from '@/lib/languages'
 import { formatDuration } from '@/lib/time'

@@ -1,10 +1,9 @@
 'use client'
 
 import { IconMinus } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { Dialog as SheetPrimitive } from 'radix-ui'
 import type * as React from 'react'
-
-import { cn } from '@/lib/cn'
 
 import { Button } from './button'
 

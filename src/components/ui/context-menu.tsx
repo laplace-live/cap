@@ -1,10 +1,9 @@
 'use client'
 
 import { IconCheck, IconChevronRight, IconCircleFilled } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import type * as React from 'react'
-
-import { cn } from '@/lib/cn'
 
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot='context-menu' {...props} />

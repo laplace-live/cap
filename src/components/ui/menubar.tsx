@@ -1,10 +1,9 @@
 'use client'
 
 import { IconCheck, IconChevronRight, IconCircleFilled } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { Menubar as MenubarPrimitive } from 'radix-ui'
 import type * as React from 'react'
-
-import { cn } from '@/lib/cn'
 
 function Menubar({ className, ...props }: React.ComponentProps<typeof MenubarPrimitive.Root>) {
   return (

@@ -6,11 +6,10 @@
  * in another), use useMediaPlayer + MediaControls directly.
  */
 
+import { cn } from 'cn'
 import { useEffect } from 'react'
 
 import type { Clip } from '@/lib/db'
-
-import { cn } from '@/lib/cn'
 
 import { useMediaPlayer } from '@/hooks/useMediaPlayer'
 

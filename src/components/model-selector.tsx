@@ -1,9 +1,8 @@
 'use client'
 
 import { IconCheck, IconChevronDown } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { useRef, useState } from 'react'
-
-import { cn } from '@/lib/cn'
 
 import { useModels } from '@/hooks/useModels'
 

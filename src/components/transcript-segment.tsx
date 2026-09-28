@@ -4,12 +4,12 @@
  */
 
 import { IconArrowLeftDashed, IconArrowRightDashed } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { memo, useMemo, useRef, useState } from 'react'
 
 import type { TranscriptToken } from '@/hooks/useAsyncTranscription'
 import type { TranscriptSegment } from '@/lib/transcript'
 
-import { cn } from '@/lib/cn'
 import { formatSpeakerLabel, getSpeakerColorIndex, SPEAKER_COLORS } from '@/lib/speaker'
 
 import { Button } from '@/components/ui/button'

@@ -1,10 +1,9 @@
 'use client'
 
 import { IconCheck, IconChevronCompactDown, IconChevronCompactUp, IconChevronDown } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { Select as SelectPrimitive } from 'radix-ui'
 import type * as React from 'react'
-
-import { cn } from '@/lib/cn'
 
 import { buttonVariants } from '@/components/ui/button'
 

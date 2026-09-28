@@ -143,8 +143,9 @@ Speaker renames are a fourth, ad-hoc tier: `localStorage` under `speaker-names:<
   line. Those blank-line-separated import blocks you see everywhere are machine-generated — run
   `bun run lint:biome --write` rather than hand-sorting.
 - Path alias `@/` → `src/`.
-- `cn()` lives at **`@/lib/cn`**, but `components.json` points `utils` at `@/lib/utils` (no such
-  file). Components added via the shadcn CLI will import from the wrong path — fix it by hand.
+- `cn()` is imported straight from the **`cn` package** (`import { cn } from 'cn'`), a drop-in for
+  clsx + tailwind-merge; there is no local wrapper. `components.json` points `aliases.utils` at
+  `cn`, so components added via the shadcn CLI already import it from there.
 - **`'use client'` directives are vestigial** (this project started life as Next.js — see the
   leftover `.next/` and `rsc: true` in `components.json`). They do nothing under Vite; don't add
   them to new files and don't read meaning into existing ones.

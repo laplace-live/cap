@@ -1,8 +1,7 @@
 'use client'
 
 import { IconMicrophone, IconPlayerStopFilled, IconRefresh } from '@tabler/icons-react'
-
-import { cn } from '@/lib/cn'
+import { cn } from 'cn'
 
 import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
 
