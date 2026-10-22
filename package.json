@@ -42,7 +42,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.14",
+    "@biomejs/biome": "^2.6.2",
     "@eslint/js": "^10.0.1",
     "@laplace.live/internal": "^1.3.33",
     "@tailwindcss/vite": "^4.3.3",
