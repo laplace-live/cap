@@ -81,7 +81,7 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
           role='button'
           tabIndex={disabled ? -1 : 0}
           aria-disabled={disabled}
-          className='focus-ring flex min-h-10 cursor-default flex-wrap gap-1 rounded-md border border-fg/30 p-1 text-base aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[state=open]:border-ac'
+          className='flex min-h-10 cursor-default flex-wrap gap-1 rounded-md border border-fg/30 p-1 text-base focus-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[state=open]:border-ac'
           onKeyDown={e => {
             if (e.key === 'Enter') {
               e.preventDefault()
@@ -130,14 +130,14 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
           }}
         >
           <div>
-            {typingRoomId && isRoomInfoError && <div className='p-2 text-rose-500 text-sm'>Failed to load</div>}
+            {typingRoomId && isRoomInfoError && <div className='p-2 text-sm text-rose-500'>Failed to load</div>}
             {typingRoomId && !roomInfo && isRoomInfoLoading && (
-              <div className='px-3 py-1 text-fg/60 text-sm'>
+              <div className='px-3 py-1 text-sm text-fg/60'>
                 <BilibiliUserWithRoomSkeleton />
               </div>
             )}
             {typingRoomId && roomInfo?.code !== undefined && roomInfo.code > 0 && (
-              <div className='p-2 text-rose-500 text-sm'>Invalid room ID</div>
+              <div className='p-2 text-sm text-rose-500'>Invalid room ID</div>
             )}
             {(() => {
               if (!typingRoomId) return null
@@ -149,7 +149,7 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
               const isAlreadySelected = value === roomId || (shortId !== '0' && value === shortId)
 
               if (isAlreadySelected) {
-                return <div className='p-2 text-amber-500/60 text-sm'>Room already selected</div>
+                return <div className='p-2 text-sm text-amber-500/60'>Room already selected</div>
               }
 
               const newRoom: RoomHistoryItem = {
@@ -179,7 +179,7 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
               )
             })()}
             {typingRoomId && roomInfo?.data && (!roomInfo.data.room_info || !roomInfo.data.anchor_info?.base_info) && (
-              <div className='p-2 text-rose-500 text-sm'>Incomplete room info</div>
+              <div className='p-2 text-sm text-rose-500'>Incomplete room info</div>
             )}
 
             {filteredHistory.length > 0 &&
@@ -188,7 +188,7 @@ export function RoomSelect({ value, onValueChange, disabled }: RoomSelectProps) 
                   role='button'
                   tabIndex={0}
                   key={room.value}
-                  className='focus-ring flex cursor-default items-center gap-2 px-3 py-1 hover:bg-ac/10'
+                  className='flex cursor-default items-center gap-2 px-3 py-1 focus-ring hover:bg-ac/10'
                   aria-label={`${room.username} (${room.value})`}
                   onClick={() => selectRoom(room)}
                   onKeyDown={e => {

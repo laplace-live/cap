@@ -28,7 +28,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
     <DialogPrimitive.Overlay
       data-slot='dialog-overlay'
       className={cn(
-        'data-open:fade-in-0 data-closed:fade-out-0 fixed inset-0 isolate z-50 bg-black/10 data-closed:animate-out data-open:animate-in',
+        'fixed inset-0 isolate z-50 bg-black/10 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
         className
       )}
       {...props}
@@ -50,8 +50,8 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot='dialog-content'
         className={cn(
-          'floating fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-10px)] w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl p-4 text-sm duration-200 sm:max-w-sm',
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:animate-out',
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-10px)] w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl p-4 text-sm floating duration-200 sm:max-w-sm',
+          'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className
         )}
         {...props}
@@ -105,7 +105,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot='dialog-title'
-      className={cn('font-medium text-base leading-none', className)}
+      className={cn('text-base leading-none font-medium', className)}
       {...props}
     />
   )
@@ -115,7 +115,7 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
   return (
     <DialogPrimitive.Description
       data-slot='dialog-description'
-      className={cn('text-fg/60 text-sm *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-fg', className)}
+      className={cn('text-sm text-fg/60 *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-fg', className)}
       {...props}
     />
   )

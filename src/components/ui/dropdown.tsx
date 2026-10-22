@@ -28,11 +28,11 @@ function DropdownMenuContent({
         data-slot='dropdown-menu-content'
         sideOffset={sideOffset}
         className={cn(
-          'floating min-w-32 overflow-y-auto overflow-x-hidden rounded-md border px-0 py-1 text-fg',
+          'min-w-32 overflow-x-hidden overflow-y-auto rounded-md border px-0 py-1 text-fg floating',
           // max size config
           'max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width)',
           // copied from shadcn
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out',
+          'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className
         )}
         collisionPadding={5}
@@ -61,10 +61,10 @@ function DropdownMenuItem({
       data-inset={inset}
       data-tint={tint}
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 px-3 py-1.5 font-normal text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-inset:pl-8 data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 px-3 py-1.5 text-sm font-normal outline-hidden select-none focus:bg-ac/10 focus:text-ac data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 
         // Tint Rose
         // Mapped to shadcn variant=destructive
@@ -89,10 +89,10 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot='dropdown-menu-checkbox-item'
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 
         hideIndicator && 'pl-3 data-checked:text-ac',
 
@@ -127,10 +127,10 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot='dropdown-menu-radio-item'
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 
         hideIndicator && 'pl-3 data-checked:text-ac',
         className
@@ -158,7 +158,7 @@ function DropdownMenuLabel({
     <DropdownMenuPrimitive.Label
       data-slot='dropdown-menu-label'
       data-inset={inset}
-      className={cn('px-3 py-1.5 text-fg/60 text-xs uppercase leading-none data-inset:pl-8', className)}
+      className={cn('px-3 py-1.5 text-xs leading-none text-fg/60 uppercase data-inset:pl-8', className)}
       {...props}
     />
   )
@@ -201,12 +201,12 @@ function DropdownMenuSubTrigger({
       data-slot='dropdown-menu-sub-trigger'
       data-inset={inset}
       className={cn(
-        'flex cursor-default select-none gap-1.5 px-3 py-1.5 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-inset:pl-8',
+        'flex cursor-default gap-1.5 px-3 py-1.5 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-inset:pl-8',
         'data-open:bg-fg/5',
         'data-open:data-[highlighted]:bg-ac/10 data-open:data-[highlighted]:text-ac',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "[&_svg:not([data-slot='dropdown-menu-sub-trigger-icon'])]:-ml-0.5",
         className
       )}
@@ -229,8 +229,8 @@ function DropdownMenuSubContent({
         data-slot='dropdown-menu-sub-content'
         sideOffset={sideOffset}
         className={cn(
-          'floating min-w-32 overflow-hidden rounded-md border px-0 py-1 text-fg',
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out',
+          'min-w-32 overflow-hidden rounded-md border px-0 py-1 text-fg floating',
+          'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 
           // max size config
           'max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto',

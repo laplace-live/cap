@@ -87,7 +87,7 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
           <FieldDescription>
             Available variables: {'{filename}'}, {'{index}'}, {'{name}'}, {'{cut_from}'}, {'{cut_to}'}
           </FieldDescription>
-          <p className='truncate whitespace-break-spaces break-all font-mono text-fg/40 text-xs'>{previewFilename}</p>
+          <p className='truncate font-mono text-xs break-all whitespace-break-spaces text-fg/40'>{previewFilename}</p>
         </Field>
         <Field orientation='horizontal' className='w-full'>
           <FieldContent>
@@ -132,7 +132,7 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
 
         <Separator />
 
-        <p className='font-medium text-sm'>Shazam</p>
+        <p className='text-sm font-medium'>Shazam</p>
         <Field orientation='horizontal' className='w-full'>
           <FieldContent>
             <FieldLabel>Shazam Language</FieldLabel>
@@ -160,7 +160,7 @@ export function ClipsSettings({ open, onOpenChange, hasSubtitles, baseName, firs
 
         <Separator />
 
-        <p className='font-medium text-sm'>AI Prompts</p>
+        <p className='text-sm font-medium'>AI Prompts</p>
         <Field>
           <FieldLabel htmlFor='clip-ai-title-prompt'>Title Generation Prompt</FieldLabel>
           <Textarea

@@ -119,7 +119,7 @@ export function ModelSelector({ endpoint, apiKey, value, onChange, disabled, id 
         }}
       >
         {filteredModels.length === 0 ? (
-          <p className='px-3 py-2 text-center text-fg/60 text-sm'>No matching models</p>
+          <p className='px-3 py-2 text-center text-sm text-fg/60'>No matching models</p>
         ) : (
           filteredModels.map(model => (
             <button

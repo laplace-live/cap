@@ -842,7 +842,7 @@ export default function MediaEditor({
           </DialogHeader>
 
           {biliSubtitlesAvailable.length === 1 ? (
-            <p className='text-fg/80 text-sm'>{describeBilibiliSubtitle(biliSubtitlesAvailable[0])}</p>
+            <p className='text-sm text-fg/80'>{describeBilibiliSubtitle(biliSubtitlesAvailable[0])}</p>
           ) : (
             <RadioGroup
               value={biliSubtitleSelectedId ?? undefined}
@@ -936,7 +936,7 @@ export default function MediaEditor({
                 <>
                   <span className='block'>{describePendingClipImport(pendingClipImport)}</span>
                   <span
-                    className='block truncate whitespace-break-spaces font-mono text-xs'
+                    className='block truncate font-mono text-xs whitespace-break-spaces'
                     title={pendingClipImport.sourceName}
                   >
                     {pendingClipImport.sourceName}
@@ -963,8 +963,8 @@ export default function MediaEditor({
       </AlertDialog>
 
       {/* Header */}
-      <header className='flex shrink-0 items-center gap-2 border-fg/10 border-b px-3'>
-        <h1 className='font-logo font-semibold text-xl tracking-tight'>LAPLACE Cap</h1>
+      <header className='flex shrink-0 items-center gap-2 border-b border-fg/10 px-3'>
+        <h1 className='font-logo text-xl font-semibold tracking-tight'>LAPLACE Cap</h1>
         <Menubar className='border-none'>
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
@@ -1145,7 +1145,7 @@ export default function MediaEditor({
             )
           ) : (
             <div className='flex size-full items-center justify-center'>
-              <p className='text-center text-fg/30 text-sm'>
+              <p className='text-center text-sm text-fg/30'>
                 Drag media files onto the editor
                 <br />
                 or use File &gt; Load Media… (local file or Bilibili URL)
@@ -1160,7 +1160,7 @@ export default function MediaEditor({
         <ResizablePanel id='transcript' defaultSize='25%' minSize='15%' className='flex flex-col overflow-hidden'>
           {/* Search */}
           {segments.length > 0 && (
-            <div className='shrink-0 border-fg/10 border-b p-3'>
+            <div className='shrink-0 border-b border-fg/10 p-3'>
               <InputGroup>
                 <InputGroupAddon>
                   <IconSearch />
@@ -1193,7 +1193,7 @@ export default function MediaEditor({
           <div className='relative flex min-h-0 flex-1 flex-col'>
             {segments.length > 0 ? (
               isFiltering && filtered.length === 0 ? (
-                <p className='py-8 text-center text-fg/40 text-sm'>No matching segments found.</p>
+                <p className='py-8 text-center text-sm text-fg/40'>No matching segments found.</p>
               ) : (
                 <>
                   <Virtuoso
@@ -1252,11 +1252,11 @@ export default function MediaEditor({
               )
             ) : transcript ? (
               <div className='flex-1 overflow-y-auto'>
-                <p className='whitespace-pre-wrap text-sm leading-relaxed'>{transcript.text}</p>
+                <p className='text-sm leading-relaxed whitespace-pre-wrap'>{transcript.text}</p>
               </div>
             ) : (
               <div className='flex flex-1 items-center justify-center p-3'>
-                <p className='text-center text-fg/30 text-sm'>
+                <p className='text-center text-sm text-fg/30'>
                   Drag subtitle files onto the editor
                   <br />
                   or use the Subtitles menu
@@ -1296,7 +1296,7 @@ export default function MediaEditor({
       </ResizableGroup>
 
       {resolvedUrl && (
-        <div className='border-fg/10 border-t px-3 pb-2'>
+        <div className='border-t border-fg/10 px-3 pb-2'>
           <MediaControls
             player={player}
             src={resolvedUrl}
@@ -1324,7 +1324,7 @@ export default function MediaEditor({
       )}
 
       {/* Status bar */}
-      <footer className='flex shrink-0 items-center gap-4 border-fg/10 border-t px-4 py-1 text-fg/50 text-xs'>
+      <footer className='flex shrink-0 items-center gap-4 border-t border-fg/10 px-4 py-1 text-xs text-fg/50'>
         <span>
           Media:{' '}
           {hasOverride

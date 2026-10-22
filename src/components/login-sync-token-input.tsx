@@ -65,7 +65,7 @@ export function LoginSyncTokenInput() {
           <div
             role='button'
             tabIndex={0}
-            className='focus-ring flex cursor-default flex-wrap gap-1 rounded-md border border-fg/30 p-1 text-sm data-[state=open]:border-ac'
+            className='flex cursor-default flex-wrap gap-1 rounded-md border border-fg/30 p-1 text-sm focus-ring data-[state=open]:border-ac'
             onKeyDown={e => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -152,16 +152,16 @@ export function LoginSyncTokenInput() {
           >
             <div>
               {tokenInput && isLoginSyncDryrunError && (
-                <div className='p-2 text-rose-500 text-sm'>Validation failed</div>
+                <div className='p-2 text-sm text-rose-500'>Validation failed</div>
               )}
               {tokenInput && !dataFromLoginSyncDryrun && isLoginSyncDryrunLoading && (
-                <div className='flex items-center gap-2 px-3 py-2 text-fg/60 text-sm'>
+                <div className='flex items-center gap-2 px-3 py-2 text-sm text-fg/60'>
                   <Spinner size='1rem' />
                   Validating...
                 </div>
               )}
               {tokenInput && dataFromLoginSyncDryrun && tokenHistory.some(item => item.token === tokenInput) && (
-                <div className='p-2 text-amber-500/60 text-sm'>This token already exists</div>
+                <div className='p-2 text-sm text-amber-500/60'>This token already exists</div>
               )}
               {tokenInput &&
                 dataFromLoginSyncDryrun &&
@@ -199,7 +199,7 @@ export function LoginSyncTokenInput() {
                 dataFromLoginSyncDryrun &&
                 dataFromLoginSyncDryrun.code !== 0 &&
                 !tokenHistory.some(item => item.token === tokenInput) && (
-                  <div className='p-2 text-rose-500 text-sm'>
+                  <div className='p-2 text-sm text-rose-500'>
                     {(() => {
                       switch (dataFromLoginSyncDryrun.code) {
                         case 404:
@@ -220,7 +220,7 @@ export function LoginSyncTokenInput() {
                     role='button'
                     tabIndex={0}
                     key={item.token}
-                    className='focus-ring flex cursor-default items-center gap-2 px-3 py-2 hover:bg-ac/10'
+                    className='flex cursor-default items-center gap-2 px-3 py-2 focus-ring hover:bg-ac/10'
                     onClick={() => {
                       setActiveToken(item.token)
                       setOpen(false)

@@ -73,14 +73,14 @@ export const ScrollArea = forwardRef<React.ElementRef<typeof RadixScrollArea.Roo
 
         <RadixScrollArea.Scrollbar
           orientation='vertical'
-          className='flex touch-none select-none bg-fg/0 p-0.5 transition-colors duration-150 ease-out hover:bg-fg/5 data-horizontal:h-2 data-vertical:w-2 data-horizontal:flex-col'
+          className='flex touch-none bg-fg/0 p-0.5 transition-colors duration-150 ease-out select-none hover:bg-fg/5 data-horizontal:h-2 data-horizontal:flex-col data-vertical:w-2'
         >
           <RadixScrollArea.Thumb className='relative flex-1 rounded-[10px] bg-fg/40 before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-6 before:min-w-6 before:-translate-x-1/2 before:-translate-y-1/2 hover:bg-fg/80' />
         </RadixScrollArea.Scrollbar>
 
         <RadixScrollArea.Scrollbar
           orientation='horizontal'
-          className='flex touch-none select-none bg-fg/0 p-0.5 transition-colors duration-150 ease-out hover:bg-fg/5 data-horizontal:h-2 data-vertical:w-2 data-horizontal:flex-col'
+          className='flex touch-none bg-fg/0 p-0.5 transition-colors duration-150 ease-out select-none hover:bg-fg/5 data-horizontal:h-2 data-horizontal:flex-col data-vertical:w-2'
         >
           <RadixScrollArea.Thumb className='relative flex-1 rounded-[10px] bg-fg/40 before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-6 before:min-w-6 before:-translate-x-1/2 before:-translate-y-1/2 hover:bg-fg/80' />
         </RadixScrollArea.Scrollbar>

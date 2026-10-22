@@ -33,16 +33,16 @@ const tabsListVariants = cva(
 
 const tabsTriggerVariants = cva(
   cn(
-    'focus-ring inline-flex items-center justify-center gap-1 text-fg',
-    'whitespace-nowrap px-4 py-1 font-medium',
+    'inline-flex items-center justify-center gap-1 text-fg focus-ring',
+    'px-4 py-1 font-medium whitespace-nowrap',
     'disabled:pointer-events-none disabled:opacity-50',
-    "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     'snap-end'
   ),
   {
     variants: {
       variant: {
-        underline: 'rounded-b-none border-transparent border-b-2 data-active:border-b-ac data-active:text-ac',
+        underline: 'rounded-b-none border-b-2 border-transparent data-active:border-b-ac data-active:text-ac',
         segmented: 'rounded-full data-active:bg-bg data-active:text-ac',
       },
     },
@@ -88,7 +88,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
 
 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
   return (
-    <TabsPrimitive.Content data-slot='tabs-content' className={cn('focus-ring rounded-md', className)} {...props} />
+    <TabsPrimitive.Content data-slot='tabs-content' className={cn('rounded-md focus-ring', className)} {...props} />
   )
 }
 

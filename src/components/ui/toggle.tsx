@@ -6,7 +6,7 @@ import { Toggle as TogglePrimitive } from 'radix-ui'
 import type * as React from 'react'
 
 const toggleVariants = cva(
-  'focus-ring inline-flex items-center justify-center gap-1 rounded-md font-medium hover:bg-fg/5 hover:text-ac disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-ac/10 data-[state=on]:text-ac [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-1 rounded-md font-medium focus-ring hover:bg-fg/5 hover:text-ac disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-ac/10 data-[state=on]:text-ac [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {

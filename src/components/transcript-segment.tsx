@@ -129,7 +129,7 @@ function SpeakerLabel({
         <button
           type='button'
           className={cn(
-            'focus-ring cursor-pointer font-bold text-xs tracking-wide underline-offset-2 hover:underline',
+            'cursor-pointer text-xs font-bold tracking-wide underline-offset-2 focus-ring hover:underline',
             colorClass
           )}
         >
@@ -230,7 +230,7 @@ export const SegmentRow = memo(function SegmentRow({
             type='button'
             onClick={() => onSeek(seg.startMs)}
             className={cn(
-              'focus-ring cursor-pointer font-mono text-sm underline-offset-2 hover:text-ac hover:underline',
+              'cursor-pointer font-mono text-sm underline-offset-2 focus-ring hover:text-ac hover:underline',
               isActive ? 'text-ac' : 'text-fg'
             )}
           >

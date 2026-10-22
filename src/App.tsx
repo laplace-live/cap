@@ -27,7 +27,7 @@ export default function App() {
     <div className='flex min-h-screen flex-col font-sans'>
       <main className='mx-auto flex w-full flex-1 flex-col gap-3 p-4 pb-40'>
         <div className='flex flex-col gap-2'>
-          <h1 className='font-logo font-semibold text-3xl text-black tracking-tight'>LAPLACE Cap</h1>
+          <h1 className='font-logo text-3xl font-semibold tracking-tight text-black'>LAPLACE Cap</h1>
           <p className='text-lg text-zinc-600'>
             Real-time transcription, subtitle generation, and AI-powered live stream interaction toolkit
           </p>
@@ -71,7 +71,7 @@ export default function App() {
 
         <div>
           <p className='text-sm text-zinc-500'>Tech otakus destroy the world</p>
-          <div className='font-bold font-logo'>
+          <div className='font-logo font-bold'>
             <a href='https://laplace.live' className='hover:text-ac'>
               LAPLACE
             </a>

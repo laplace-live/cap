@@ -60,9 +60,9 @@ export default function ContextSettings({
     <Accordion type='single' collapsible className='w-full'>
       <AccordionItem value='context'>
         <AccordionTrigger>
-          <span className='font-medium text-sm'>
+          <span className='text-sm font-medium'>
             Context
-            {hasValues && <span className='ml-1.5 font-normal text-xs text-zinc-400'>(configured)</span>}
+            {hasValues && <span className='ml-1.5 text-xs font-normal text-zinc-400'>(configured)</span>}
           </span>
         </AccordionTrigger>
         <AccordionContent>

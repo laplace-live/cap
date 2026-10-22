@@ -75,8 +75,8 @@ export function DropOverlay({
         <div className='pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-bg/80 backdrop-blur-sm'>
           <div className='flex flex-col items-center gap-3'>
             <IconUpload className='size-12 text-ac' />
-            <p className='font-medium text-lg'>{title}</p>
-            {description && <p className='text-fg/50 text-sm'>{description}</p>}
+            <p className='text-lg font-medium'>{title}</p>
+            {description && <p className='text-sm text-fg/50'>{description}</p>}
           </div>
         </div>
       )}

@@ -36,8 +36,8 @@ function TooltipContent({
         sideOffset={sideOffset}
         data-slot='tooltip-content'
         className={cn(
-          'floating w-fit max-w-[400px] rounded-md border px-3 py-1.5 text-fg text-sm',
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:animate-out',
+          'w-fit max-w-[400px] rounded-md border px-3 py-1.5 text-sm text-fg floating',
+          'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           'origin-(--radix-tooltip-content-transform-origin)',
           className
         )}
@@ -72,7 +72,7 @@ function Tooltip({ children, label, triggerOptions, contentOptions }: TooltipPro
       <TooltipTrigger
         // asChild by default
         asChild
-        className={cn('focus-ring flex items-center', triggerClassName)}
+        className={cn('flex items-center focus-ring', triggerClassName)}
         {...triggerOps}
       >
         {children}

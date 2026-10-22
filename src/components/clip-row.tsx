@@ -245,7 +245,7 @@ export function ClipRow({
         ) : (
           <button
             type='button'
-            className='flex-1 cursor-pointer truncate text-left font-medium text-sm hover:text-ac'
+            className='flex-1 cursor-pointer truncate text-left text-sm font-medium hover:text-ac'
             onClick={() => setEditingName(true)}
           >
             {clip.name}
@@ -335,7 +335,7 @@ export function ClipRow({
           }}
         />
 
-        <span className='text-fg/30 text-xs'>–</span>
+        <span className='text-xs text-fg/30'>–</span>
 
         <Input
           inputSize='sm'
@@ -356,7 +356,7 @@ export function ClipRow({
           <Timestamp ms={(clip.endSec - clip.startSec) * 1000} />
         </p>
       )}
-      {clip.endSec <= clip.startSec && <p className='mt-1.5 text-red-500 text-xs'>End must be after start</p>}
+      {clip.endSec <= clip.startSec && <p className='mt-1.5 text-xs text-red-500'>End must be after start</p>}
     </div>
   )
 }

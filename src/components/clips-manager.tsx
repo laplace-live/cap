@@ -314,8 +314,8 @@ export function ClipsManager({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex shrink-0 items-center gap-1 border-fg/10 border-b p-3'>
-        <span className='sr-only font-medium text-sm'>Clips</span>
+      <div className='flex shrink-0 items-center gap-1 border-b border-fg/10 p-3'>
+        <span className='sr-only text-sm font-medium'>Clips</span>
         <Button variant='ghost' size='sm' onClick={addClip} disabled={isExporting || isAnyBatchRunning}>
           <IconMovie />
           Add Clip
@@ -400,7 +400,7 @@ export function ClipsManager({
       <div className='relative flex min-h-0 flex-1 flex-col'>
         {clips.length === 0 ? (
           <div className='flex flex-1 items-center justify-center p-3'>
-            <p className='text-center text-fg/30 text-sm'>
+            <p className='text-center text-sm text-fg/30'>
               No clips yet. Add a clip to define a time range for export.
             </p>
           </div>

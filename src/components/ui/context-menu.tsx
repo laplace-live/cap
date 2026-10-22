@@ -43,12 +43,12 @@ function ContextMenuSubTrigger({
       data-inset={inset}
       // Copied from dropdown.tsx
       className={cn(
-        'flex cursor-default select-none gap-1.5 px-3 py-1.5 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-inset:pl-8',
+        'flex cursor-default gap-1.5 px-3 py-1.5 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-inset:pl-8',
         'data-open:bg-fg/5',
         'data-open:data-[highlighted]:bg-ac/10 data-open:data-[highlighted]:text-ac',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -65,8 +65,8 @@ function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typ
       <ContextMenuPrimitive.SubContent
         data-slot='context-menu-sub-content'
         className={cn(
-          'floating z-50 min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded-md py-1 text-fg',
-          'data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out data-open:animate-in',
+          'z-50 min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded-md py-1 text-fg floating',
+          'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className
         )}
         {...props}
@@ -81,8 +81,8 @@ function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof
       <ContextMenuPrimitive.Content
         data-slot='context-menu-content'
         className={cn(
-          'floating z-50 max-h-(--radix-context-menu-content-available-height) min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-y-auto overflow-x-hidden rounded-md py-1 text-fg',
-          'data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out data-open:animate-in',
+          'z-50 max-h-(--radix-context-menu-content-available-height) min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md py-1 text-fg floating',
+          'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className
         )}
         {...props}
@@ -107,14 +107,14 @@ function ContextMenuItem({
       data-tint={tint}
       // Copied from dropdown.tsx
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 px-3 py-1.5 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-inset:pl-8 data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 px-3 py-1.5 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 
         // Tint Rose
         // Mapped to shadcn variant=destructive
-        'data-[tint=rose]:*:[svg]:!text-rose-500 data-[tint=rose]:text-rose-500 data-[tint=rose]:focus:bg-rose-500/10 data-[tint=rose]:focus:text-rose-500',
+        'data-[tint=rose]:text-rose-500 data-[tint=rose]:focus:bg-rose-500/10 data-[tint=rose]:focus:text-rose-500 data-[tint=rose]:*:[svg]:!text-rose-500',
         className
       )}
       {...props}
@@ -133,10 +133,10 @@ function ContextMenuCheckboxItem({
       data-slot='context-menu-checkbox-item'
       // Copied from dropdown.tsx
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
@@ -160,10 +160,10 @@ function ContextMenuRadioItem({
       data-slot='context-menu-radio-item'
       // Copied from dropdown.tsx
       className={cn(
-        'relative flex cursor-default select-none gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
+        'relative flex cursor-default gap-1.5 py-1.5 pr-3 pl-8 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
 
         // Icon
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:mt-0.5 [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -188,7 +188,7 @@ function ContextMenuLabel({
       data-slot='context-menu-label'
       data-inset={inset}
       // Copied from dropdown.tsx
-      className={cn('px-3 py-1.5 text-fg/60 text-xs uppercase leading-none data-inset:pl-8', className)}
+      className={cn('px-3 py-1.5 text-xs leading-none text-fg/60 uppercase data-inset:pl-8', className)}
       {...props}
     />
   )

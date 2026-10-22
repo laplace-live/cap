@@ -380,7 +380,7 @@ export default function AiChatter() {
       {log.length > 0 && (
         <div className='flex flex-col gap-2'>
           <div className='flex items-center justify-between'>
-            <h3 className='font-medium text-sm'>Chat Log</h3>
+            <h3 className='text-sm font-medium'>Chat Log</h3>
             <Button variant='ghost' size='sm' onClick={clearLog}>
               <IconTrash className='size-4' />
               Clear
@@ -392,7 +392,7 @@ export default function AiChatter() {
               {log.map(entry => (
                 <div key={entry.id} className='flex flex-col gap-1 px-3 py-2 text-sm'>
                   <div className='flex items-center justify-between gap-2'>
-                    <span className='truncate text-fg/60 text-xs'>
+                    <span className='truncate text-xs text-fg/60'>
                       {new Date(entry.timestamp).toLocaleTimeString()}
 
                       {(entry.durationMs !== undefined || entry.usage) && (
@@ -415,8 +415,8 @@ export default function AiChatter() {
                     {entry.source === 'chat-context' ? 'Chat Context' : 'STT'}: {entry.sourceText}
                   </p>
                   {entry.generatedMessage && <p className='font-medium'>Chat: {entry.generatedMessage}</p>}
-                  {entry.reason && <p className='text-fg/60 text-xs'>Reason: {entry.reason}</p>}
-                  {entry.error && <p className='text-rose-500 text-xs'>{entry.error}</p>}
+                  {entry.reason && <p className='text-xs text-fg/60'>Reason: {entry.reason}</p>}
+                  {entry.error && <p className='text-xs text-rose-500'>{entry.error}</p>}
                 </div>
               ))}
             </div>

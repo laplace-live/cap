@@ -16,7 +16,7 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
 }
 
 const itemVariants = cva(
-  'group/item focus-ring flex flex-wrap items-center rounded-md border border-transparent text-sm outline-none transition-colors duration-100 [a]:transition-colors [a]:hover:bg-fg/5',
+  'group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors duration-100 outline-none focus-ring [a]:transition-colors [a]:hover:bg-fg/5',
   {
     variants: {
       variant: {
@@ -100,7 +100,7 @@ function ItemTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot='item-title'
-      className={cn('flex w-fit items-center gap-2 font-medium text-sm leading-snug', className)}
+      className={cn('flex w-fit items-center gap-2 text-sm leading-snug font-medium', className)}
       {...props}
     />
   )
@@ -111,8 +111,8 @@ function ItemDescription({ className, ...props }: React.ComponentProps<'p'>) {
     <p
       data-slot='item-description'
       className={cn(
-        'line-clamp-2 text-balance font-normal text-fg/60 text-sm leading-normal',
-        '[&>a:hover]:text-ac [&>a]:underline [&>a]:underline-offset-2',
+        'line-clamp-2 text-sm leading-normal font-normal text-balance text-fg/60',
+        '[&>a]:underline [&>a]:underline-offset-2 [&>a:hover]:text-ac',
         className
       )}
       {...props}

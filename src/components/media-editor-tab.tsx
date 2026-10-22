@@ -71,7 +71,7 @@ export default function MediaEditorTab() {
         </Link>
       </Button>
 
-      <p className='text-fg/60 text-sm'>
+      <p className='text-sm text-fg/60'>
         Tip: pass <code className='rounded bg-fg/10 px-1'>?mediaUrl=</code>,{' '}
         <code className='rounded bg-fg/10 px-1'>?subtitleUrl=</code>, or{' '}
         <code className='rounded bg-fg/10 px-1'>?clipsUrl=</code> on{' '}
@@ -83,8 +83,8 @@ export default function MediaEditorTab() {
           <li key={title} className='flex items-start gap-3 rounded-lg border border-fg/10 p-3'>
             <Icon className='mt-0.5 size-5 shrink-0 text-fg/50' />
             <div>
-              <p className='font-medium text-sm'>{title}</p>
-              <p className='text-fg/50 text-xs'>{desc}</p>
+              <p className='text-sm font-medium'>{title}</p>
+              <p className='text-xs text-fg/50'>{desc}</p>
             </div>
           </li>
         ))}
@@ -99,13 +99,13 @@ export default function MediaEditorTab() {
         <IconPuzzle className='mt-0.5 size-5 shrink-0 text-fg/50' />
         <div className='flex-1 space-y-2'>
           <div className='space-y-1'>
-            <p className='font-medium text-sm'>LAPLACE Cap Helper</p>
-            <p className='text-fg/60 text-xs'>
+            <p className='text-sm font-medium'>LAPLACE Cap Helper</p>
+            <p className='text-xs text-fg/60'>
               Recommended — install once to enable two-way playback control of embedded Bilibili videos (play/pause,
               seek, transcript sync, clip markers). Without it, the editor still renders the Bilibili player but
               commands won't reach it.
             </p>
-            <p className='text-fg/60 text-xs'>
+            <p className='text-xs text-fg/60'>
               Requires a userscript manager such as{' '}
               <a
                 href={TAMPERMONKEY_URL}

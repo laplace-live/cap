@@ -12,12 +12,12 @@ type BatchProgressFooterProps = {
 
 export function BatchProgressFooter({ label, value, onCancel, error }: BatchProgressFooterProps) {
   return (
-    <div className='shrink-0 space-y-1 border-fg/10 border-t p-3 pt-2'>
-      {error && <p className='text-red-500 text-xs'>{error}</p>}
+    <div className='shrink-0 space-y-1 border-t border-fg/10 p-3 pt-2'>
+      {error && <p className='text-xs text-red-500'>{error}</p>}
       {label && (
         <>
           <div className='flex items-center justify-between'>
-            <p className='text-fg/60 text-xs'>{label}</p>
+            <p className='text-xs text-fg/60'>{label}</p>
             {onCancel && (
               <Button variant='ghost' size='sm' className='h-5 text-xs' onClick={onCancel}>
                 <IconX className='size-3' />

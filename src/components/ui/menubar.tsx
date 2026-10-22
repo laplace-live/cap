@@ -36,7 +36,7 @@ function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof Men
     <MenubarPrimitive.Trigger
       data-slot='menubar-trigger'
       className={cn(
-        'flex cursor-default select-none items-center rounded-sm px-3 py-1.5 font-medium text-sm outline-none',
+        'flex cursor-default items-center rounded-sm px-3 py-1.5 text-sm font-medium outline-none select-none',
         'focus:bg-ac/10 focus:text-ac data-open:bg-ac/10 data-open:text-ac',
         className
       )}
@@ -60,7 +60,7 @@ function MenubarContent({
         alignOffset={alignOffset}
         sideOffset={sideOffset}
         className={cn(
-          'floating z-50 min-w-48 overflow-hidden rounded-md border px-0 py-1',
+          'z-50 min-w-48 overflow-hidden rounded-md border px-0 py-1 floating',
           'data-closed:fade-out-0 data-closed:zoom-out-95',
           'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
 
@@ -91,9 +91,9 @@ function MenubarItem({
       data-inset={inset}
       data-tint={tint}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-1.5 px-3 py-1.5 text-sm outline-none',
+        'relative flex cursor-default items-center gap-1.5 px-3 py-1.5 text-sm outline-none select-none',
         'focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
-        "data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 
         // Tint Rose
         // Mapped to shadcn variant=destructive
@@ -115,9 +115,9 @@ function MenubarCheckboxItem({
     <MenubarPrimitive.CheckboxItem
       data-slot='menubar-checkbox-item'
       className={cn(
-        'relative flex cursor-default select-none items-center gap-1 py-1.5 pr-3 pl-8 text-sm outline-none',
+        'relative flex cursor-default items-center gap-1 py-1.5 pr-3 pl-8 text-sm outline-none select-none',
         'focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
@@ -136,9 +136,9 @@ function MenubarRadioItem({ className, children, ...props }: React.ComponentProp
     <MenubarPrimitive.RadioItem
       data-slot='menubar-radio-item'
       className={cn(
-        'relative flex cursor-default select-none items-center gap-1 py-1.5 pr-3 pl-8 text-sm outline-none',
+        'relative flex cursor-default items-center gap-1 py-1.5 pr-3 pl-8 text-sm outline-none select-none',
         'focus:bg-ac/10 focus:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0",
+        "[&_svg]:pointer-events-none [&_svg]:-ml-0.5 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -162,7 +162,7 @@ function MenubarLabel({
     <MenubarPrimitive.Label
       data-slot='menubar-label'
       data-inset={inset}
-      className={cn('px-2 py-1.5 text-fg/60 text-xs uppercase leading-none data-inset:pl-8', className)}
+      className={cn('px-2 py-1.5 text-xs leading-none text-fg/60 uppercase data-inset:pl-8', className)}
       {...props}
     />
   )
@@ -204,10 +204,10 @@ function MenubarSubTrigger({
       data-slot='menubar-sub-trigger'
       data-inset={inset}
       className={cn(
-        'flex cursor-default select-none items-center gap-1.5 px-3 py-1.5 text-sm outline-none',
+        'flex cursor-default items-center gap-1.5 px-3 py-1.5 text-sm outline-none select-none',
         'focus:bg-ac/10 focus:text-ac data-open:bg-ac/10 data-open:text-ac',
         'data-disabled:pointer-events-none data-disabled:opacity-50',
-        "data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -224,8 +224,8 @@ function MenubarSubContent({ className, ...props }: React.ComponentProps<typeof 
       <MenubarPrimitive.SubContent
         data-slot='menubar-sub-content'
         className={cn(
-          'floating z-50 min-w-32 overflow-hidden rounded-md border px-0 py-1',
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:animate-out',
+          'z-50 min-w-32 overflow-hidden rounded-md border px-0 py-1 floating',
+          'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
 
           // max size config

@@ -52,7 +52,7 @@ const buttonVariantsConfig = {
 }
 
 const buttonVariants = cva(
-  'focus-ring inline-flex appearance-none items-center justify-center gap-1 whitespace-nowrap border font-medium focus-visible:border-current disabled:cursor-not-allowed disabled:opacity-50',
+  'inline-flex appearance-none items-center justify-center gap-1 border font-medium whitespace-nowrap focus-ring focus-visible:border-current disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: buttonVariantsConfig,
     // prettier-ignore

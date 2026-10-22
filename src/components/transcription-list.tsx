@@ -116,9 +116,9 @@ export default function TranscriptionList() {
   if (!isReady) return null
 
   return (
-    <div className='flex flex-col gap-3 border-zinc-200 border-t pt-6'>
+    <div className='flex flex-col gap-3 border-t border-zinc-200 pt-6'>
       <div className='flex items-center justify-between'>
-        <h3 className='font-medium text-sm text-zinc-700'>Past Transcriptions</h3>
+        <h3 className='text-sm font-medium text-zinc-700'>Past Transcriptions</h3>
         <Button variant='ghost' size='sm' onClick={() => mutateList()} disabled={listValidating}>
           <IconRefresh className={cn(listValidating && 'animate-spin')} />
           Refresh
@@ -140,7 +140,7 @@ export default function TranscriptionList() {
           {transcriptions.map(t => (
             <div key={t.id} className='flex items-center gap-3 px-4 py-3'>
               <div className='min-w-0 flex-1 space-y-1'>
-                <p className='truncate font-medium text-sm'>
+                <p className='truncate text-sm font-medium'>
                   {t.status === 'completed' ? (
                     <button
                       type='button'
@@ -155,7 +155,7 @@ export default function TranscriptionList() {
                     <span>{t.filename}</span>
                   )}
                 </p>
-                <div className='flex items-center gap-2 text-fg/60 text-xs'>
+                <div className='flex items-center gap-2 text-xs text-fg/60'>
                   <span>{new Date(t.created_at).toLocaleString()}</span>
                   {t.audio_duration_ms != null && t.audio_duration_ms > 0 && (
                     <>
@@ -164,7 +164,7 @@ export default function TranscriptionList() {
                     </>
                   )}
                 </div>
-                <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-fg/60 text-xs'>
+                <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg/60'>
                   <Badge size='sm' tint={STATUS_STYLES[t.status]} variant='solid'>
                     {t.status}
                   </Badge>
@@ -196,7 +196,7 @@ export default function TranscriptionList() {
                   )}
                 </div>
                 {t.status === 'error' && t.error_message && (
-                  <p className='mt-0.5 text-red-500 text-xs'>{t.error_message}</p>
+                  <p className='mt-0.5 text-xs text-red-500'>{t.error_message}</p>
                 )}
               </div>
 

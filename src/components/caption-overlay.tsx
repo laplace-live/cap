@@ -51,7 +51,7 @@ function CaptionLine({ caption }: { caption: CaptionDisplay }) {
   return (
     <div ref={outerRef} className='relative inline-flex max-w-5xl'>
       <div ref={bgRef} data-caption-bg className='absolute inset-y-0 left-0 rounded-lg bg-black/75' />
-      <p className='relative z-10 px-4 font-medium text-3xl text-white leading-relaxed drop-shadow-md'>
+      <p className='relative z-10 px-4 text-3xl leading-relaxed font-medium text-white drop-shadow-md'>
         <CaptionText finalizedText={caption.finalizedText} pendingText={caption.pendingText} />
       </p>
     </div>

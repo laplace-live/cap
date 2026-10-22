@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot='input-group'
       role='group'
       className={cn(
-        'group/input-group relative flex w-full items-center rounded-md border border-fg/30 shadow-xs outline-none transition-[color,box-shadow]',
+        'group/input-group relative flex w-full items-center rounded-md border border-fg/30 shadow-xs transition-[color,box-shadow] outline-none',
         'h-8 min-w-0 has-[>textarea]:h-auto',
 
         // Variants based on alignment.
@@ -38,7 +38,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 const inputGroupAddonVariants = cva(
-  "flex h-auto cursor-text select-none items-center justify-center gap-1 py-1.5 font-medium text-fg/60 text-sm group-data-disabled/input-group:opacity-50 [&>svg:not([class*='size-'])]:size-4",
+  "flex h-auto cursor-text items-center justify-center gap-1 py-1.5 text-sm font-medium text-fg/60 select-none group-data-disabled/input-group:opacity-50 [&>svg:not([class*='size-'])]:size-4",
   {
     variants: {
       align: {
@@ -114,7 +114,7 @@ function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       className={cn(
-        "flex items-center gap-2 text-fg/60 text-sm [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none",
+        "flex items-center gap-2 text-sm text-fg/60 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

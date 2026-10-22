@@ -87,11 +87,11 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot='select-content'
         className={cn(
-          'floating relative max-h-(--radix-select-content-available-height) min-w-32 overflow-hidden rounded-md text-base text-fg',
-          'data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out',
+          'relative max-h-(--radix-select-content-available-height) min-w-32 overflow-hidden rounded-md text-base text-fg floating',
+          'data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           'origin-(--radix-select-content-transform-origin)',
           position === 'popper' &&
-            'data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
+            'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
           className
         )}
         position={position}
@@ -121,7 +121,7 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
     <SelectPrimitive.Label
       data-slot='select-label'
       // Should sync with DropdownMenuLabel
-      className={cn('px-3 py-1.5 text-fg/60 text-xs uppercase leading-none', className)}
+      className={cn('px-3 py-1.5 text-xs leading-none text-fg/60 uppercase', className)}
       {...props}
     />
   )
@@ -139,9 +139,9 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot='select-item'
       className={cn(
-        'relative flex w-full cursor-default select-none items-start gap-1 px-3 py-1.5 pr-8 text-sm outline-hidden focus:bg-ac/10 focus:text-ac',
-        'data-disabled:pointer-events-none data-checked:font-medium data-checked:text-ac data-disabled:opacity-50',
-        "[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        'relative flex w-full cursor-default items-start gap-1 px-3 py-1.5 pr-8 text-sm outline-hidden select-none focus:bg-ac/10 focus:text-ac',
+        'data-checked:font-medium data-checked:text-ac data-disabled:pointer-events-none data-disabled:opacity-50',
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         '*:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-1',
         className
       )}

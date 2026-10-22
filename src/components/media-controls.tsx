@@ -423,7 +423,7 @@ export function MediaControls({
       <div
         data-slot='audio-player-progress'
         ref={barRef}
-        className='group relative h-full flex-1 cursor-text touch-none select-none overflow-hidden'
+        className='group relative h-full flex-1 cursor-text touch-none overflow-hidden select-none'
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -575,7 +575,7 @@ export function MediaControls({
         )}
 
         {hasVideo && (
-          <span className='shrink-0 font-mono text-fg/40 text-xs tabular-nums'>
+          <span className='shrink-0 font-mono text-xs text-fg/40 tabular-nums'>
             {editingFrame ? (
               <Input
                 ref={frameInputRef}
@@ -611,7 +611,7 @@ export function MediaControls({
             <button
               type='button'
               onClick={() => setZoom(1)}
-              className='shrink-0 cursor-pointer font-mono text-fg/40 text-xs hover:text-ac'
+              className='shrink-0 cursor-pointer font-mono text-xs text-fg/40 hover:text-ac'
               title='Reset zoom'
             >
               {zoom.toFixed(1)}x

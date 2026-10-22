@@ -401,9 +401,9 @@ export default function BiliProbe() {
 
   return (
     <div className='flex h-dvh flex-col bg-bg text-fg'>
-      <header className='shrink-0 border-fg/10 border-b px-4 py-3'>
-        <h1 className='font-semibold text-lg'>Bilibili player postMessage probe</h1>
-        <p className='text-fg/60 text-xs'>
+      <header className='shrink-0 border-b border-fg/10 px-4 py-3'>
+        <h1 className='text-lg font-semibold'>Bilibili player postMessage probe</h1>
+        <p className='text-xs text-fg/60'>
           Mount the VOD iframe, fire commands in every format hypothesis, watch the log for any reply.
         </p>
       </header>
@@ -465,11 +465,11 @@ export default function BiliProbe() {
                 high_quality
               </label>
             </div>
-            <div className='flex items-center gap-2 text-fg/60 text-xs'>
+            <div className='flex items-center gap-2 text-xs text-fg/60'>
               <span>resolved id:</span>
               <code className='rounded bg-fg/5 px-1.5 py-0.5'>{bvid ?? aid ?? '— none —'}</code>
             </div>
-            <div className='break-all text-fg/60 text-xs'>
+            <div className='text-xs break-all text-fg/60'>
               <span>src: </span>
               <code className='rounded bg-fg/5 px-1.5 py-0.5'>{previewSrc ?? '— invalid input —'}</code>
             </div>
@@ -504,7 +504,7 @@ export default function BiliProbe() {
                 referrerPolicy='no-referrer'
               />
             ) : (
-              <div className='flex h-full items-center justify-center text-fg/40 text-xs'>Iframe not mounted</div>
+              <div className='flex h-full items-center justify-center text-xs text-fg/40'>Iframe not mounted</div>
             )}
           </div>
 
@@ -514,7 +514,7 @@ export default function BiliProbe() {
               proof-of-no-native-support evidence. */}
           <div className='shrink-0 space-y-2 rounded-md border border-fg/10 p-3'>
             <div className='flex items-center justify-between gap-2'>
-              <h3 className='font-semibold text-sm'>Helper Bridge</h3>
+              <h3 className='text-sm font-semibold'>Helper Bridge</h3>
               <BridgeStatusBadge
                 status={bridge.bridgeStatus}
                 version={bridge.helperVersion}
@@ -523,7 +523,7 @@ export default function BiliProbe() {
             </div>
 
             {bridge.bridgeStatus === 'missing' && (
-              <div className='rounded-sm bg-amber-500/10 p-2 text-amber-700 text-xs'>
+              <div className='rounded-sm bg-amber-500/10 p-2 text-xs text-amber-700'>
                 <div className='font-medium'>LAPLACE Cap Helper not detected.</div>
                 <div className='mt-0.5 text-amber-700/80'>
                   Install the helper userscript once to enable two-way control of the Bilibili player.
@@ -587,7 +587,7 @@ export default function BiliProbe() {
             </div>
 
             {bridge.bridgeStatus === 'detected' && (
-              <div className='space-y-0.5 text-fg/60 text-xs'>
+              <div className='space-y-0.5 text-xs text-fg/60'>
                 <div>
                   currentTime = <code className='rounded bg-fg/5 px-1.5 py-0.5'>{bridge.currentTime.toFixed(2)}s</code>
                 </div>
@@ -634,7 +634,7 @@ export default function BiliProbe() {
 
             {grouped.map(([group, cmds]) => (
               <div key={group} className='space-y-1.5'>
-                <h3 className='text-fg/60 text-xs uppercase tracking-wide'>{group}</h3>
+                <h3 className='text-xs tracking-wide text-fg/60 uppercase'>{group}</h3>
                 <div className='flex flex-wrap gap-1.5'>
                   {cmds.map(cmd => (
                     <Button
@@ -652,7 +652,7 @@ export default function BiliProbe() {
             ))}
 
             <div className='space-y-1.5'>
-              <h3 className='text-fg/60 text-xs uppercase tracking-wide'>Custom</h3>
+              <h3 className='text-xs tracking-wide text-fg/60 uppercase'>Custom</h3>
               <Textarea
                 rows={3}
                 value={customPayload}
@@ -689,7 +689,7 @@ export default function BiliProbe() {
 
         {/* RIGHT: log */}
         <section className='flex min-h-0 flex-col rounded-md border border-fg/10'>
-          <div className='flex shrink-0 items-center justify-between border-fg/10 border-b px-3 py-2'>
+          <div className='flex shrink-0 items-center justify-between border-b border-fg/10 px-3 py-2'>
             <div className='flex items-center gap-2 text-xs'>
               <span className='font-semibold'>Message log</span>
               <span className='text-fg/50'>
@@ -706,7 +706,7 @@ export default function BiliProbe() {
           </div>
           <div className='min-h-0 flex-1 overflow-y-auto'>
             {visibleLog.length === 0 ? (
-              <div className='p-4 text-center text-fg/40 text-xs'>
+              <div className='p-4 text-center text-xs text-fg/40'>
                 No messages yet. Mount the iframe and click commands.
               </div>
             ) : (
@@ -732,7 +732,7 @@ export default function BiliProbe() {
                         {new Date(entry.ts).toISOString().split('T')[1]?.replace('Z', '') ?? ''}
                       </span>
                     </div>
-                    <pre className='mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-fg/5 p-2 font-mono text-[11px] leading-tight'>
+                    <pre className='mt-1 max-h-48 overflow-auto rounded bg-fg/5 p-2 font-mono text-[11px] leading-tight break-all whitespace-pre-wrap'>
                       {entry.pretty}
                     </pre>
                   </li>
