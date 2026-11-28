@@ -69,6 +69,20 @@ function copyDocumentStyles(target: Document) {
 export function useDocumentPip() {
   const [pipWindow, setPipWindow] = useState<Window | null>(null)
   const pendingRef = useRef<Promise<Window> | null>(null)
+  // Lifecycle bookkeeping that can't wait for a render: `window` is set as soon
+  // as a window arrives, so unmounting before `pipWindow` commits still closes it.
+  const lifecycleRef = useRef({ mounted: false, window: null as Window | null })
+
+  // The window only shows what the calling component portals into it, so
+  // don't leave it open and empty once that component is gone.
+  useEffect(() => {
+    const lifecycle = lifecycleRef.current
+    lifecycle.mounted = true
+    return () => {
+      lifecycle.mounted = false
+      lifecycle.window?.close()
+    }
+  }, [])
 
   /** Must be called from a user gesture, such as a click handler. */
   const open = useCallback((options: DocumentPipOptions = {}): Promise<Window> => {
@@ -79,12 +93,19 @@ export function useDocumentPip() {
     pendingRef.current ??= documentPip
       .requestWindow({ width: options.width, height: options.height })
       .then(win => {
+        // Arrived after unmount (e.g. the route changed while the request was
+        // pending): nothing would ever render into this window or close it.
+        if (!lifecycleRef.current.mounted) {
+          win.close()
+          return win
+        }
         if (options.title) win.document.title = options.title
         copyDocumentStyles(win.document)
         // Fires both for `close()` and for the user closing the window.
         win.addEventListener('pagehide', () => setPipWindow(current => (current === win ? null : current)), {
           once: true,
         })
+        lifecycleRef.current.window = win
         setPipWindow(win)
         return win
       })
@@ -95,13 +116,6 @@ export function useDocumentPip() {
   }, [])
 
   const close = useCallback(() => pipWindow?.close(), [pipWindow])
-
-  // The window only shows what the calling component portals into it, so
-  // don't leave it open and empty once that component is gone.
-  useEffect(() => {
-    if (!pipWindow) return
-    return () => pipWindow.close()
-  }, [pipWindow])
 
   return { isSupported: documentPip !== undefined, pipWindow, open, close }
 }
