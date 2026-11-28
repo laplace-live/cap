@@ -160,6 +160,11 @@ Speaker renames are a fourth, ad-hoc tier: `localStorage` under `speaker-names:<
 - Heavy surfaces are code-split (`lazy()` on the Media Editor / Generate Subtitles / General
   Settings tabs in `App.tsx`, and on `/editor` + `/bili-probe` in `routes/root.tsx`). Keep new
   heavy features behind the same pattern.
+- Live STT captions can pop out into a **Document Picture-in-Picture** window
+  (`hooks/useDocumentPip.ts`), rendered there with `createPortal`. The window gets a one-time copy
+  of the page's stylesheets, so CSS edited under HMR only shows up after reopening it. Code that
+  touches DOM inside it must take `ResizeObserver` / `requestAnimationFrame` from
+  `el.ownerDocument.defaultView`: the opener's own stop running while its tab is in the background.
 - Commits follow conventional-commit style with scopes: `feat(stt):`, `fix(registry):`, `chore:`.
 - The **AI Chatter** tab is deprecated (superseded by LAPLACE Chatterbox) and slated for removal —
   prefer not to build on `useAiChatter` / `useViewerChat` / `components/ai-chatter.tsx`.

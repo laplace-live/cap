@@ -29,24 +29,25 @@ function CaptionLine({ caption }: { caption: CaptionDisplay }) {
   const outerRef = useRef<HTMLDivElement>(null)
   const bgRef = useRef<HTMLDivElement>(null)
 
+  // Keep the background as wide as the text, whether a render or a window resize
+  // (e.g. of the picture-in-picture window it's portaled into) changed it. The
+  // first write replaces `width: auto`, which can't transition, so a new line's
+  // background appears at full width rather than growing in.
   useLayoutEffect(() => {
     const outer = outerRef.current
     const bg = bgRef.current
     if (!outer || !bg) return
 
-    const width = `${outer.getBoundingClientRect().width}px`
-
-    if (!bg.style.width) {
-      // First render — snap without transition
-      bg.style.transition = 'none'
-      bg.style.width = width
-      void bg.offsetWidth
-      bg.style.transition = ''
-      return
-    }
-
-    bg.style.width = width
-  })
+    // Take the constructor from the element's own window: an observer created in
+    // the opener's realm only runs while the opener renders, which stops while its
+    // tab is in the background.
+    const view = outer.ownerDocument.defaultView ?? window
+    const observer = new view.ResizeObserver(() => {
+      bg.style.width = `${outer.getBoundingClientRect().width}px`
+    })
+    observer.observe(outer)
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <div ref={outerRef} className='relative inline-flex max-w-5xl'>
