@@ -1,11 +1,14 @@
 'use client'
 
-import { IconMicrophone, IconPlayerStopFilled, IconRefresh } from '@tabler/icons-react'
+import { IconMicrophone, IconPictureInPicture, IconPlayerStopFilled, IconRefresh } from '@tabler/icons-react'
 import { cn } from 'cn'
+import { createPortal } from 'react-dom'
+import { toast } from 'sonner'
 
 import { BG_OPTIONS, useSettings } from '@/stores/useSettings'
 
 import { useAudioInputs } from '@/hooks/useAudioInputs'
+import { useDocumentPip } from '@/hooks/useDocumentPip'
 import { LANGUAGES, useSpeechToText } from '@/hooks/useSpeechToText'
 
 import { CaptionBar } from '@/components/caption-overlay'
@@ -16,12 +19,17 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Toggle } from '@/components/ui/toggle'
+import { Tooltip } from '@/components/ui/tooltip'
 
 import { ActiveStreamingProviderWrapper, useActiveStreamingProvider } from '@/providers/registry'
 import { useProviderModels } from '@/providers/useProviderModels'
 
 // Sentinel value for "system default" mic — radix Select disallows empty values.
 const DEFAULT_DEVICE = '__default__'
+
+// Fits an original and a translated line, two rows each, at the caption bar's text size.
+const CAPTION_PIP_OPTIONS = { width: 800, height: 240, title: 'LAPLACE Cap Captions' }
 
 export default function SpeechToText() {
   return (
@@ -47,6 +55,7 @@ function SpeechToTextContent() {
   } = useSpeechToText()
 
   const audioInputs = useAudioInputs()
+  const { isSupported: pipSupported, pipWindow, open: openPip, close: closePip } = useDocumentPip()
   const targetLangName = LANGUAGES.find(l => l.code === targetLanguage)?.name
   const provider = useActiveStreamingProvider()
   const {
@@ -92,6 +101,24 @@ function SpeechToTextContent() {
   // The user may have picked a device that has since been disconnected.
   const selectedDeviceMissing =
     !!sttMicDeviceId && permissionGranted && !audioInputs.devices.some(d => d.deviceId === sttMicDeviceId)
+
+  const handlePipChange = (pressed: boolean) => {
+    if (!pressed) {
+      closePip()
+      return
+    }
+    openPip(CAPTION_PIP_OPTIONS).catch((err: unknown) => {
+      toast.error('Failed to pop out captions', { description: err instanceof Error ? err.message : String(err) })
+    })
+  }
+
+  const captionBar = (
+    <CaptionBar
+      originalCaption={originalCaption}
+      translationCaption={translationCaption}
+      translationEnabled={translationEnabled}
+    />
+  )
 
   return (
     <>
@@ -296,7 +323,32 @@ function SpeechToTextContent() {
               {state === 'stopping' && <span className='text-sm text-zinc-600'>Processing final results…</span>}
             </div>
 
-            <div className='ml-auto'>
+            <div className='ml-auto flex items-center gap-2'>
+              <Tooltip
+                label={
+                  !pipSupported
+                    ? 'Picture-in-picture is not supported in this browser'
+                    : pipWindow
+                      ? 'Return captions to this page'
+                      : 'Pop out captions into a floating window'
+                }
+              >
+                {/* Wrapper span receives pointer events so the tooltip works even
+                    while the toggle is disabled. */}
+                <span>
+                  <Toggle
+                    variant='outline'
+                    size='icon'
+                    pressed={!!pipWindow}
+                    onPressedChange={handlePipChange}
+                    disabled={!pipSupported}
+                    aria-label='Pop out captions'
+                  >
+                    <IconPictureInPicture />
+                  </Toggle>
+                </span>
+              </Tooltip>
+
               <Select value={bgColor} onValueChange={setBgColor}>
                 <SelectTrigger className='w-36'>
                   <SelectValue />
@@ -324,21 +376,32 @@ function SpeechToTextContent() {
         </div>
       )}
 
-      {/* Caption overlay — always rendered regardless of active tab */}
-      {state !== 'idle' && (
-        <div
-          data-slot='caption-bar'
-          className='fixed inset-x-0 bottom-0 z-50 flex min-h-[120px] flex-col items-start justify-center'
-          style={{ backgroundColor: bgValue }}
-        >
-          <CaptionBar
-            originalCaption={originalCaption}
-            translationCaption={translationCaption}
-            translationEnabled={translationEnabled}
-          />
-          {!originalCaption && !translationCaption && <div className='min-h-[1em]' />}
-        </div>
-      )}
+      {/* Caption overlay — always rendered regardless of active tab. While
+          popped out it moves into the PiP window, which stays open across
+          recordings so its placement (or a window capture of it) survives. */}
+      {pipWindow
+        ? createPortal(
+            // Bottom-anchored so the newest text stays visible when it
+            // overflows a small window.
+            <div
+              data-slot='caption-pip'
+              className='fixed inset-0 flex flex-col justify-end overflow-hidden'
+              style={{ backgroundColor: bgValue }}
+            >
+              {state !== 'idle' && captionBar}
+            </div>,
+            pipWindow.document.body
+          )
+        : state !== 'idle' && (
+            <div
+              data-slot='caption-bar'
+              className='fixed inset-x-0 bottom-0 z-50 flex min-h-[120px] flex-col items-start justify-center'
+              style={{ backgroundColor: bgValue }}
+            >
+              {captionBar}
+              {!originalCaption && !translationCaption && <div className='min-h-[1em]' />}
+            </div>
+          )}
     </>
   )
 }
